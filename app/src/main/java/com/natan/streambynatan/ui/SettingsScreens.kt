@@ -122,6 +122,30 @@ private fun KeysPage(activity: MainActivity, s: AppSettings, up: Up) {
         Field("Stream key TikTok (berganti setiap live)", ttKey, secret = true) { ttKey = it }
         GhostButton("Tempel key TikTok", icon = Icons.Filled.ContentPaste) { activity.clipboardText()?.let { ttKey = it } }
     }
+    // kanal YouTube tambahan: lewat login akun Google lain, atau manual dengan stream key
+    SectionTitle("Kanal YouTube tambahan")
+    Text("Tambah sebanyak yang kamu mau, lalu pilih kanal mana yang ikut live di halaman Live.", color = Neon.Muted)
+    val ytKeys = remember { androidx.compose.runtime.mutableStateMapOf<String, String>().apply { s.ytChannels.forEach { put(it.id, Graph.secure.get("ytkey_" + it.id)) } } }
+    s.ytChannels.forEachIndexed { i, ch ->
+        fun setC(f: (YtChannel) -> YtChannel) = up { st -> st.copy(ytChannels = st.ytChannels.map { if (it.id == ch.id) f(it) else it }) }
+        GlassCard {
+            SwitchRow("YouTube ${i + 2}: " + ch.title.ifBlank { "kanal tambahan" }, ch.enabled, ch.account.ifBlank { "stream key manual" }) { v -> setC { it.copy(enabled = v) } }
+            if (ch.account.isBlank()) {
+                Field("Nama kanal", ch.title) { v -> setC { it.copy(title = v) } }
+                Field("Stream key YouTube kanal ini", ytKeys[ch.id] ?: "", secret = true) { ytKeys[ch.id] = it }
+                GhostButton("Tempel key", icon = Icons.Filled.ContentPaste) { activity.clipboardText()?.let { ytKeys[ch.id] = it } }
+            } else Text("Stream key diambil otomatis saat siaran dibuat.", color = Neon.Muted)
+            GhostButton("Hapus kanal ini", icon = Icons.Filled.Delete) {
+                Graph.secure.put("ytkey_" + ch.id, "")
+                up { st -> st.copy(ytChannels = st.ytChannels.filterNot { it.id == ch.id }) }
+            }
+        }
+    }
+    GhostButton("Tambah kanal lewat login Google", icon = Icons.Filled.Link) { activity.addYouTubeAccount() }
+    GhostButton("Tambah kanal manual (stream key)", icon = Icons.Filled.Add) {
+        up { st -> st.copy(ytChannels = st.ytChannels + YtChannel(java.util.UUID.randomUUID().toString().take(8), title = "Kanal ${st.ytChannels.size + 2}")) }
+    }
+
     SectionTitle("Platform tambahan")
     val extraKeys = remember { androidx.compose.runtime.mutableStateMapOf<String, String>().apply { s.extraPlatforms.forEach { put(it.id, Graph.secure.get("key_" + it.id)) } } }
     s.extraPlatforms.forEach { p ->
@@ -136,6 +160,7 @@ private fun KeysPage(activity: MainActivity, s: AppSettings, up: Up) {
     }
     NeonButton("Simpan", icon = Icons.Filled.Save) {
         extraKeys.forEach { (id, k) -> Graph.secure.put("key_" + id, k.trim()) }
+        ytKeys.forEach { (id, k) -> Graph.secure.put("ytkey_" + id, k.trim()) }
         Graph.secure.put(SecureStore.YOUTUBE_KEY, ytKey.trim())
         Graph.secure.put(SecureStore.TIKTOK_KEY, ttKey.trim())
         up { it.copy(youtubeServer = ytServer.trim(), tiktokServer = ttServer.trim()) }

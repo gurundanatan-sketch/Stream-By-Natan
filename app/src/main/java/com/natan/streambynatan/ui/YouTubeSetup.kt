@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Image
@@ -53,21 +54,39 @@ suspend fun createYouTubeBroadcast(activity: MainActivity, p: YtBroadcastPrefs, 
             Geocoder(activity, Locale("id")).getFromLocationName(p.location, 1)?.firstOrNull()?.let { it.latitude to it.longitude }
         }.getOrNull()
     }
-    val r = Graph.ytApi.createBroadcast(BroadcastSettings(
+    val settings = BroadcastSettings(
         title = p.title.trim().take(100), description = p.description.take(5000), privacy = p.privacy, madeForKids = p.madeForKids,
         scheduledStart = if (scheduleMinutes > 0) System.currentTimeMillis() + scheduleMinutes * 60_000L else 0,
         categoryId = p.categoryId, tags = p.tags, latency = p.latency, enableDvr = p.enableDvr,
         thumbnail = bytes, thumbnailMime = mime, language = p.language,
         latitude = point?.first, longitude = point?.second, locationName = p.location,
         autoAds = p.autoAds, adIntervalSecs = p.adIntervalMinutes * 60,
-    ))
-    Graph.secure.put(SecureStore.YOUTUBE_KEY, r.key)
-    Graph.settings.update { it.copy(youtubeServer = r.server, youtubeVideoId = r.videoId, enableYouTube = true) }
-    val extra = buildList {
-        addAll(r.notes)
-        if (p.location.isNotBlank() && point == null) add("Lokasi \"${p.location}\" tidak ditemukan")
-    }
-    activity.message.value = "Siaran YouTube dibuat. Stream key diambil otomatis." + if (extra.isNotEmpty()) " Catatan: " + extra.joinToString("; ") + "." else ""
+    )
+    // pengaturan yang sama dipakai untuk semua kanal yang dipilih
+    val s = Graph.settings.current
+    val extras = s.ytChannels.filter { it.enabled && it.account.isNotBlank() }
+    val withMain = activity.youtubeConnected.value && (s.enableYouTube || extras.isEmpty())
+    if (!withMain && extras.isEmpty()) return "Belum ada kanal YouTube yang terhubung dan dipilih."
+    val done = mutableListOf<String>(); val failed = mutableListOf<String>(); val notes = mutableListOf<String>()
+    if (withMain) runCatching { Graph.ytApi.createBroadcast(settings) }
+        .onSuccess { r ->
+            Graph.secure.put(SecureStore.YOUTUBE_KEY, r.key)
+            Graph.settings.update { it.copy(youtubeServer = r.server, youtubeVideoId = r.videoId, enableYouTube = true) }
+            done += s.ytMainTitle.ifBlank { "kanal utama" }; notes += r.notes
+        }
+        .onFailure { failed += s.ytMainTitle.ifBlank { "kanal utama" } + " (" + it.message?.take(80) + ")" }
+    for (ch in extras) runCatching { Graph.ytApi.forAccount(ch.account).createBroadcast(settings) }
+        .onSuccess { r ->
+            Graph.secure.put("ytkey_" + ch.id, r.key)
+            Graph.settings.update { st -> st.copy(ytChannels = st.ytChannels.map { if (it.id == ch.id) it.copy(server = r.server, videoId = r.videoId) else it }) }
+            done += ch.title; notes += r.notes.map { "${ch.title}: $it" }
+        }
+        .onFailure { failed += ch.title + " (" + it.message?.take(80) + ")" }
+    if (p.location.isNotBlank() && point == null) notes += "Lokasi \"${p.location}\" tidak ditemukan"
+    if (done.isEmpty()) return "Gagal membuat siaran YouTube: " + failed.joinToString("; ")
+    activity.message.value = "Siaran YouTube dibuat untuk: ${done.joinToString(", ")}. Stream key diambil otomatis." +
+        (if (failed.isNotEmpty()) " Gagal: ${failed.joinToString("; ")}." else "") +
+        (if (notes.isNotEmpty()) " Catatan: " + notes.distinct().joinToString("; ") + "." else "")
     null
 }.getOrElse { "Gagal membuat siaran YouTube: ${it.message?.take(160)}" }
 
@@ -75,8 +94,8 @@ suspend fun createYouTubeBroadcast(activity: MainActivity, p: YtBroadcastPrefs, 
  * Membuka YouTube Studio untuk memeriksa / menyalakan monetisasi siaran.
  * Kalau siaran sudah dibuat dari aplikasi, langsung ke halaman siaran itu; kalau belum, ke Live Control Room.
  */
-fun openMonetizationCheck(activity: MainActivity) {
-    val id = Graph.settings.current.youtubeVideoId
+fun openMonetizationCheck(activity: MainActivity, videoId: String = Graph.settings.current.youtubeVideoId) {
+    val id = videoId
     val url = if (id.isNotBlank()) "https://studio.youtube.com/video/$id/livestreaming" else "https://studio.youtube.com/channel/UC/livestreaming"
     runCatching { activity.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(url))) }
         .onSuccess { activity.message.value = "Di YouTube Studio: Edit > Monetisasi > Aktif, lalu pilih waktu iklan Otomatis." }
@@ -99,11 +118,12 @@ fun YouTubeBroadcastDialog(activity: MainActivity, onClose: () -> Unit) {
         Box(Modifier.fillMaxSize().background(Neon.Void)) {
             ScreenColumn {
                 GhostButton("Kembali", icon = Icons.Filled.ArrowBack, onClick = onClose)
-                ScreenTitle("Siaran YouTube", "Semua isian disimpan untuk live berikutnya")
+                ScreenTitle("Siaran YouTube", "Sekali atur untuk semua kanal yang dipilih. Semua isian disimpan untuk live berikutnya")
                 if (!connected) GlassCard {
                     Text("Hubungkan akun Google dulu (sekali saja) supaya aplikasi bisa membuat siaran dan mengambil stream key.", color = Neon.Muted)
                     GhostButton("Hubungkan YouTube", icon = Icons.Filled.Link) { activity.connectYouTube() }
                 }
+                YouTubeChannelsCard(activity)
                 GlassCard {
                     SectionTitle("Detail")
                     Field("Judul (wajib, maks. 100 huruf)", p.title) { v -> set { it.copy(title = v.take(100)) } }
@@ -149,7 +169,7 @@ fun YouTubeBroadcastDialog(activity: MainActivity, onClose: () -> Unit) {
                     SwitchRow("Buat siaran baru otomatis setiap Mulai live", p.autoCreate, "Memakai pengaturan di halaman ini, tanpa membuka halaman ini lagi") { v -> set { it.copy(autoCreate = v) } }
                 }
                 error?.let { Text(it, color = Neon.Red) }
-                NeonButton(if (busy) "Membuat siaran…" else "Buat siaran YouTube sekarang", enabled = !busy && connected && p.title.isNotBlank(), icon = Icons.Filled.SmartDisplay) {
+                NeonButton(if (busy) "Membuat siaran…" else "Buat siaran YouTube sekarang", enabled = !busy && (connected || s.ytChannels.any { it.account.isNotBlank() }) && p.title.isNotBlank(), icon = Icons.Filled.SmartDisplay) {
                     busy = true; error = null
                     scope.launch {
                         error = createYouTubeBroadcast(activity, Graph.settings.current.ytBroadcast, scheduleMinutes)
@@ -160,5 +180,31 @@ fun YouTubeBroadcastDialog(activity: MainActivity, onClose: () -> Unit) {
                 Spacer(Modifier.height(30.dp))
             }
         }
+    }
+}
+
+
+/**
+ * Daftar kanal YouTube: kanal utama + kanal tambahan dari akun Google lain.
+ * Pengguna bebas menambah berapa saja, lalu memilih mana yang ikut live (satu, dua, atau semuanya).
+ */
+@Composable
+fun YouTubeChannelsCard(activity: MainActivity) {
+    val s by Graph.settings.state.collectAsState()
+    val connected by activity.youtubeConnected
+    GlassCard {
+        SectionTitle("Kanal YouTube yang ikut live")
+        Text("Nyalakan kanal yang mau dipakai. Bisa satu kanal saja, atau beberapa sekaligus. Judul, thumbnail, dan pengaturan lain di halaman ini dipakai untuk semua kanal.", color = Neon.Muted)
+        if (connected) SwitchRow("YouTube 1: " + s.ytMainTitle.ifBlank { "kanal utama" }, s.enableYouTube) { v -> Graph.settings.update { it.copy(enableYouTube = v) } }
+        else GhostButton("Hubungkan kanal YouTube utama", icon = Icons.Filled.Link) { activity.connectYouTube() }
+        s.ytChannels.forEachIndexed { i, ch ->
+            SwitchRow("YouTube ${i + 2}: " + ch.title.ifBlank { ch.account.ifBlank { "kanal tambahan" } }, ch.enabled,
+                if (ch.account.isBlank()) "Stream key manual (diisi di Pengaturan, Stream key & server)" else ch.account) { v ->
+                Graph.settings.update { st -> st.copy(ytChannels = st.ytChannels.map { if (it.id == ch.id) it.copy(enabled = v) else it }) }
+            }
+        }
+        GhostButton("Tambah kanal YouTube (akun Google lain)", icon = Icons.Filled.Add) { activity.addYouTubeAccount() }
+        val count = (if (connected && s.enableYouTube) 1 else 0) + s.ytChannels.count { it.enabled }
+        if (count >= 2) Text("$count kanal YouTube sekaligus butuh internet unggah sekitar ${count * 3} Mbps.", color = Neon.Amber)
     }
 }

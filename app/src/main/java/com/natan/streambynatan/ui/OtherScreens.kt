@@ -143,13 +143,14 @@ fun LibraryScreen() {
     val fmt = SimpleDateFormat("d MMM yyyy HH:mm", Locale("id"))
 
     ScreenColumn {
-        ScreenTitle("Rekaman", "Potongan video diberi judul sesuai pertanyaan")
+        ScreenTitle("Rekaman", "Rekaman lengkap setiap live, ditambah potongan per pertanyaan, per poin, dan per tamu")
         if (items.isEmpty()) GlassCard { Text("Belum ada rekaman. Rekaman muncul di sini setelah live selesai.", color = Neon.Muted) }
         val parents = items.filter { it.kind == "full" }.sortedByDescending { it.createdAt }
         val orphans = items.filter { it.kind != "full" && parents.none { p -> p.id == it.parentId } }
         (parents + orphans).forEach { p ->
             GlassCard {
                 Text(p.title, style = MaterialTheme.typography.titleMedium)
+                if (p.kind == "full") Text("Rekaman lengkap (seluruh live dari awal sampai akhir)", color = Neon.Cyan)
                 Text("${fmt.format(Date(p.createdAt))} · ${p.durationMs / 60000} menit", color = Neon.Muted)
                 RecordingActions(p.path, playing == p.id, {
                     player.value?.release(); player.value = null
@@ -165,7 +166,11 @@ fun LibraryScreen() {
                     Graph.local.deleteRecording(p.id); items = Graph.local.recordings()
                 })
                 items.filter { it.parentId == p.id }.forEach { c ->
-                    SectionTitle(if (c.kind == "transcript") "Transkrip" else "Potongan · ${c.durationMs / 1000} detik")
+                    SectionTitle(when {
+                        c.kind == "transcript" -> "Transkrip"
+                        c.title.startsWith("Tamu ") -> "Potongan tamu · ${c.durationMs / 1000} detik"
+                        else -> "Potongan · ${c.durationMs / 1000} detik"
+                    })
                     Text(c.title, style = MaterialTheme.typography.bodyLarge)
                     RecordingActions(c.path, playing == c.id, {
                         player.value?.release(); player.value = null

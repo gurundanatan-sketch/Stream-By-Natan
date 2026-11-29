@@ -100,6 +100,8 @@ class ImageItem(
     private val size: String,
     private val position: String,
     private val caption: String = "",
+    /** true = layar siaran ditutup gelap dulu (dipakai jeda layar supaya siaran tidak terlihat). */
+    private val backdrop: Boolean = false,
 ) : StageView.Item(fullScreen = size == "full") {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val cap = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; typeface = Typeface.DEFAULT_BOLD }
@@ -108,11 +110,8 @@ class ImageItem(
         if (b.isRecycled) return
         val r = placeRect(size, position, w, h, b.width / b.height.toFloat())
         if (size == "full") {
-            // penuh layar mengikuti tampilan live (tegak/mendatar): gambar memenuhi layar, kelebihan dipotong di tengah
-            p.color = Color.BLACK; c.drawRect(r, p)
-            val s = maxOf(w / b.width.toFloat(), h / b.height.toFloat())
-            val dw = b.width * s; val dh = b.height * s
-            c.drawBitmap(b, null, RectF((w - dw) / 2, (h - dh) / 2, (w + dw) / 2, (h + dh) / 2), p)
+            if (backdrop) { p.color = Color.BLACK; c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p) }
+            drawAutoFull(c, b, w, h, p)
         } else {
             p.color = 0xCCFFFFFF.toInt()
             c.drawRoundRect(RectF(r.left - 6, r.top - 6, r.right + 6, r.bottom + 6), 22f, 22f, p)
@@ -220,11 +219,7 @@ class VideoOverlayItem(
         if (b.isRecycled) return
         val r = placeRect(size, position, w, h, b.width / b.height.toFloat())
         if (size == "full") {
-            // penuh layar mengikuti tampilan live (tegak/mendatar): gambar memenuhi layar, kelebihan dipotong di tengah
-            p.color = Color.BLACK; c.drawRect(r, p)
-            val s = maxOf(w / b.width.toFloat(), h / b.height.toFloat())
-            val dw = b.width * s; val dh = b.height * s
-            c.drawBitmap(b, null, RectF((w - dw) / 2, (h - dh) / 2, (w + dw) / 2, (h + dh) / 2), p)
+            drawAutoFull(c, b, w, h, p)
         } else {
             p.color = 0xCC22E5FF.toInt()
             c.drawRoundRect(RectF(r.left - 6, r.top - 6, r.right + 6, r.bottom + 6), 22f, 22f, p)
@@ -247,4 +242,46 @@ class VideoOverlayItem(
             r.release(); list
         }.getOrDefault(emptyList())
     }
+}
+
+
+/** Sisi untuk gambar tegak di live mendatar: "left" atau "right" (diatur di halaman Live). */
+@Volatile var portraitImageSide: String = "left"
+
+/**
+ * Gambar otomatis "penuh" mengikuti tampilan live:
+ * - bentuk gambar sama dengan tampilan live (tegak di live tegak, mendatar di live mendatar) → penuh layar;
+ * - gambar mendatar di live tegak → tampil kecil di tengah, utuh tanpa terpotong;
+ * - gambar tegak di live mendatar → setinggi layar di sisi kiri atau kanan, utuh tanpa terpotong.
+ * Bagian layar yang tidak tertutup gambar tetap menampilkan siaran.
+ */
+internal fun drawAutoFull(c: Canvas, b: android.graphics.Bitmap, w: Int, h: Int, p: Paint) {
+    val liveLandscape = w > h
+    val imgLandscape = b.width > b.height * 1.05f
+    val imgPortrait = b.height > b.width * 1.05f
+    val aspect = b.width / b.height.toFloat()
+    val matches = (liveLandscape && imgLandscape) || (!liveLandscape && imgPortrait)
+    if (matches) {
+        p.color = Color.BLACK; c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
+        val s = maxOf(w / b.width.toFloat(), h / b.height.toFloat())
+        val dw = b.width * s; val dh = b.height * s
+        c.drawBitmap(b, null, RectF((w - dw) / 2, (h - dh) / 2, (w + dw) / 2, (h + dh) / 2), p)
+        return
+    }
+    val dst = if (!liveLandscape) {
+        // live tegak, gambar mendatar/persegi: kecil di tengah
+        val dw = w * 0.9f; val dh = dw / aspect
+        RectF((w - dw) / 2, (h - dh) / 2, (w + dw) / 2, (h + dh) / 2)
+    } else {
+        // live mendatar, gambar tegak/persegi: setinggi layar di kiri atau kanan
+        var dh = h.toFloat(); var dw = dh * aspect
+        if (dw > w * 0.5f) { dw = w * 0.5f; dh = dw / aspect }
+        val left = if (portraitImageSide == "right") w - dw else 0f
+        val top = (h - dh) / 2
+        RectF(left, top, left + dw, top + dh)
+    }
+    p.color = 0x99000000.toInt()
+    c.drawRect(RectF(dst.left - 4, dst.top - 4, dst.right + 4, dst.bottom + 4), p)
+    p.color = Color.WHITE // alfa penuh supaya gambar tidak transparan
+    c.drawBitmap(b, null, dst, p)
 }

@@ -78,7 +78,7 @@ class MainActivity : ComponentActivity() {
         val token = YouTubeAuth.fromIntent(this, r.data)
         youtubeConnected.value = token != null
         message.value = if (token != null) "YouTube terhubung." else "Gagal menghubungkan YouTube."
-        if (token != null) afterYouTubeAuth?.invoke()
+        if (token != null) { refreshMainChannelTitle(); afterYouTubeAuth?.invoke() }
         afterYouTubeAuth = null
     }
 
@@ -100,6 +100,7 @@ class MainActivity : ComponentActivity() {
         setContent { StreamTheme { AppRoot(this) } }
         lifecycleScope.launch {
             youtubeConnected.value = YouTubeAuth.silentToken(this@MainActivity) != null
+            if (youtubeConnected.value) refreshMainChannelTitle()
             if (Graph.settings.current.updateCheckOnStart) updateAvailable.value = Updater.check()
         }
         lifecycleScope.launch { LiveBus.announce.collect { window.decorView.announceForAccessibility(it) } }
@@ -186,10 +187,68 @@ class MainActivity : ComponentActivity() {
         picker.launch(mime)
     }
 
+    /** Nama kanal YouTube utama, untuk ditampilkan di pilihan platform. */
+    private fun refreshMainChannelTitle() {
+        lifecycleScope.launch {
+            Graph.ytApi.myChannel()?.let { (_, title) -> if (title.isNotBlank()) Graph.settings.update { it.copy(ytMainTitle = title) } }
+        }
+    }
+
+    // ------------------------------------------------------------ kanal YouTube tambahan (akun Google lain)
+    private var pendingExtraAccount: String? = null
+
+    private val accountPicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val email = r.data?.getStringExtra(android.accounts.AccountManager.KEY_ACCOUNT_NAME)
+        if (r.resultCode == RESULT_OK && !email.isNullOrBlank()) authorizeExtra(email)
+        else message.value = "Batal menambah akun YouTube."
+    }
+
+    private val ytExtraAuthLauncher = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r ->
+        val email = pendingExtraAccount; pendingExtraAccount = null
+        if (email != null && YouTubeAuth.fromIntent(this, r.data) != null) finishExtra(email)
+        else message.value = "Gagal menghubungkan akun YouTube tambahan."
+    }
+
+    /** Menambah kanal YouTube dari akun Google lain: pilih akun, beri izin, lalu kanalnya masuk daftar. */
+    fun addYouTubeAccount() {
+        runCatching {
+            val i = com.google.android.gms.common.AccountPicker.newChooseAccountIntent(
+                com.google.android.gms.common.AccountPicker.AccountChooserOptions.Builder()
+                    .setAllowableAccountsTypes(listOf("com.google"))
+                    .setAlwaysShowAccountPicker(true)
+                    .build())
+            accountPicker.launch(i)
+        }.onFailure { message.value = "Tidak bisa membuka pilihan akun: ${it.message}" }
+    }
+
+    private fun authorizeExtra(email: String) {
+        lifecycleScope.launch {
+            runCatching { YouTubeAuth.authorize(this@MainActivity, email) }.onSuccess { (token, pi) ->
+                if (token != null) finishExtra(email)
+                else if (pi != null) { pendingExtraAccount = email; ytExtraAuthLauncher.launch(IntentSenderRequest.Builder(pi.intentSender).build()) }
+            }.onFailure { message.value = "Gagal menghubungkan $email: ${it.message}" }
+        }
+    }
+
+    private fun finishExtra(email: String) {
+        lifecycleScope.launch {
+            val ch = Graph.ytApi.forAccount(email).myChannel()
+            if (ch == null) { message.value = "Akun $email belum punya kanal YouTube, atau izin belum diberikan."; return@launch }
+            val mainId = if (youtubeConnected.value) Graph.ytApi.myChannel()?.first else null
+            val s = Graph.settings.current
+            if (ch.first == mainId || s.ytChannels.any { it.channelId == ch.first }) { message.value = "Kanal ${ch.second} sudah ada di daftar."; return@launch }
+            Graph.settings.update {
+                it.copy(ytChannels = it.ytChannels + com.natan.streambynatan.data.YtChannel(
+                    id = java.util.UUID.randomUUID().toString().take(8), account = email, title = ch.second, channelId = ch.first))
+            }
+            message.value = "Kanal YouTube ${ch.second} ditambahkan. Pilih kanal mana yang ikut live di halaman Live."
+        }
+    }
+
     fun connectYouTube(then: (() -> Unit)? = null) {
         lifecycleScope.launch {
             runCatching { YouTubeAuth.authorize(this@MainActivity) }.onSuccess { (token, pi) ->
-                if (token != null) { youtubeConnected.value = true; message.value = "YouTube terhubung."; then?.invoke() }
+                if (token != null) { youtubeConnected.value = true; message.value = "YouTube terhubung."; refreshMainChannelTitle(); then?.invoke() }
                 else if (pi != null) { afterYouTubeAuth = then; ytAuthLauncher.launch(IntentSenderRequest.Builder(pi.intentSender).build()) }
             }.onFailure { message.value = "Gagal: ${it.message}. Pastikan OAuth sudah diatur di Google Cloud Console." }
         }

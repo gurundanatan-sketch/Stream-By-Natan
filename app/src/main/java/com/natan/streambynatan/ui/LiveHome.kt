@@ -1,5 +1,6 @@
 package com.natan.streambynatan.ui
 
+import com.natan.streambynatan.data.extraTargets
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
@@ -119,8 +120,18 @@ private fun GoLivePanel(activity: MainActivity, openAccount: (String) -> Unit) {
         SectionTitle(str["platforms"] ?: "Platform tujuan")
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             item {
-                val ready = Graph.secure.get(SecureStore.YOUTUBE_KEY).isNotBlank()
-                FilterChipButton("YouTube" + if (!ready) " (belum ada key)" else "", settings.enableYouTube) { Graph.settings.update { it.copy(enableYouTube = !it.enableYouTube) } }
+                val ready = Graph.secure.get(SecureStore.YOUTUBE_KEY).isNotBlank() || activity.youtubeConnected.value
+                val name = if (settings.ytChannels.isEmpty()) "YouTube" else "YouTube 1" + (if (settings.ytMainTitle.isNotBlank()) ": ${settings.ytMainTitle}" else "")
+                FilterChipButton(name + if (!ready) " (belum ada key)" else "", settings.enableYouTube) { Graph.settings.update { it.copy(enableYouTube = !it.enableYouTube) } }
+            }
+            // kanal YouTube tambahan: pilih mana saja yang ikut live
+            settings.ytChannels.forEachIndexed { i, ch ->
+                item {
+                    val ready = ch.account.isNotBlank() || Graph.secure.get("ytkey_" + ch.id).isNotBlank()
+                    FilterChipButton("YouTube ${i + 2}: " + ch.title.ifBlank { ch.account.ifBlank { "tambahan" } } + if (!ready) " (belum ada key)" else "", ch.enabled) {
+                        Graph.settings.update { st -> st.copy(ytChannels = st.ytChannels.map { if (it.id == ch.id) it.copy(enabled = !it.enabled) else it }) }
+                    }
+                }
             }
             item {
                 val ready = Graph.secure.get(SecureStore.TIKTOK_KEY).isNotBlank() && settings.tiktokServer.isNotBlank()
@@ -135,7 +146,7 @@ private fun GoLivePanel(activity: MainActivity, openAccount: (String) -> Unit) {
                 }
             }
         }
-        val count = (if (settings.enableYouTube) 1 else 0) + (if (settings.enableTikTok) 1 else 0) + settings.extraPlatforms.count { it.enabled }
+        val count = (if (settings.enableYouTube) 1 else 0) + (if (settings.enableTikTok) 1 else 0) + settings.extraPlatforms.count { it.enabled } + settings.ytChannels.count { it.enabled }
         if (count >= 3) Text("$count platform sekaligus butuh internet unggah sekitar ${count * 3} Mbps. Coba Periksa sebelum live.", color = Neon.Amber)
 
         // tampilan siaran: tegak atau mendatar
@@ -146,6 +157,11 @@ private fun GoLivePanel(activity: MainActivity, openAccount: (String) -> Unit) {
         }
         if (!settings.video.portrait) {
             Text("Putar HP ke posisi mendatar saat live. Cocok untuk YouTube.", color = Neon.Muted)
+            Text("Gambar tegak yang muncul otomatis tampil setinggi layar di sisi:", color = Neon.Muted)
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                item { FilterChipButton("Kiri", settings.layout.portraitImageSide != "right") { Graph.settings.update { it.copy(layout = it.layout.copy(portraitImageSide = "left")) } } }
+                item { FilterChipButton("Kanan", settings.layout.portraitImageSide == "right") { Graph.settings.update { it.copy(layout = it.layout.copy(portraitImageSide = "right")) } } }
+            }
             if (settings.enableTikTok) GlassCard {
                 Text("Tampilan di TikTok", style = MaterialTheme.typography.titleMedium)
                 ChoiceRow("", listOf("native" to "Mendatar asli (seperti TikTok Live Studio)", "frame" to "Bingkai tegak (judul + latar buram)"), settings.layout.tiktokLandscape) { v ->
@@ -184,7 +200,8 @@ private fun GoLivePanel(activity: MainActivity, openAccount: (String) -> Unit) {
             // putar layar dulu supaya kamera menyesuaikan posisi mendatar
             if (landscape) activity.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
             val yt = settings.ytBroadcast
-            val makeYt = yt.autoCreate && settings.enableYouTube && !practice && activity.youtubeConnected.value && yt.title.isNotBlank()
+            val anyYt = (settings.enableYouTube && activity.youtubeConnected.value) || settings.ytChannels.any { it.enabled && it.account.isNotBlank() }
+            val makeYt = yt.autoCreate && anyYt && !practice && yt.title.isNotBlank()
             scope.launch {
                 if (makeYt) {
                     activity.message.value = "Membuat siaran YouTube…"
@@ -682,15 +699,25 @@ private fun MoreSheet(activity: MainActivity, openAccount: (String) -> Unit, ope
 
     if (s.enableYouTube) {
         SectionTitle("YouTube")
-        GhostButton("Cek monetisasi di YouTube Studio", icon = Icons.Filled.MonetizationOn) { openMonetizationCheck(activity) }
+        GhostButton("Cek monetisasi di YouTube Studio" + if (s.ytChannels.isNotEmpty()) " (YouTube 1)" else "", icon = Icons.Filled.MonetizationOn) { openMonetizationCheck(activity) }
     }
-    if (s.enableYouTube && s.youtubeVideoId.isNotBlank()) {
+    s.ytChannels.filter { it.enabled }.forEachIndexed { i, ch ->
+        if (i == 0 && !s.enableYouTube) SectionTitle("YouTube")
+        GhostButton("Cek monetisasi: ${ch.title.ifBlank { "kanal tambahan" }}", icon = Icons.Filled.MonetizationOn) { openMonetizationCheck(activity, ch.videoId) }
+    }
+    val adTargets = buildList {
+        if (s.enableYouTube && s.youtubeVideoId.isNotBlank()) add(null to s.youtubeVideoId)
+        s.ytChannels.filter { it.enabled && it.account.isNotBlank() && it.videoId.isNotBlank() }.forEach { add(it.account to it.videoId) }
+    }
+    if (adTargets.isNotEmpty()) {
         val scope = rememberCoroutineScope()
         GhostButton("Jeda iklan sekarang (kanal dimonetisasi)", icon = Icons.Filled.SmartDisplay) {
             scope.launch {
-                runCatching { Graph.ytApi.insertAdBreak(Graph.settings.current.youtubeVideoId, 30) }
-                    .onSuccess { activity.message.value = "Jeda iklan 30 detik dikirim ke YouTube." }
-                    .onFailure { activity.message.value = "Jeda iklan gagal: ${it.message?.take(120)}" }
+                var ok = 0; var fail = ""
+                for ((acc, vid) in adTargets) runCatching { Graph.ytApi.forAccount(acc).insertAdBreak(vid, 30) }
+                    .onSuccess { ok++ }.onFailure { fail = it.message?.take(100).orEmpty() }
+                activity.message.value = if (ok > 0) "Jeda iklan 30 detik dikirim ke $ok kanal YouTube." + (if (fail.isNotBlank()) " Sebagian gagal: $fail" else "")
+                    else "Jeda iklan gagal: $fail"
             }
         }
     }
@@ -735,7 +762,7 @@ private fun MoreSheet(activity: MainActivity, openAccount: (String) -> Unit, ope
     SectionTitle("Platform tujuan")
     val st by LiveBus.stats.collectAsState()
     Text("YouTube: ${st.youtubeState} · TikTok: ${st.tiktokState}")
-    s.extraPlatforms.filter { it.enabled }.forEach { p -> Text("${p.name}: ${st.extraStates[p.id] ?: "Mati"}") }
+    s.extraTargets().filter { it.enabled }.forEach { p -> Text("${p.name}: ${st.extraStates[p.id] ?: "Mati"}") }
 
     SectionTitle("Lainnya")
     NavRow("Moderator", "Tambah moderator lewat username atau link", Icons.Filled.AdminPanelSettings) { openAccount("moderators") }

@@ -76,7 +76,7 @@ fun GuestPanel(activity: MainActivity) {
         Text("Ruang tunggu: ${waiting.size} orang", style = MaterialTheme.typography.titleMedium)
         if (waiting.isEmpty()) Text("Belum ada yang menunggu.", color = Neon.Muted)
         waiting.forEachIndexed { i, r ->
-            SwitchRow("${i + 1}. ${r.name}", r.id in selected, "${r.viaLabel} · datang ${fmt.format(Date(r.joinedAt))}${if (r.mode == "camera") " · kamera tambahan" else ""}") { on ->
+            SwitchRow("${i + 1}. ${r.name}${if (r.isModerator) " (moderator)" else ""}", r.id in selected, "${r.viaLabel} · datang ${fmt.format(Date(r.joinedAt))}${if (r.mode == "camera") " · kamera tambahan" else ""}") { on ->
                 selected = if (on) selected + r.id else selected - r.id
             }
         }
@@ -102,7 +102,7 @@ fun GuestPanel(activity: MainActivity) {
                 r.sharingScreen -> "berbagi layar"
                 else -> "kamera"
             }
-            Text("${r.name} · ${r.viaLabel} · $state · mic ${if (r.micOn) "menyala" else "mati"}" +
+            Text("${r.name}${if (r.isModerator) " (moderator)" else ""} · ${r.viaLabel} · $state · mic ${if (r.micOn) "menyala" else "mati"}" +
                 if (r.filter != "normal") " · filter ${com.natan.streambynatan.features.Filters.byId(r.filter).label}" else "", style = MaterialTheme.typography.bodyLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 GhostButton("Bisukan mic", Modifier.weight(1f), Icons.Filled.MicOff) { gm.muteGuest(r.id) }

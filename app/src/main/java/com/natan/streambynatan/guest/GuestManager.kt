@@ -1,5 +1,6 @@
 package com.natan.streambynatan.guest
 
+import kotlinx.coroutines.launch
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Matrix
@@ -58,6 +59,8 @@ class GuestManager(private val context: Context) {
         @Volatile var filter: String = "normal",
         /** "app" = lewat aplikasi, "web" = lewat browser. */
         @Volatile var via: String = "web",
+        /** Moderator host yang ikut masuk: tidak dihitung tamu dan tidak dibuatkan potongan rekaman. */
+        @Volatile var isModerator: Boolean = false,
     ) {
         val viaLabel: String get() = if (via == "app") "lewat aplikasi" else "lewat browser"
     }
@@ -66,6 +69,8 @@ class GuestManager(private val context: Context) {
     var onCommand: ((type: String, data: Map<String, Any?>) -> Unit)? = null
 
     val remotes = ConcurrentHashMap<String, Remote>()
+    /** uid moderator milik host (dimuat saat ruang tamu dibuka). */
+    @Volatile private var moderatorUids: Set<String> = emptySet()
     private val _waiting = MutableStateFlow<List<Remote>>(emptyList())
     /** Ruang tunggu, urut siapa yang datang lebih dulu. */
     val waiting: StateFlow<List<Remote>> = _waiting
@@ -100,6 +105,9 @@ class GuestManager(private val context: Context) {
         cfg = config
         if (started) return true
         if (factory == null) init()
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            moderatorUids = com.natan.streambynatan.core.Graph.social.myModerators().map { it.uid }.toSet()
+        }
         roomId = roomId.ifBlank { UUID.randomUUID().toString().take(8) }
         val me = com.natan.streambynatan.core.Graph.firebase
         store.collection("rooms").document(roomId).set(mapOf(
@@ -128,8 +136,9 @@ class GuestManager(private val context: Context) {
                     val r = remotes.getOrPut(d.id) {
                         Remote(d.id, uniqueName(GuestClient.cleanName(d.getString("name").orEmpty()).ifBlank { "Tamu" }), d.getString("mode") ?: "guest", d.getLong("joinedAt") ?: System.currentTimeMillis())
                             .also {
+                                it.isModerator = d.getString("uid").orEmpty().let { u -> u.isNotBlank() && u in moderatorUids }
                                 if (it.mode == "guest") {
-                                    LiveBus.announce("${it.name} masuk ruang tunggu, ${if (d.getString("app") == "web") "lewat browser" else "lewat aplikasi"}")
+                                    LiveBus.announce("${if (it.isModerator) "Moderator " else ""}${it.name} masuk ruang tunggu, ${if (d.getString("app") == "web") "lewat browser" else "lewat aplikasi"}")
                                     onWaiting?.invoke(it)
                                 }
                                 listenMessages(d.id)
@@ -279,7 +288,8 @@ class GuestManager(private val context: Context) {
                 when (newState) {
                     PeerConnection.PeerConnectionState.CONNECTED -> {
                         remote.status = "onstage"
-                        if (remote.mode == "guest" && com.natan.streambynatan.core.Graph.settings.current.features.guestClips)
+                        // moderator tidak dihitung tamu, jadi tidak dibuatkan potongan rekaman
+                        if (remote.mode == "guest" && !remote.isModerator && com.natan.streambynatan.core.Graph.settings.current.features.guestClips)
                             com.natan.streambynatan.core.Graph.recordings.beginGuest(remote.id, remote.name)
                         main.post { publish() }
                     }

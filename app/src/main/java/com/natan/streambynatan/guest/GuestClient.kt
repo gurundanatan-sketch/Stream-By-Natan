@@ -149,6 +149,8 @@ class GuestClient(private val context: Context) {
             "name" to shown,
             "mode" to mode, "status" to "waiting", "joinedAt" to System.currentTimeMillis(),
             "micOn" to (mode == "guest"), "screen" to false, "app" to "android", "filter" to _ui.value.filter,
+            // uid akun (kalau login) supaya host tahu kalau yang masuk adalah moderatornya
+            "uid" to (runCatching { com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid }.getOrNull() ?: ""),
         ))
         set { it.copy(phase = Phase.WAITING, status = if (mode == "camera") "Menyambung ke host…" else "Kamu di ruang tunggu. Tunggu host memasukkanmu.", micOn = mode == "guest") }
         GuestService.start(context, screen = false)

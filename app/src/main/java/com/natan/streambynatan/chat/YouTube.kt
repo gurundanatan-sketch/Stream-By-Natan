@@ -33,14 +33,16 @@ import java.util.TimeZone
 object YouTubeAuth {
     private val scopes = listOf(
         Scope("https://www.googleapis.com/auth/youtube"),
-        Scope("https://www.googleapis.com/auth/youtube.upload"),
     )
 
-    private fun request() = AuthorizationRequest.builder().setRequestedScopes(scopes).build()
+    /** [account] = email akun Google tertentu (kanal tambahan); null = akun utama. */
+    private fun request(account: String? = null) = AuthorizationRequest.builder().setRequestedScopes(scopes).apply {
+        if (!account.isNullOrBlank()) setAccount(android.accounts.Account(account, "com.google"))
+    }.build()
 
     /** Dari layar aplikasi: kalau perlu izin, kembalikan PendingIntent untuk dibuka. */
-    suspend fun authorize(activity: Activity): Pair<String?, PendingIntent?> {
-        val r: AuthorizationResult = Identity.getAuthorizationClient(activity).authorize(request()).await()
+    suspend fun authorize(activity: Activity, account: String? = null): Pair<String?, PendingIntent?> {
+        val r: AuthorizationResult = Identity.getAuthorizationClient(activity).authorize(request(account)).await()
         return if (r.hasResolution()) null to r.pendingIntent else r.accessToken to null
     }
 
@@ -49,8 +51,8 @@ object YouTubeAuth {
     }.getOrNull()
 
     /** Diam-diam (tanpa layar). Null kalau belum pernah diizinkan. */
-    suspend fun silentToken(context: Context): String? = runCatching {
-        val r = Identity.getAuthorizationClient(context).authorize(request()).await()
+    suspend fun silentToken(context: Context, account: String? = null): String? = runCatching {
+        val r = Identity.getAuthorizationClient(context).authorize(request(account)).await()
         if (r.hasResolution()) null else r.accessToken
     }.getOrNull()
 }
@@ -80,13 +82,22 @@ data class BroadcastSettings(
 /** Hasil membuat siaran: server, stream key, id video, dan catatan bagian yang gagal (tidak menggagalkan siaran). */
 data class BroadcastResult(val server: String, val key: String, val videoId: String, val notes: List<String>)
 
-class YouTubeApi(private val context: Context, private val http: OkHttpClient) {
+class YouTubeApi(private val context: Context, private val http: OkHttpClient, private val account: String? = null) {
+    /** API untuk akun Google lain (kanal YouTube tambahan). */
+    fun forAccount(email: String?): YouTubeApi = if (email.isNullOrBlank()) this else YouTubeApi(context, http, email)
+
+    /** Kanal YouTube milik akun ini: (id, nama). */
+    suspend fun myChannel(): Pair<String, String>? = runCatching {
+        val it = call("GET", "$base/channels?part=snippet&mine=true").optJSONArray("items")?.optJSONObject(0) ?: return null
+        it.optString("id") to it.optJSONObject("snippet")?.optString("title").orEmpty()
+    }.getOrNull()
+
     private val base = "https://www.googleapis.com/youtube/v3"
     private val json = "application/json; charset=utf-8".toMediaType()
 
     private suspend fun call(method: String, url: String, body: JSONObject? = null, apiKey: String = ""): JSONObject =
         withContext(Dispatchers.IO) {
-            val token = if (apiKey.isBlank()) YouTubeAuth.silentToken(context) else null
+            val token = if (apiKey.isBlank()) YouTubeAuth.silentToken(context, account) else null
             val full = if (apiKey.isNotBlank()) url + (if (url.contains('?')) "&" else "?") + "key=" + apiKey else url
             val b = Request.Builder().url(full)
             token?.let { b.header("Authorization", "Bearer $it") }
@@ -169,7 +180,7 @@ class YouTubeApi(private val context: Context, private val http: OkHttpClient) {
 
     /** Thumbnail butuh kanal yang sudah verifikasi nomor HP. */
     suspend fun setThumbnail(videoId: String, bytes: ByteArray, mime: String) = withContext(Dispatchers.IO) {
-        val token = YouTubeAuth.silentToken(context) ?: throw IllegalStateException("Belum terhubung ke YouTube")
+        val token = YouTubeAuth.silentToken(context, account) ?: throw IllegalStateException("Belum terhubung ke YouTube")
         val req = Request.Builder()
             .url("https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId=$videoId&uploadType=media")
             .header("Authorization", "Bearer $token")
@@ -184,7 +195,7 @@ class YouTubeApi(private val context: Context, private val http: OkHttpClient) {
             val chat = v.optJSONArray("items")?.optJSONObject(0)?.optJSONObject("liveStreamingDetails")?.optString("activeLiveChatId")
             if (!chat.isNullOrBlank()) return chat to videoId
         }
-        if (YouTubeAuth.silentToken(context) != null) {
+        if (YouTubeAuth.silentToken(context, account) != null) {
             val b = call("GET", "$base/liveBroadcasts?part=snippet&broadcastStatus=active&broadcastType=all")
             val item = b.optJSONArray("items")?.optJSONObject(0) ?: return null
             return item.getJSONObject("snippet").optString("liveChatId") to item.optString("id")
@@ -215,7 +226,7 @@ class YouTubeApi(private val context: Context, private val http: OkHttpClient) {
 }
 
 /** Membaca komentar, Super Chat, member, subscriber baru, penonton & like dari YouTube. */
-class YouTubeChatClient(private val api: YouTubeApi) {
+class YouTubeChatClient(private val api: YouTubeApi, private val secondary: Boolean = false) {
     private val scope = CoroutineScope(Dispatchers.IO)
     private var job: Job? = null
     /** ID live chat yang sedang aktif (untuk membalas komentar). */
@@ -224,23 +235,26 @@ class YouTubeChatClient(private val api: YouTubeApi) {
     fun start(videoId: String, apiKey: String) {
         stop()
         job = scope.launch {
-            LiveBus.stats { it.copy(youtubeChat = "Mencari siaran aktif…") }
+            if (!secondary) LiveBus.stats { it.copy(youtubeChat = "Mencari siaran aktif…") }
             var found: Pair<String, String>? = null
             for (attempt in 0 until 40) {
                 found = runCatching { api.activeChatId(videoId, apiKey) }.getOrNull()
                 if (found != null) break
                 delay(15_000)
             }
-            val (chatId, vid) = found ?: run { LiveBus.stats { it.copy(youtubeChat = "Siaran aktif tidak ditemukan") }; return@launch }
+            val (chatId, vid) = found ?: run { if (!secondary) LiveBus.stats { it.copy(youtubeChat = "Siaran aktif tidak ditemukan") }; return@launch }
             this@YouTubeChatClient.chatId = chatId
-            LiveBus.stats { it.copy(youtubeChat = "Tersambung") }
-            launch { pollStats(vid, apiKey) }
-            launch { pollSubscribers() }
+            if (!secondary) {
+                // kanal tambahan hanya membaca komentar; jumlah penonton & subscriber dari kanal utama
+                LiveBus.stats { it.copy(youtubeChat = "Tersambung") }
+                launch { pollStats(vid, apiKey) }
+                launch { pollSubscribers() }
+            }
             var page: String? = null
             var first = true
             while (isActive) {
                 val r = runCatching { api.chatPage(chatId, page, apiKey) }
-                r.onFailure { LiveBus.stats { s -> s.copy(youtubeChat = "Galat: ${it.message?.take(60)}") }; delay(20_000) }
+                r.onFailure { if (!secondary) LiveBus.stats { s -> s.copy(youtubeChat = "Galat: ${it.message?.take(60)}") }; delay(20_000) }
                 val js = r.getOrNull() ?: continue
                 page = js.optString("nextPageToken").ifBlank { page }
                 if (!first) handle(js.optJSONArray("items") ?: JSONArray())
@@ -292,5 +306,5 @@ class YouTubeChatClient(private val api: YouTubeApi) {
         }
     }
 
-    fun stop() { job?.cancel(); job = null; LiveBus.stats { it.copy(youtubeChat = "Mati") } }
+    fun stop() { job?.cancel(); job = null; if (!secondary) LiveBus.stats { it.copy(youtubeChat = "Mati") } }
 }

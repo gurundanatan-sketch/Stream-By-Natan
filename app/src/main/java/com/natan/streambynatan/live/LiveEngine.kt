@@ -1,5 +1,6 @@
 package com.natan.streambynatan.live
 
+import com.natan.streambynatan.data.extraTargets
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -124,7 +125,8 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
 
     private val ytChecker = Checker("YouTube", true)
     private val ttChecker = Checker("TikTok", false)
-    private val extraCheckers = settings.extraPlatforms.map { Checker(it.name, false, it.id) }
+    // platform tambahan + kanal YouTube tambahan
+    private val extraCheckers = settings.extraTargets().map { Checker(it.name, false, it.id) }
 
     /** Menyiapkan semua sumber & encoder. [proj] wajib untuk mode layar / audio internal. */
     fun prepare(mode: LiveMode, practice: Boolean, proj: MediaProjection?) {
@@ -136,6 +138,7 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
         frame.title = s.layout.frameTitle.ifBlank { s.ytBroadcast.title }
         frame.showTitle = s.layout.frameShowTitle
         frame.background = s.layout.frameBackground
+        com.natan.streambynatan.overlay.portraitImageSide = s.layout.portraitImageSide
         val video = when {
             mode == LiveMode.SCREEN && proj != null -> ScreenSource(context, proj)
             mode == LiveMode.USB -> CameraUvcSource()
@@ -151,7 +154,7 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
         stream = MultiStream(context, checkers, null, null, null, video, audio)
         ytIndex = 0; ttIndex = 1
         extraIndex.clear()
-        s.extraPlatforms.forEachIndexed { i, p -> extraIndex[p.id] = 2 + i }
+        settings.extraTargets().forEachIndexed { i, p -> extraIndex[p.id] = 2 + i }
         for (i in checkers.indices) runCatching {
             stream.getStreamClient(MultiType.RTMP, i).setReTries(10)
         }
@@ -211,8 +214,8 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
             }.onFailure { LiveBus.feed("Rekaman gagal dimulai: ${it.message}") }
         }
         if (!practice) {
-            s.extraPlatforms.filter { it.enabled }.forEach { p ->
-                val key = g.secure.get("key_${p.id}")
+            s.extraTargets().filter { it.enabled }.forEach { p ->
+                val key = g.secure.get(p.keyName)
                 val idx = extraIndex[p.id] ?: return@forEach
                 if (p.server.isNotBlank() && key.isNotBlank()) runCatching { stream.startStream(MultiType.RTMP, idx, join(p.server, key)) }
                 else LiveBus.stats { it.copy(extraStates = it.extraStates + (p.id to "Server/key kosong")) }
@@ -392,7 +395,7 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
         val p = settings.pause
         if (on) {
             val bmp = runCatching { if (p.imagePath.isBlank()) null else context.contentResolver.openInputStream(Uri.parse(p.imagePath))?.use { BitmapFactory.decodeStream(it) } }.getOrNull()
-            stageHost.stage.show("full_pause", if (bmp != null) com.natan.streambynatan.overlay.ImageItem(bmp, "full", "center", p.text)
+            stageHost.stage.show("full_pause", if (bmp != null) com.natan.streambynatan.overlay.ImageItem(bmp, "full", "center", p.text, backdrop = true)
                 else com.natan.streambynatan.overlay.CardItem(p.text, "Stream By Natan", settings.faqCard, header = "Jeda sebentar"))
             if (p.muteMic) setMic(false)
         } else {

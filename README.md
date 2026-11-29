@@ -145,7 +145,7 @@ python scripts/download_assets.py
 
 **Setelah live**
 - Ringkasan live, perkembangan antar-live (hari & jam terbaik)
-- Rekaman otomatis dipotong per pertanyaan, per poin Catatan live, dan **per tamu** (dari masuk sampai keluar), dengan judul sesuai pertanyaan/poin, tanpa batas durasi
+- Rekaman lengkap setiap live, ditambah potongan otomatis per pertanyaan, per poin Catatan live, dan **per tamu** (moderator tidak dihitung tamu), dengan judul sesuai pertanyaan/poin, tanpa batas durasi
 - Pustaka rekaman di dalam aplikasi: putar, unduh ke folder Download, bagikan, hapus
 - Transkrip live (opsional)
 - Pembaruan otomatis dari GitHub Releases
@@ -160,6 +160,7 @@ python scripts/download_assets.py
 
 **YouTube & tampilan siaran**
 - Pengaturan siaran YouTube langsung di layar sebelum live: judul, deskripsi, thumbnail, visibilitas, audiens (anak-anak), kategori, tag, bahasa, lokasi, latensi, DVR, jadwal, jeda iklan otomatis (kanal dimonetisasi); bisa dibuat otomatis setiap Mulai live. Jeda iklan manual saat live ada di Lainnya
+- Live ke **banyak kanal YouTube** (akun Google lain, jumlah bebas): pilih YouTube 1, 2, 3… mana saja yang ikut live; satu pengaturan siaran untuk semua kanal; komentar digabung
 - Pilihan tampilan **Tegak 9:16** atau **Mendatar 16:9**; layar HP ikut mendatar selama live
 - TikTok saat mendatar: **Mendatar asli** (seperti TikTok Live Studio) atau **Bingkai tegak** (video 16:9 di tengah, judul di atas, latar buram)
 

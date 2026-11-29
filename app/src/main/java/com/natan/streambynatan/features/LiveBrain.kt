@@ -47,6 +47,8 @@ import java.util.concurrent.CopyOnWriteArrayList
  * subtitle, naskah khotbah, ayat otomatis, lirik, dan transkrip.
  */
 class LiveBrain(private val context: Context, private val engine: LiveEngine, private val host: StageHost) {
+    /** Pembaca komentar untuk kanal YouTube tambahan. */
+    private val extraYtChats = mutableListOf<com.natan.streambynatan.chat.YouTubeChatClient>()
     private val g = Graph
     private val s: AppSettings get() = g.settings.current
     private val stage: StageView get() = host.stage
@@ -125,6 +127,12 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
                 else g.tiktok.connect(s.tiktokUsername)
             }
             if (s.enableYouTube) g.ytChat.start(s.youtubeVideoId, g.secure.get(SecureStore.YOUTUBE_API_KEY))
+            // komentar dari kanal YouTube tambahan ikut masuk (siaran yang dibuat aplikasi)
+            extraYtChats.forEach { it.stop() }; extraYtChats.clear()
+            s.ytChannels.filter { it.enabled && it.account.isNotBlank() && it.videoId.isNotBlank() }.forEach { ch ->
+                extraYtChats += com.natan.streambynatan.chat.YouTubeChatClient(g.ytApi.forAccount(ch.account), secondary = true)
+                    .also { it.start(ch.videoId, "") }
+            }
         }
         // pengenal suara
         val needSpeech = f.subtitles || f.voiceCommands || f.notesWhisper || f.verseFromScript || f.verseFromVoice || f.lyrics || f.transcript || f.themes || f.voiceReply
@@ -156,6 +164,7 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
         g.tiktok.disconnect()
         runCatching { g.euler.disconnect() }
         g.ytChat.stop()
+        extraYtChats.forEach { it.stop() }; extraYtChats.clear()
         g.guests.stop()
         g.tts.stopWhisper()
         recordSummary()

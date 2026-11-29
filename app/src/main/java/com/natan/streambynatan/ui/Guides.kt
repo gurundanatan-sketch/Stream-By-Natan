@@ -50,7 +50,7 @@ object Guides {
             "Yang dilakukan tamu" to "1. Tamu membuka link undangan.\n2. Kalau aplikasi Stream By Natan sudah terpasang, link langsung membuka aplikasi. Kalau belum, tamu bisa mengunduh aplikasinya atau masuk lewat browser.\n3. Tamu mengisi nama (wajib), lalu tekan Masuk ruang tunggu.\n4. Tamu bisa mengirim pesan ke host, memilih filter, dan mengganti kamera depan atau belakang sambil menunggu.",
             "Memasukkan tamu" to "Di panel Tamu, tamu tampil berurutan sesuai siapa yang datang duluan, dengan keterangan lewat aplikasi atau lewat browser. Pilihannya:\n- Masukkan berikutnya: memasukkan tamu paling awal.\n- Centang beberapa tamu, lalu Masukkan terpilih.\n- Masukkan semua.\n- Tolak terpilih.",
             "Saat tamu tampil" to "Kalau tidak ada yang bicara atau beberapa orang bicara bersamaan, semua layar sama besar. Kalau hanya satu orang yang bicara, layarnya otomatis penuh. Kamu bisa menekan Bisukan mic (tamu bisa menyalakannya lagi sendiri), Keluarkan, atau Balas pesan tamu.",
-            "Rekaman per tamu" to "Setelah live, rekaman otomatis dipotong untuk setiap tamu, dari saat tamu masuk sampai keluar. Hasilnya ada di tab Rekaman.",
+            "Rekaman per tamu" to "Setelah live, rekaman otomatis dipotong untuk setiap tamu, dari saat tamu masuk sampai keluar. Moderator yang ikut masuk tidak dihitung sebagai tamu, jadi tidak dibuatkan potongan. Rekaman lengkap seluruh live tetap ada. Semua hasilnya ada di tab Rekaman.",
         )),
         Guide("live_notes", "Cara memakai Catatan live", "Tutorial awal", listOf(
             "Apa itu Catatan live" to "Catatan live adalah naskah atau poin-poin yang kamu siapkan sebelum live, misalnya untuk renungan, presentasi, atau materi kelas. Saat live, catatan muncul sebagai teleprompter di layarmu atau dibisikkan pelan, dan poin-poin pentingnya bisa tampil di siaran.",
@@ -72,7 +72,7 @@ object Guides {
             "Memilih" to "Di halaman Live, bagian Tampilan siaran, pilih Tegak 9:16 atau Mendatar 16:9 sebelum menekan MULAI LIVE. Pilihan ini tidak bisa diubah saat live sedang berjalan.",
             "Tegak 9:16" to "Cocok untuk TikTok, YouTube Shorts, dan penonton HP. Pegang HP tegak seperti biasa.",
             "Mendatar 16:9" to "Cocok untuk YouTube biasa dan penonton laptop atau TV. Setelah menekan MULAI LIVE, putar HP ke posisi mendatar. Layar aplikasi ikut mendatar selama live dan kembali tegak setelah live selesai.",
-            "Gambar otomatis menyesuaikan" to "Semua yang muncul otomatis di siaran mengikuti tampilan yang kamu pilih: gambar TEMA, gambar dari galeri, gambar jeda, jawaban FAQ, kartu ayat, kode QR, layar pembuka dan penutup. Di tampilan tegak semuanya penuh layar tegak, di tampilan mendatar penuh layar mendatar. Bagian gambar yang kelebihan dipotong di tengah supaya tidak ada garis hitam.",
+            "Gambar otomatis menyesuaikan" to "Gambar yang muncul otomatis (gambar TEMA, gambar dari galeri, overlay ukuran penuh, jawaban FAQ, gambar jeda) mengikuti bentuk layar live:\n- Live tegak + gambar tegak: gambar penuh layar.\n- Live tegak + gambar mendatar: gambar tampil kecil di tengah, utuh tanpa terpotong.\n- Live mendatar + gambar mendatar: gambar penuh layar.\n- Live mendatar + gambar tegak: gambar tampil setinggi layar di sisi kiri atau kanan, utuh tanpa terpotong. Sisinya dipilih di halaman Live, bagian Tampilan siaran (Kiri atau Kanan).\nBagian layar yang tidak tertutup gambar tetap menampilkan siaranmu. Supaya gambar tampil penuh, siapkan gambar yang bentuknya sama dengan tampilan live.",
             "TikTok saat mendatar" to "Kalau memilih Mendatar dan TikTok menyala, ada dua pilihan Tampilan di TikTok:\n- Mendatar asli (seperti TikTok Live Studio): penonton TikTok melihat video mendatar di tengah dan bisa memutar HP untuk menonton layar penuh.\n- Bingkai tegak: video mendatar di tengah, judul di atas, latar video diburamkan, dan ruang kosong di bawah untuk komentar TikTok.\nKarena satu siaran dikirim ke semua platform, YouTube juga ikut menerima bingkai tegak. Bingkai tegak paling cocok kalau kamu live ke TikTok saja, dan hanya berlaku untuk sumber Kamera HP.",
             "Judul bingkai" to "Judul di atas video diisi di kolom Judul di atas video. Kalau dikosongkan, aplikasi memakai judul siaran YouTube. Saat live, judul bisa diganti di Lainnya, bagian Bingkai TikTok.",
         )),
@@ -80,6 +80,15 @@ object Guides {
             "Kenapa perlu" to "Kalau YouTube dihubungkan, aplikasi bisa membuat siaran lengkap dengan judul dan thumbnail, mengambil stream key otomatis, membaca komentar YouTube, dan membalas komentar pakai suara.",
             "Caranya" to "1. Buka tab Pengaturan, lalu Stream key & server.\n2. Tekan Hubungkan YouTube (login Google).\n3. Pilih akun Google yang punya kanal YouTube-mu.\n4. Kalau muncul tulisan Google belum memverifikasi aplikasi ini, tekan Lanjutan, lalu Buka Stream By Natan.\n5. Centang semua izin, lalu tekan Lanjutkan.\nTombolnya berubah menjadi YouTube terhubung.",
             "Kalau gagal" to "Pastikan akun Google itu memang punya kanal YouTube dan fitur live sudah aktif (sudah verifikasi nomor HP). Coba lagi setelah beberapa menit.",
+        )),
+        Guide("youtube_channels", "Live ke beberapa kanal YouTube", "YouTube", listOf(
+            "Kegunaan" to "Kamu bisa live ke kanal YouTube milik beberapa akun Google sekaligus, misalnya kanal pribadi dan kanal komunitas. Jumlah kanal tidak dibatasi, dan kamu bebas memilih mana yang ikut live.",
+            "Menambah lewat login Google" to "1. Buka tab Pengaturan, lalu Stream key & server.\n2. Di bagian Kanal YouTube tambahan, tekan Tambah kanal lewat login Google.\n3. Pilih akun Google yang punya kanal itu (atau tambahkan akunnya ke HP).\n4. Izinkan akses YouTube.\nNama kanal muncul di daftar sebagai YouTube 2, YouTube 3, dan seterusnya. Bisa juga lewat Opsi lainnya, Siaran YouTube, Tambah kanal YouTube.",
+            "Menambah manual" to "Untuk kanal Brand Account atau kanal yang tidak bisa login di HP ini: tekan Tambah kanal manual (stream key), isi nama kanal, lalu tempel stream key dari YouTube Studio kanal itu. Tekan Simpan. Kanal manual hanya menerima siaran: judul dan thumbnail diatur sendiri di YouTube Studio, dan komentarnya tidak masuk ke aplikasi.",
+            "Memilih kanal yang ikut live" to "Di halaman Live, bagian Platform tujuan, ada tombol YouTube 1, YouTube 2, YouTube 3, dan seterusnya. Nyalakan kanal yang mau dipakai: satu saja, dua, atau semuanya. Pilihan yang sama juga ada di halaman Siaran YouTube.",
+            "Sekali atur untuk semua" to "Judul, deskripsi, thumbnail, visibilitas, audiens, kategori, tag, bahasa, lokasi, dan jeda iklan di halaman Siaran YouTube dipakai untuk semua kanal yang dipilih. Tekan Buat siaran YouTube sekarang sekali, aplikasi membuat siaran di setiap kanal dan mengambil stream key masing-masing.",
+            "Komentar dan monetisasi" to "Komentar dari semua kanal yang login digabung di layar. Cek monetisasi tersedia untuk setiap kanal di Lainnya saat live, dan Jeda iklan sekarang dikirim ke semua kanal yang dipilih.",
+            "Internet" to "Setiap kanal butuh internet unggah sekitar 3 Mbps. Tiga kanal YouTube ditambah TikTok butuh sekitar 12 Mbps, dan HP akan lebih panas.",
         )),
         Guide("youtube_broadcast", "Pengaturan siaran YouTube", "YouTube", listOf(
             "Membuka" to "Di halaman Live, tekan Opsi lainnya, lalu Siaran YouTube. Halaman ini butuh YouTube yang sudah dihubungkan.",
@@ -266,8 +275,8 @@ object Guides {
 
         // ---------------------------------------------------------------- Rekaman
         Guide("recordings", "Rekaman dan potongan otomatis", "Rekaman", listOf(
-            "Rekaman" to "Setiap live direkam otomatis di memori aplikasi dan tidak masuk galeri. Bisa dimatikan di Lainnya, Rekam siaran ke HP.",
-            "Potongan otomatis" to "Setelah live, rekaman dipotong otomatis per pertanyaan, per poin Catatan live, dan per tamu.",
+            "Rekaman" to "Setiap live direkam lengkap dari awal sampai akhir dan disimpan di memori aplikasi (tidak masuk galeri). Di tab Rekaman, rekaman lengkap ditandai tulisan Rekaman lengkap, dan potongan-potongannya ada di bawahnya. Perekaman bisa dimatikan di Lainnya, Rekam siaran ke HP.",
+            "Potongan otomatis" to "Setelah live, selain rekaman lengkap, aplikasi membuat potongan otomatis per pertanyaan, per poin Catatan live, dan per tamu. Moderator yang ikut masuk tidak dibuatkan potongan.",
             "Menyimpan dan membagikan" to "Buka tab Rekaman. Ketuk rekaman atau potongan untuk memutarnya. Tekan Unduh untuk menyimpannya ke folder Download, Bagikan untuk mengirimnya, atau Hapus.",
         )),
 

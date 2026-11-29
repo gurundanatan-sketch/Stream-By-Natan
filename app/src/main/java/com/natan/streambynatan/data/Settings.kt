@@ -74,6 +74,10 @@ data class AppSettings(
     val ytBroadcast: YtBroadcastPrefs = YtBroadcastPrefs(),
     /** Tampilan siaran mendatar untuk TikTok. */
     val layout: LayoutConfig = LayoutConfig(),
+    /** Nama kanal YouTube utama (diambil otomatis saat terhubung). */
+    val ytMainTitle: String = "",
+    /** Kanal YouTube tambahan (akun Google lain). Pilih mana saja yang ikut live. */
+    val ytChannels: List<YtChannel> = emptyList(),
     val filter: FilterConfig = FilterConfig(),
     val screenText: ScreenTextConfig = ScreenTextConfig(),
     val nameplate: NameplateConfig = NameplateConfig(),
@@ -142,7 +146,30 @@ data class LayoutConfig(
     val frameShowTitle: Boolean = true,
     /** blur = latar video diburamkan, dark = latar gelap bergradasi */
     val frameBackground: String = "blur",
+    /** Gambar tegak di live mendatar tampil setinggi layar di sisi: left | right */
+    val portraitImageSide: String = "left",
 )
+
+/** Kanal YouTube tambahan. Stream key disimpan terenkripsi di SecureStore dengan nama "ytkey_<id>". */
+@Serializable
+data class YtChannel(
+    val id: String,
+    /** Email akun Google (kosong = diisi manual dengan stream key, tanpa login). */
+    val account: String = "",
+    val title: String = "",
+    val channelId: String = "",
+    val server: String = "rtmp://a.rtmp.youtube.com/live2",
+    /** ID video siaran terakhir yang dibuat aplikasi untuk kanal ini. */
+    val videoId: String = "",
+    val enabled: Boolean = true,
+)
+
+/** Satu tujuan siaran tambahan (platform tambahan + kanal YouTube tambahan). */
+data class OutputTarget(val id: String, val name: String, val server: String, val keyName: String, val enabled: Boolean)
+
+fun AppSettings.extraTargets(): List<OutputTarget> =
+    extraPlatforms.map { OutputTarget(it.id, it.name, it.server, "key_" + it.id, it.enabled) } +
+        ytChannels.map { OutputTarget("yt_" + it.id, "YouTube " + it.title.ifBlank { it.account.ifBlank { "tambahan" } }, it.server, "ytkey_" + it.id, it.enabled) }
 
 @Serializable
 data class PlatformTarget(
