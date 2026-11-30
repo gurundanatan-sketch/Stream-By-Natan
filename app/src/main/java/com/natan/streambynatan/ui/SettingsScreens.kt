@@ -410,7 +410,7 @@ private fun FaqPage(activity: MainActivity, s: AppSettings, up: Up) {
 
 private val actionLabels = mapOf(
     "next_question" to "Pertanyaan berikutnya", "repeat_question" to "Ulangi pertanyaan", "hold_question" to "Tahan",
-    "skip_question" to "Lewati", "missed_summary" to "Ringkasan komentar", "top_supporters" to "Pendukung teratas",
+    "skip_question" to "Lewati", "finish_question" to "Selesai menjawab", "missed_summary" to "Ringkasan komentar", "top_supporters" to "Pendukung teratas",
     "read_prayers" to "Bacakan doa", "show_qr" to "Tampilkan kode QR", "hide_qr" to "Sembunyikan kode QR",
     "show_offering" to "Tampilkan persembahan", "hide_offering" to "Sembunyikan persembahan", "show_answer" to "Tampilkan jawaban",
     "hide_overlay" to "Tutup tampilan", "next_point" to "Poin berikutnya", "camera_front" to "Kamera depan",

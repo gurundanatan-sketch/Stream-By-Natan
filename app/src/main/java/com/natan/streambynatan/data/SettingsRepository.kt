@@ -48,6 +48,8 @@ class SettingsRepository(private val context: Context) {
             }
         },
         cues = Defaults.cues + s.cues,
+        // perintah suara baru dari pembaruan ikut masuk tanpa menghapus kalimat buatan pengguna
+        voiceCommands = Defaults.voiceCommands + s.voiceCommands,
         extraPlatforms = Defaults.extraPlatforms.map { d -> s.extraPlatforms.firstOrNull { it.id == d.id } ?: d } +
             s.extraPlatforms.filter { e -> Defaults.extraPlatforms.none { it.id == e.id } },
     )

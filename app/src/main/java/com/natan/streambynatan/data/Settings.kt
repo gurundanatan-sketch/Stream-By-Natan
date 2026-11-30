@@ -543,8 +543,10 @@ data class CustomSound(
 
 @Serializable
 data class BackgroundConfig(
-    val type: String = "blur", // blur | image | video
+    val type: String = "preset", // preset | blur | image | video
     val path: String = "",
+    /** Latar bawaan (lihat BackgroundPresets), dipakai kalau type = preset. */
+    val preset: String = "studio",
 )
 
 @Serializable

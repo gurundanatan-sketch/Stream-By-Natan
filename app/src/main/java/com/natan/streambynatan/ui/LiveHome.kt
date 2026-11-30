@@ -1,5 +1,6 @@
 package com.natan.streambynatan.ui
 
+import com.natan.streambynatan.features.BackgroundPresets
 import com.natan.streambynatan.data.extraTargets
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -295,8 +296,9 @@ private fun LiveDashboard(activity: MainActivity, openAccount: (String) -> Unit,
             val healthColor = when (st.health) { "merah" -> Neon.Red; "kuning" -> Neon.Amber; else -> Neon.Lime }
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0x99000000)).padding(10.dp)
+                    // Tidak dibacakan otomatis (angka berubah terus, TalkBack jadi mengulang-ulang).
+                    // Sentuh baris ini kalau ingin mendengar status.
                     .semantics(mergeDescendants = true) {
-                        liveRegion = LiveRegionMode.Polite
                         contentDescription = "${if (st.practice) "Latihan" else "Live"} ${sec / 60} menit. ${st.viewers} penonton, ${st.likes} like. Koneksi ${st.health}." +
                             (if (st.battery >= 0) " Baterai ${st.battery} persen." else "") + if (st.paused) " Layar dijeda." else ""
                     },
@@ -318,13 +320,13 @@ private fun LiveDashboard(activity: MainActivity, openAccount: (String) -> Unit,
             if (note.isNotBlank() && !s.a11y.voiceAids) {
                 Spacer(Modifier.height(8.dp))
                 Text(note, style = MaterialTheme.typography.headlineSmall, color = Color.White,
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xAA000000)).padding(12.dp)
-                        .semantics { liveRegion = LiveRegionMode.Polite })
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xAA000000)).padding(12.dp))
             }
             Spacer(Modifier.weight(1f))
             // komentar mengambang di kiri bawah
             Row(verticalAlignment = Alignment.Bottom) {
-                Column(Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                // Tidak dibacakan otomatis oleh TalkBack; sentuh komentar kalau ingin mendengarnya.
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     feed.takeLast(6).forEach { line ->
                         Text(line, color = Color.White, style = MaterialTheme.typography.bodyMedium.copy(fontSize = MaterialTheme.typography.bodyMedium.fontSize * s.commentDisplay.hostTextScale),
                             modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Color(0x77000000)).padding(horizontal = 10.dp, vertical = 4.dp))
@@ -476,7 +478,10 @@ private fun ToolsSheet(activity: MainActivity) {
         ActionTile("Berikutnya", Icons.Filled.SkipNext, Modifier.weight(1f)) { brain?.nextQuestion() }
         ActionTile("Ulangi", Icons.Filled.Replay, Modifier.weight(1f)) { brain?.repeatQuestion() }
         ActionTile(if (brain?.holding == true) "Lanjut" else "Tahan", Icons.Filled.PauseCircle, Modifier.weight(1f)) { brain?.toggleHold() }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         ActionTile("Lewati", Icons.Filled.FastForward, Modifier.weight(1f)) { brain?.skipQuestion() }
+        ActionTile("Selesai menjawab", Icons.Filled.Check, Modifier.weight(1f)) { brain?.finishQuestion() }
     }
 
     SectionTitle("Giveaway")
@@ -566,7 +571,7 @@ private fun EnhanceSheet(activity: MainActivity) {
 
     // ---------------- filter
     SectionTitle("Filter")
-    ChoiceRow("Warna & gaya", Filters.presets.map { it.id to it.label }, s.filter.preset) { id ->
+    ChoiceRow("Filter", Filters.presets.map { it.id to it.label }, s.filter.preset) { id ->
         upd { it.copy(filter = it.filter.copy(preset = id)) }; engine?.applyFilters()
     }
     SliderRow("Kecerahan", s.filter.brightness, 0.5f..1.6f) { v -> upd { it.copy(filter = it.filter.copy(brightness = v)) }; engine?.applyFilters() }
@@ -576,12 +581,29 @@ private fun EnhanceSheet(activity: MainActivity) {
 
     // ---------------- latar belakang & impor gambar
     SectionTitle("Latar belakang")
-    ChoiceRow("Jenis latar", listOf("blur" to "Buram", "image" to "Gambar", "video" to "Video"), s.background.type) { t -> upd { it.copy(background = it.background.copy(type = t)) } }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        GhostButton("Gambar dari galeri", Modifier.weight(1f), Icons.Filled.Image) { activity.pick(arrayOf("image/*")) { u -> upd { it.copy(background = it.background.copy(type = "image", path = u.toString())) } } }
-        GhostButton("Video dari galeri", Modifier.weight(1f), Icons.Filled.VideoLibrary) { activity.pick(arrayOf("video/*")) { u -> upd { it.copy(background = it.background.copy(type = "video", path = u.toString())) } } }
+    // Pilihan: latar bawaan (Studio paling awal), buram, gambar/video galeri, atau kamera asli
+    val bgOptions = BackgroundPresets.all.map { "preset:" + it.id to it.label } +
+        listOf("blur" to "Buram", "image" to "Gambar dari galeri", "video" to "Video dari galeri", "none" to "Asli (tanpa ganti latar)")
+    val bgSelected = when {
+        !s.features.backgroundReplace -> "none"
+        s.background.type == "preset" -> "preset:" + s.background.preset
+        else -> s.background.type
     }
-    SwitchRow("Ganti latar belakang", s.features.backgroundReplace, "Berlaku mulai live berikutnya") { v -> upd { it.copy(features = it.features.copy(backgroundReplace = v)) } }
+    fun applyBg() {
+        if (engine != null && !engine.updateBackground())
+            activity.message.value = "Latar baru dipakai mulai live berikutnya. Live ini dimulai tanpa fitur ganti latar."
+    }
+    ChoiceRow("Latar belakang", bgOptions, bgSelected) { id ->
+        when {
+            id == "none" -> upd { it.copy(features = it.features.copy(backgroundReplace = false)) }
+            id.startsWith("preset:") -> upd { it.copy(background = it.background.copy(type = "preset", preset = id.removePrefix("preset:")), features = it.features.copy(backgroundReplace = true)) }
+            id == "blur" -> upd { it.copy(background = it.background.copy(type = "blur"), features = it.features.copy(backgroundReplace = true)) }
+            id == "image" -> activity.pick(arrayOf("image/*")) { u -> upd { it.copy(background = it.background.copy(type = "image", path = u.toString()), features = it.features.copy(backgroundReplace = true)) }; applyBg() }
+            id == "video" -> activity.pick(arrayOf("video/*")) { u -> upd { it.copy(background = it.background.copy(type = "video", path = u.toString()), features = it.features.copy(backgroundReplace = true)) }; applyBg() }
+        }
+        if (id != "image" && id != "video") applyBg()
+    }
+    Text("Hanya untuk sumber Kamera HP. Tubuhmu tetap terlihat, latarnya yang diganti.", color = Neon.Muted)
     GhostButton("Impor gambar ke layar siaran", icon = Icons.Filled.AddPhotoAlternate) { activity.pick(arrayOf("image/*")) { u -> extras?.showImageOnce(u) } }
 
     // ---------------- overlay

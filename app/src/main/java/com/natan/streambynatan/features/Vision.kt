@@ -44,6 +44,14 @@ class BackgroundReplacer(private val context: Context, @Volatile var replace: Bo
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
     @Volatile var front = true
 
+    /** Mengganti latar saat live sedang berjalan. */
+    fun update(config: BackgroundConfig, enabled: Boolean) {
+        replace = enabled
+        if (config != cfg) { cfg = config; presetBmp = null; exec.execute { loadBackground() } }
+    }
+
+    @Volatile private var presetBmp: Bitmap? = null
+
     fun start(owner: LifecycleOwner, config: BackgroundConfig) {
         cfg = config
         loadBackground()
@@ -108,6 +116,8 @@ class BackgroundReplacer(private val context: Context, @Volatile var replace: Bo
         val bg: Bitmap? = when (cfg.type) {
             "video" -> bgFrames.takeIf { it.isNotEmpty() }?.let { it[(frameIndex++ / 2) % it.size] }
             "image" -> bgImage
+            "preset" -> presetBmp?.takeIf { it.width == w && it.height == h }
+                ?: BackgroundPresets.render(cfg.preset, w, h).also { presetBmp = it }
             else -> null
         }
         if (bg != null) {

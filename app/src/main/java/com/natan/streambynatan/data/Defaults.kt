@@ -60,6 +60,7 @@ object Defaults {
         "repeat_question" to listOf("ulangi pertanyaan", "ulangi"),
         "hold_question" to listOf("tahan pertanyaan", "tahan"),
         "skip_question" to listOf("lewati pertanyaan", "lewati"),
+        "finish_question" to listOf("selesai menjawab", "sudah dijawab"),
         "missed_summary" to listOf("ringkasan komentar", "komentar yang terlewat"),
         "top_supporters" to listOf("siapa pendukung teratas", "pendukung teratas"),
         "read_prayers" to listOf("bacakan doa", "daftar doa"),

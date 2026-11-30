@@ -144,7 +144,7 @@ object Guides {
         )),
         Guide("questions", "Antrean pertanyaan", "Komentar", listOf(
             "Otomatis" to "Komentar yang berupa pertanyaan (ada tanda tanya atau kata tanya seperti apa, gimana, kapan) masuk antrean. Komentar biasa tetap dibacakan seperti biasa.",
-            "Kendali" to "Saat live tekan Alat. Di bagian Pertanyaan ada Pertanyaan berikutnya, Ulangi, Tahan, dan Lewati. Bisa juga dengan suara: pertanyaan berikutnya, ulangi pertanyaan, tahan pertanyaan, lewati pertanyaan.",
+            "Kendali" to "Saat live tekan Alat. Di bagian Pertanyaan ada Berikutnya, Ulangi, Tahan, Lewati, dan Selesai menjawab. Selama kamu menjawab pertanyaan, TTS tidak membacakan komentar biasa (komentar tetap masuk dan tampil di layar), tapi hadiah, follow, dan pemberitahuan lain tetap dibacakan. Tekan Selesai menjawab atau Berikutnya supaya komentar dibacakan lagi. Bisa juga dengan suara: pertanyaan berikutnya, ulangi pertanyaan, tahan, lewati pertanyaan, selesai menjawab.",
             "Rekaman" to "Setiap pertanyaan yang dijawab otomatis menjadi potongan video sendiri, dengan judul sesuai pertanyaannya.",
         )),
         Guide("voice_reply", "Balas komentar YouTube pakai suara", "Komentar", listOf(
@@ -155,12 +155,12 @@ object Guides {
 
         // ---------------------------------------------------------------- Sempurnakan
         Guide("filters", "Filter", "Sempurnakan", listOf(
-            "Memilih filter" to "Saat live tekan Sempurnakan di bawah, lalu bagian Filter. Geser daftar dan ketuk filter: Normal, Cerah, Hangat, Sejuk, Sinematik, Vintage, Hitam putih, Sepia, Warna cerah, Pastel, Dramatis, Pudar, Senja, Malam, Retro, Klasik, Emas, Negatif, Kartun, Tajam, Duotone. Filter langsung terlihat di siaran.",
+            "Memilih filter" to "Saat live tekan Sempurnakan di bawah, lalu tekan baris Filter. Pilih dari daftar: Normal, Cerah, Hangat, Sejuk, Sinematik, Vintage, Hitam putih, Sepia, Warna cerah, Pastel, Dramatis, Pudar, Senja, Malam, Retro, Klasik, Emas, Negatif, Kartun, Tajam, Duotone. TalkBack langsung menyebut nama filter yang kamu pilih, dan filter langsung terlihat di siaran.",
             "Penyesuaian" to "Di bawahnya ada pengatur kecerahan, kontras, dan kepekatan warna, serta Kulit halus.",
             "Tamu" to "Tamu memilih filternya sendiri dari layar tamu (di aplikasi maupun browser). Filter tamu terlihat di siaran.",
         )),
         Guide("background", "Latar belakang dan gambar dari galeri", "Sempurnakan", listOf(
-            "Ganti latar" to "Sempurnakan, Latar belakang. Nyalakan Ganti latar belakang, lalu pilih buram, Gambar dari galeri, atau Video dari galeri. Tubuhmu tetap terlihat, latarnya diganti.",
+            "Ganti latar" to "Sempurnakan, Latar belakang. Tekan barisnya, lalu pilih dari daftar: Studio (paling atas), Studio terang, Studio podcast, Studio berita, Studio neon, Panggung, Cahaya lembut, Bokeh hangat, Bokeh biru, Senja, Langit malam, Laut, Dinding bata, Dinding kayu, Ruang gelap, Putih bersih, Layar hijau, Buram, Gambar dari galeri, Video dari galeri, atau Asli (tanpa ganti latar). TalkBack menyebut nama latar yang kamu pilih. Tubuhmu tetap terlihat, latarnya yang diganti. Hanya untuk sumber Kamera HP.\nKalau live dimulai saat ganti latar mati, latar baru dipakai di live berikutnya.",
             "Impor gambar ke layar" to "Sempurnakan, Impor gambar ke layar siaran. Pilih gambar dari galeri, lalu gambar tampil penuh layar di siaran selama 15 detik, mengikuti tampilan tegak atau mendatar.",
         )),
         Guide("overlay", "Overlay gambar dan video", "Sempurnakan", listOf(
@@ -270,7 +270,7 @@ object Guides {
             "Fungsi" to "Kalau dinyalakan, semua bantuan suara aktif: catatan dibisikkan, peringatan dan status diucapkan pelan dan hanya kamu yang mendengar. Kalau dimatikan, semuanya tampil sebagai tulisan di layar.",
             "Mengubah" to "Menu Akun, Tampilan, Mode pembaca layar (tunanetra). Bisa juga saat live di Lainnya, Penanda & bantuan.",
             "Komentar" to "Membacakan komentar dengan TTS adalah pilihan terpisah, karena berguna juga untuk pengguna yang bisa melihat.",
-            "TalkBack dan Jieshuo" to "Aplikasi ini bisa dipakai bersama TalkBack atau Jieshuo. Suara pembaca layar tidak ikut tersiar ke penonton.",
+            "TalkBack dan Jieshuo" to "Aplikasi ini bisa dipakai bersama TalkBack atau Jieshuo. Di layar live, TalkBack tidak membaca apa pun secara otomatis, supaya tidak bertabrakan dengan suara TTS aplikasi. TalkBack hanya membaca saat kamu menyentuh layar, misalnya sentuh baris paling atas untuk mendengar durasi, jumlah penonton, like, koneksi, dan baterai. Suara pembaca layar tidak ikut tersiar ke penonton.",
         )),
 
         // ---------------------------------------------------------------- Rekaman

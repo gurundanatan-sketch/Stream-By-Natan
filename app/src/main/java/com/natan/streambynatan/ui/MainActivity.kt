@@ -128,7 +128,14 @@ class MainActivity : ComponentActivity() {
             if (youtubeConnected.value) refreshMainChannelTitle()
             if (Graph.settings.current.updateCheckOnStart) updateAvailable.value = Updater.check()
         }
-        lifecycleScope.launch { LiveBus.announce.collect { window.decorView.announceForAccessibility(it) } }
+        // Selama live, TalkBack tidak membaca apa pun secara otomatis (hanya saat kamu menyentuh layar).
+        // Suara pemberitahuan tetap dari TTS aplikasi seperti biasa.
+        lifecycleScope.launch {
+            LiveBus.announce.collect { msg ->
+                if (LiveBus.stats.value.isLive) return@collect
+                window.decorView.announceForAccessibility(msg)
+            }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {

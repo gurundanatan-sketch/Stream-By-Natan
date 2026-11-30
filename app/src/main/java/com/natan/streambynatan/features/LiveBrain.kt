@@ -375,6 +375,15 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
         g.tts.whisper(if (holding) "Ditahan. Komentar ditampung dulu." else "Lanjut.")
     }
 
+    /** Selesai menjawab pertanyaan: komentar biasa kembali dibacakan. */
+    fun finishQuestion() {
+        if (currentQuestion == null) { g.tts.whisper("Tidak ada pertanyaan yang sedang dijawab."); return }
+        g.recordings.endMoment()
+        currentQuestion = null
+        g.tts.whisper("Selesai. Komentar dibacakan lagi.")
+        flushMissedHint()
+    }
+
     fun skipQuestion() {
         val q = currentQuestion ?: questions.firstOrNull()
         if (q == null) { g.tts.whisper("Tidak ada pertanyaan."); return }
@@ -508,6 +517,7 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
                 "repeat_question" -> repeatQuestion()
                 "hold_question" -> toggleHold()
                 "skip_question" -> skipQuestion()
+                "finish_question" -> finishQuestion()
                 "missed_summary" -> missedSummary()
                 "top_supporters" -> topSupporters()
                 "read_prayers" -> readNextPrayer()

@@ -233,7 +233,13 @@ fun ChoiceRow(label: String, options: List<Pair<String, String>>, selected: Stri
         }
         Icon(Icons.Filled.ExpandMore, contentDescription = null, tint = Neon.Muted)
     }
-    if (open) ChoiceDialog(label, options, selected, onDismiss = { open = false }) { id -> open = false; onSelect(id) }
+    val view = androidx.compose.ui.platform.LocalView.current
+    if (open) ChoiceDialog(label, options, selected, onDismiss = { open = false }) { id ->
+        open = false; onSelect(id)
+        // Pembaca layar langsung menyebut pilihan yang baru dipilih, misalnya "Filter Hangat dipilih"
+        val name = options.firstOrNull { it.first == id }?.second ?: return@ChoiceDialog
+        view.postDelayed({ view.announceForAccessibility((if (label.isNotBlank()) "$label " else "") + "$name dipilih") }, 350)
+    }
 }
 
 /** Daftar pilihan dalam jendela kecil. Pilihan yang aktif ditandai. */

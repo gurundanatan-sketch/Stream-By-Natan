@@ -563,6 +563,14 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
     }
 
     @Volatile private var levelForUi: ((Float) -> Unit)? = null
+    /** Mengganti latar belakang saat live. Mengembalikan false kalau live ini dimulai tanpa fitur ganti latar. */
+    fun updateBackground(): Boolean {
+        val r = bgReplacer ?: return false
+        val s = settings
+        r.update(s.background, s.features.backgroundReplace)
+        return true
+    }
+
     /** Mengubah judul bingkai tegak TikTok saat live. */
     fun setFrameTitle(title: String, show: Boolean) { frame.title = title; frame.showTitle = show }
 
