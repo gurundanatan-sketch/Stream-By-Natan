@@ -316,7 +316,7 @@ private fun TtsPage(s: AppSettings, up: Up) {
         SliderRow("Kecepatan bisikan", t.whisperRate, 0.5f..2f) { v -> set { it.copy(whisperRate = v) } }
         SliderRow("Kecepatan baca Catatan live", t.scriptRate, 0.4f..1.2f) { v -> set { it.copy(scriptRate = v) } }
         SwitchRow("Dengarkan TTS & efek suara di earphone", t.monitorPublicTts, "Tidak terdengar dobel oleh penonton") { v -> set { it.copy(monitorPublicTts = v) } }
-        GhostButton("Coba suara") { Graph.tts.whisper("Halo, ini suara Stream By Natan.") }
+        GhostButton("Coba suara") { Graph.tts.whisper("Halo, ini suara Natara Studio Live.") }
     }
 }
 

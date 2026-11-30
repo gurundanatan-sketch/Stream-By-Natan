@@ -51,8 +51,10 @@ android {
         buildConfigField 'boolean', 'HAS_FIREBASE', hasFirebase.toString()
         buildConfigField 'String', 'GITHUB_REPO', '"gurundanatan-sketch/Stream-By-Natan"'
         // Alamat halaman undangan tamu & halaman unduh (Firebase Hosting)
-        buildConfigField 'String', 'HOSTING_URL', "\"https://${hostingId}.web.app\""
-        manifestPlaceholders = [hostingHost: "${hostingId}.web.app", hostingHost2: "${hostingId}.firebaseapp.com"]
+        // Alamat utama situs (link tamu, moderator, profil). Alamat lama tetap dibuka oleh aplikasi.
+        def siteHost = System.getenv('HOSTING_SITE_HOST') ?: 'natara-studio.web.app'
+        buildConfigField 'String', 'HOSTING_URL', "\"https://${siteHost}\""
+        manifestPlaceholders = [hostingHost: siteHost, hostingHost2: "${hostingId}.web.app", hostingHost3: "${hostingId}.firebaseapp.com"]
         vectorDrawables { useSupportLibrary true }
         // HP Android modern (32 & 64 bit). Membuat APK lebih kecil karena FFmpeg & WebRTC cukup besar.
         ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }

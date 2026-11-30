@@ -481,7 +481,7 @@ data class TimerConfig(
 
 @Serializable
 data class TickerConfig(
-    val text: String = "Selamat datang di live Stream By Natan",
+    val text: String = "Selamat datang di live Natara Studio Live",
     val speed: Float = 1.0f,
 )
 

@@ -67,11 +67,17 @@ class LocalStore(context: Context) {
         write("summaries.json", AppJson.encodeToString(ListSerializer(LiveSummary.serializer()), list))
     }
 
+    companion object { const val YOUTUBE_RETENTION_MS = 30L * 24 * 3600 * 1000 }
+
     private val loyalSer = MapSerializer(String.serializer(), LoyalViewer.serializer())
 
     @Synchronized
-    fun loyalViewers(): MutableMap<String, LoyalViewer> =
-        (read("loyal.json") { AppJson.decodeFromString(loyalSer, it) } ?: emptyMap()).toMutableMap()
+    fun loyalViewers(): MutableMap<String, LoyalViewer> {
+        // Aturan YouTube API: data penonton dari YouTube tidak disimpan lebih dari 30 hari sejak terakhir diperbarui
+        val cutoff = System.currentTimeMillis() - YOUTUBE_RETENTION_MS
+        return (read("loyal.json") { AppJson.decodeFromString(loyalSer, it) } ?: emptyMap())
+            .filterValues { !(it.id.startsWith("YOUTUBE:") && it.lastVisit < cutoff) }.toMutableMap()
+    }
 
     @Synchronized
     fun saveLoyal(map: Map<String, LoyalViewer>) = write("loyal.json", AppJson.encodeToString(loyalSer, map))

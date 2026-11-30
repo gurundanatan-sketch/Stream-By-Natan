@@ -396,7 +396,7 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
         if (on) {
             val bmp = runCatching { if (p.imagePath.isBlank()) null else context.contentResolver.openInputStream(Uri.parse(p.imagePath))?.use { BitmapFactory.decodeStream(it) } }.getOrNull()
             stageHost.stage.show("full_pause", if (bmp != null) com.natan.streambynatan.overlay.ImageItem(bmp, "full", "center", p.text, backdrop = true)
-                else com.natan.streambynatan.overlay.CardItem(p.text, "Stream By Natan", settings.faqCard, header = "Jeda sebentar"))
+                else com.natan.streambynatan.overlay.CardItem(p.text, "Natara Studio Live", settings.faqCard, header = "Jeda sebentar"))
             if (p.muteMic) setMic(false)
         } else {
             stageHost.stage.hide("full_pause")
@@ -499,7 +499,7 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
         val (w, h) = if (settings.video.portrait) 720 to 1280 else 1280 to 720
         val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = android.graphics.Canvas(b)
-        CinematicItem("malam", "Sedang siaran suara", "Stream By Natan", 1, false).draw(c, w, h, 4000)
+        CinematicItem("malam", "Sedang siaran suara", "Natara Studio Live", 1, false).draw(c, w, h, 4000)
         return b
     }
 

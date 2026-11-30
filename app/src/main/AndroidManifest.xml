@@ -73,6 +73,7 @@
                 <data android:scheme="https" />
                 <data android:host="${hostingHost}" />
                 <data android:host="${hostingHost2}" />
+                <data android:host="${hostingHost3}" />
                 <data android:pathPrefix="/join" />
                 <data android:pathPrefix="/mod" />
                 <data android:pathPrefix="/@" />

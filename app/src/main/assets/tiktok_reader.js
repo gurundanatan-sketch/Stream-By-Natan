@@ -1,5 +1,5 @@
 /*
- * Stream By Natan - pembaca halaman TikTok LIVE (tanpa API key).
+ * Natara Studio Live - pembaca halaman TikTok LIVE (tanpa API key).
  * Dijalankan di dalam WebView tersembunyi yang membuka https://www.tiktok.com/@username/live
  * Membaca komentar, hadiah, like, ikuti, bagikan, bergabung, dan jumlah penonton dari tampilan halaman,
  * lalu mengirimnya ke aplikasi lewat jembatan window.SBN.post(json).

@@ -56,7 +56,7 @@ fun LoginScreen(activity: MainActivity, onDone: () -> Unit) {
     val scope = rememberCoroutineScope()
     ScreenColumn {
         Spacer(Modifier.height(30.dp))
-        Text("STREAM BY NATAN", style = MaterialTheme.typography.labelMedium, color = Neon.Cyan)
+        Text("NATARA STUDIO LIVE", style = MaterialTheme.typography.labelMedium, color = Neon.Cyan)
         ScreenTitle("Masuk", "Masuk dengan email atau akun Google untuk mulai memakai aplikasi.")
         JoinAsGuestCard(activity)
         if (!Graph.firebase.available) {
@@ -110,7 +110,7 @@ fun PermissionScreen(activity: MainActivity, onDone: () -> Unit) {
     androidx.compose.runtime.LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(1500); tick++ } }
     ScreenColumn {
         Spacer(Modifier.height(30.dp))
-        Text("STREAM BY NATAN", style = MaterialTheme.typography.labelMedium, color = Neon.Cyan)
+        Text("NATARA STUDIO LIVE", style = MaterialTheme.typography.labelMedium, color = Neon.Cyan)
         ScreenTitle("Izin aplikasi", "Berikan izin berikut supaya semua fitur live bisa berjalan.")
         GlassCard {
             PermissionRow("Kamera, mikrofon, dan notifikasi", basic) { activity.askBasicPermissions() }
@@ -195,7 +195,7 @@ private fun RecordingActions(path: String, isPlaying: Boolean, onPlay: () -> Uni
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         GhostButton(if (isPlaying) "Berhenti" else "Putar", Modifier.weight(1f), if (isPlaying) Icons.Filled.Stop else Icons.Filled.PlayArrow, onPlay)
         GhostButton("Unduh", Modifier.weight(1f), Icons.Filled.Download) {
-            msg = if (RecordingManager.exportToDownloads(context, File(path))) "Tersimpan di folder Download/Stream By Natan" else "Gagal menyimpan"
+            msg = if (RecordingManager.exportToDownloads(context, File(path))) "Tersimpan di folder Download/Natara Studio Live" else "Gagal menyimpan"
         }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

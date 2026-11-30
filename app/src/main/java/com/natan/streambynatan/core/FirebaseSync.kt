@@ -110,6 +110,11 @@ class FirebaseSync(private val app: Application) {
             batch.set(doc.collection("viewers").document(v.id.replace("/", "_")), mapOf("name" to v.name, "visits" to v.visits, "lastVisit" to v.lastVisit))
         }
         runCatching { batch.commit() }
+        // hapus data penonton YouTube yang lebih dari 30 hari tidak diperbarui (aturan YouTube API)
+        val cutoff = System.currentTimeMillis() - com.natan.streambynatan.data.LocalStore.YOUTUBE_RETENTION_MS
+        doc.collection("viewers").whereLessThan("lastVisit", cutoff).get().addOnSuccessListener { snap ->
+            snap.documents.filter { it.id.startsWith("YOUTUBE:") }.forEach { it.reference.delete() }
+        }
     }
 
     fun saveSummary(s: LiveSummary) {
@@ -131,7 +136,7 @@ class PushService : FirebaseMessagingService() {
     override fun onNewToken(token: String) { Graph.firebase.saveToken(token) }
 
     override fun onMessageReceived(message: RemoteMessage) {
-        val title = message.notification?.title ?: message.data["title"] ?: "Stream By Natan"
+        val title = message.notification?.title ?: message.data["title"] ?: "Natara Studio Live"
         val body = message.notification?.body ?: message.data["body"] ?: ""
         val pi = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val n = NotificationCompat.Builder(this, Graph.CH_REMINDER)

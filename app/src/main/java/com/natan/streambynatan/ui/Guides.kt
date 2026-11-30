@@ -8,12 +8,12 @@ package com.natan.streambynatan.ui
 data class Guide(val id: String, val title: String, val group: String, val steps: List<Pair<String, String>>)
 
 object Guides {
-    const val APP_NAME = "Stream By Natan"
+    const val APP_NAME = "Natara Studio Live"
 
     /** Enam bagian tutorial yang muncul saat aplikasi pertama kali dibuka (juga ada di Tentang aplikasi). */
     val tutorial: List<Guide> = listOf(
         Guide("welcome", "Selamat datang", "Tutorial awal", listOf(
-            "Apa itu Stream By Natan" to "Stream By Natan adalah aplikasi untuk siaran langsung (live) dari HP ke YouTube, TikTok, Facebook, Instagram, dan server RTMP lain, bisa satu platform atau beberapa sekaligus. Fiturnya dibuat selengkap live dari laptop, tapi cukup memakai HP.",
+            "Apa itu Natara Studio Live" to "Natara Studio Live adalah aplikasi untuk siaran langsung (live) dari HP ke YouTube, TikTok, Facebook, Instagram, dan server RTMP lain, bisa satu platform atau beberapa sekaligus. Fiturnya dibuat selengkap live dari laptop, tapi cukup memakai HP.",
             "Bagian-bagian aplikasi" to "Di bagian bawah layar ada empat menu utama:\n1. Live: tempat menyiapkan dan memulai siaran.\n2. Rekaman: hasil rekaman setiap live dan potongan videonya.\n3. Progres: perkembangan dari live ke live, misalnya hari dan jam terbaik.\n4. Pengaturan: semua pengaturan lengkap.\nDi kanan atas halaman Live ada ikon Akun (lingkaran orang) untuk profil, panduan, bahasa, tampilan, dan akun.",
             "Yang bisa kamu lakukan" to "Live memakai kamera HP, berbagi layar, suara saja, atau webcam USB. Komentar bisa dibacakan, tamu bisa ikut tampil, ada filter, overlay, efek suara, musik latar, kuis, giveaway, polling, dan rekaman yang dipotong otomatis.",
             "Gratis" to "Semua fitur gratis selama masa promosi. Tamu yang ikut tampil selalu gratis dan tidak perlu membuat akun.",
@@ -47,7 +47,7 @@ object Guides {
         Guide("invite_guests", "Cara mengundang tamu", "Tutorial awal", listOf(
             "Buka ruang tamu" to "Ruang tamu bisa dibuka sebelum atau saat live.\nSebelum live: halaman Live, Opsi lainnya, bagian Tamu live, lalu Buka ruang tamu.\nSaat live: tekan Tamu di bawah, lalu Buka ruang tamu.",
             "Bagikan undangan" to "Tekan Bagikan link undangan, lalu pilih WhatsApp atau aplikasi lain. Ada juga kode QR yang bisa dipindai, dan Bagikan link download aplikasi untuk tamu yang belum punya aplikasinya.",
-            "Yang dilakukan tamu" to "1. Tamu membuka link undangan.\n2. Kalau aplikasi Stream By Natan sudah terpasang, link langsung membuka aplikasi. Kalau belum, tamu bisa mengunduh aplikasinya atau masuk lewat browser.\n3. Tamu mengisi nama (wajib), lalu tekan Masuk ruang tunggu.\n4. Tamu bisa mengirim pesan ke host, memilih filter, dan mengganti kamera depan atau belakang sambil menunggu.",
+            "Yang dilakukan tamu" to "1. Tamu membuka link undangan.\n2. Kalau aplikasi Natara Studio Live sudah terpasang, link langsung membuka aplikasi. Kalau belum, tamu bisa mengunduh aplikasinya atau masuk lewat browser.\n3. Tamu mengisi nama (wajib), lalu tekan Masuk ruang tunggu.\n4. Tamu bisa mengirim pesan ke host, memilih filter, dan mengganti kamera depan atau belakang sambil menunggu.",
             "Memasukkan tamu" to "Di panel Tamu, tamu tampil berurutan sesuai siapa yang datang duluan, dengan keterangan lewat aplikasi atau lewat browser. Pilihannya:\n- Masukkan berikutnya: memasukkan tamu paling awal.\n- Centang beberapa tamu, lalu Masukkan terpilih.\n- Masukkan semua.\n- Tolak terpilih.",
             "Saat tamu tampil" to "Kalau tidak ada yang bicara atau beberapa orang bicara bersamaan, semua layar sama besar. Kalau hanya satu orang yang bicara, layarnya otomatis penuh. Kamu bisa menekan Bisukan mic (tamu bisa menyalakannya lagi sendiri), Keluarkan, atau Balas pesan tamu.",
             "Rekaman per tamu" to "Setelah live, rekaman otomatis dipotong untuk setiap tamu, dari saat tamu masuk sampai keluar. Moderator yang ikut masuk tidak dihitung sebagai tamu, jadi tidak dibuatkan potongan. Rekaman lengkap seluruh live tetap ada. Semua hasilnya ada di tab Rekaman.",
@@ -78,7 +78,7 @@ object Guides {
         )),
         Guide("youtube_connect", "Menghubungkan YouTube", "YouTube", listOf(
             "Kenapa perlu" to "Kalau YouTube dihubungkan, aplikasi bisa membuat siaran lengkap dengan judul dan thumbnail, mengambil stream key otomatis, membaca komentar YouTube, dan membalas komentar pakai suara.",
-            "Caranya" to "1. Buka tab Pengaturan, lalu Stream key & server.\n2. Tekan Hubungkan YouTube (login Google).\n3. Pilih akun Google yang punya kanal YouTube-mu.\n4. Kalau muncul tulisan Google belum memverifikasi aplikasi ini, tekan Lanjutan, lalu Buka Stream By Natan.\n5. Centang semua izin, lalu tekan Lanjutkan.\nTombolnya berubah menjadi YouTube terhubung.",
+            "Caranya" to "1. Buka tab Pengaturan, lalu Stream key & server.\n2. Tekan Hubungkan YouTube (login Google).\n3. Pilih akun Google yang punya kanal YouTube-mu.\n4. Kalau muncul tulisan Google belum memverifikasi aplikasi ini, tekan Lanjutan, lalu Buka Natara Studio Live.\n5. Centang semua izin, lalu tekan Lanjutkan.\nTombolnya berubah menjadi YouTube terhubung.",
             "Kalau gagal" to "Pastikan akun Google itu memang punya kanal YouTube dan fitur live sudah aktif (sudah verifikasi nomor HP). Coba lagi setelah beberapa menit.",
         )),
         Guide("youtube_channels", "Live ke beberapa kanal YouTube", "YouTube", listOf(
@@ -103,7 +103,7 @@ object Guides {
             "Kenapa perlu dicek" to "Monetisasi (iklan) live YouTube tidak bisa dinyalakan atau dimatikan dari aplikasi lain, termasuk aplikasi ini, karena YouTube hanya mengizinkannya lewat YouTube Studio. Kadang siaran yang dibuat dari aplikasi luar mulai dengan monetisasi mati, padahal setelan kanal sudah menyala. Karena itu sebaiknya dicek sebelum atau di awal live.",
             "Syarat" to "1. Kanal sudah masuk Program Partner YouTube (sudah dimonetisasi).\n2. Siaran tidak ditandai Dibuat untuk anak-anak.\n3. Akun YouTube sudah dihubungkan di aplikasi, supaya tombol cek langsung membuka siaran yang benar.",
             "Letak tombol" to "Tombol Cek monetisasi di YouTube Studio ada di tiga tempat:\n1. Halaman Live, Opsi lainnya (sebelum live). Tombol ini muncul kalau YouTube menyala di Platform tujuan.\n2. Halaman Siaran YouTube, bagian Monetisasi.\n3. Saat live: tombol Lainnya di bawah, bagian YouTube.",
-            "Langkah mengecek" to "1. Tekan Cek monetisasi di YouTube Studio.\n2. YouTube Studio terbuka di aplikasi YT Studio atau browser. Kalau siaran sudah dibuat dari aplikasi ini, yang terbuka langsung halaman siaran itu. Kalau belum, yang terbuka Live Control Room.\n3. Tekan Edit (ikon pensil).\n4. Pilih tab Monetisasi.\n5. Ubah menjadi Aktif.\n6. Pilih waktu iklan Otomatis (disarankan), Terjadwal, atau Manual.\n7. Tekan Simpan, lalu kembali ke aplikasi Stream By Natan.",
+            "Langkah mengecek" to "1. Tekan Cek monetisasi di YouTube Studio.\n2. YouTube Studio terbuka di aplikasi YT Studio atau browser. Kalau siaran sudah dibuat dari aplikasi ini, yang terbuka langsung halaman siaran itu. Kalau belum, yang terbuka Live Control Room.\n3. Tekan Edit (ikon pensil).\n4. Pilih tab Monetisasi.\n5. Ubah menjadi Aktif.\n6. Pilih waktu iklan Otomatis (disarankan), Terjadwal, atau Manual.\n7. Tekan Simpan, lalu kembali ke aplikasi Natara Studio Live.",
             "Supaya tidak perlu cek setiap kali" to "Di YouTube Studio, buka Live Control Room, lalu Setelan (ikon roda gigi). Nyalakan Monetisasi sebagai bawaan dan pilih iklan Otomatis. Siaran berikutnya ikut memakai setelan ini. Tetap cek sesekali, karena siaran dari aplikasi luar kadang tetap mulai dengan monetisasi mati.",
             "Jeda iklan dari aplikasi" to "Setelah monetisasi aktif, kamu bisa:\n- Menyalakan Jeda iklan otomatis di halaman Siaran YouTube.\n- Saat live, menekan Lainnya, lalu Jeda iklan sekarang untuk menyisipkan iklan 30 detik.\nKedua fitur ini tidak berfungsi kalau monetisasi siaran masih mati.",
         )),
@@ -283,7 +283,7 @@ object Guides {
         // ---------------------------------------------------------------- Sosial
         Guide("profile", "Profil dan halaman publik", "Sosial", listOf(
             "Mengisi profil" to "Menu Akun, Edit profil: tekan Ganti foto profil, isi nama, username (huruf kecil, angka, titik, garis bawah), bio, dan tautan YouTube, TikTok, Instagram, Facebook. Tekan Simpan profil.",
-            "Halaman publik" to "Profilmu punya halaman web stream-by-natan-29448.web.app/@username. Saat kamu live, halaman itu menampilkan tulisan Sedang live dan tombol menonton.",
+            "Halaman publik" to "Profilmu punya halaman web natara-studio.web.app/@username. Saat kamu live, halaman itu menampilkan tulisan Sedang live dan tombol menonton.",
             "Membagikan" to "Menu Akun, Bagikan profil.",
         )),
         Guide("follow", "Mengikuti kreator dan jadwal live", "Sosial", listOf(
@@ -323,11 +323,11 @@ object Guides {
     const val CREATOR_ORIGIN = "Lahir di Manado, 26 Desember 2002"
 
     val creatorProfile: List<Pair<String, String>> = listOf(
-        "Tentang pembuat" to "Stream By Natan dibuat oleh Natanel Liaha, lahir di Manado pada 26 Desember 2002. " +
+        "Tentang pembuat" to "Natara Studio Live dibuat oleh Natanel Liaha, lahir di Manado pada 26 Desember 2002. " +
             "Natanel adalah seorang tunanetra yang ingin mengembangkan karya yang bermanfaat bagi banyak orang di media sosial, " +
             "khususnya bagi para live streamer yang hobi live dengan kebutuhannya masing-masing.",
         "Mengapa aplikasi ini dibuat" to "Banyak streamer hanya punya HP, sementara fitur live yang lengkap biasanya membutuhkan laptop atau komputer " +
-            "dan beberapa aplikasi sekaligus. Stream By Natan menyatukan semuanya di satu aplikasi: live ke banyak platform sekaligus, " +
+            "dan beberapa aplikasi sekaligus. Natara Studio Live menyatukan semuanya di satu aplikasi: live ke banyak platform sekaligus, " +
             "komentar yang dibacakan, tamu live, filter, overlay, musik latar, kuis, giveaway, hingga rekaman yang dipotong otomatis. " +
             "Tujuannya supaya siapa pun bisa merasakan pengalaman live seperti memakai laptop, cukup dengan HP.",
         "Dibuat dengan aksesibilitas" to "Karena dibuat oleh seorang tunanetra, aplikasi ini dirancang agar nyaman dipakai dengan pembaca layar: " +
@@ -335,7 +335,7 @@ object Guides {
             "Pengguna yang bisa melihat tetap mendapat tampilan yang modern dan rapi.",
         "Pesan untuk publik" to "Melalui aplikasi ini, Natanel ingin membuktikan bahwa penyandang disabilitas juga mampu menciptakan karya " +
             "yang bermanfaat bagi banyak orang. Keterbatasan bukan penghalang untuk berkarya, berbagi, dan memberi dampak.",
-        "Harapan" to "Semoga Stream By Natan membantu para streamer tampil lebih percaya diri, lebih dekat dengan penontonnya, " +
+        "Harapan" to "Semoga Natara Studio Live membantu para streamer tampil lebih percaya diri, lebih dekat dengan penontonnya, " +
             "dan membuka kesempatan yang sama bagi siapa saja, termasuk teman-teman penyandang disabilitas, untuk berkarya di dunia live streaming.",
     )
 }

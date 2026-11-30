@@ -129,7 +129,7 @@ private fun AccountMenu(activity: MainActivity, go: (String) -> Unit, onClose: (
                 NeonButton(str["edit_profile"] ?: "Edit profil", Modifier.weight(1f), icon = Icons.Filled.Edit) { go("edit") }
                 GhostButton(str["share_profile"] ?: "Bagikan profil", Modifier.weight(1f), Icons.Filled.Share) {
                     if (p.username.isBlank()) activity.message.value = "Buat username dulu di Edit profil."
-                    else shareText(activity, "Lihat profil ${p.name} di Stream By Natan: ${p.shareUrl}", "Bagikan profil")
+                    else shareText(activity, "Lihat profil ${p.name} di Natara Studio Live: ${p.shareUrl}", "Bagikan profil")
                 }
             }
         }
@@ -287,7 +287,7 @@ private fun AboutApp(go: (String) -> Unit, onBack: () -> Unit) {
     ScreenColumn {
         BackRow("Tentang aplikasi", onBack)
         GlassCard {
-            Text("Stream By Natan", style = MaterialTheme.typography.titleLarge)
+            Text("Natara Studio Live", style = MaterialTheme.typography.titleLarge)
             Text("Versi ${BuildConfig.VERSION_NAME}. Live ke banyak platform sekaligus dari HP, dengan fitur selengkap live dari laptop.", color = Neon.Muted)
         }
         NavRow("Tentang pembuat", "${Guides.CREATOR_NAME} dan tujuan dibuatnya aplikasi ini", Icons.Filled.Person) { go("creator") }
@@ -341,11 +341,18 @@ private fun PrivacyPage(activity: MainActivity, onBack: () -> Unit) {
             "Profil publik" to "Nama, username, bio, tautan, status live, dan jadwal tampil di halaman profilmu.",
             "Stream key & API key" to "Disimpan terenkripsi di HP, tidak dikirim ke server kami.",
             "Rekaman" to "Disimpan di dalam aplikasi di HP-mu, tidak diunggah.",
+            "Data YouTube" to "Dipakai hanya untuk fitur yang kamu minta: membuat siaran, membaca dan membalas komentar, statistik live, dan jeda iklan. Tidak dijual, tidak dibagikan, dan tidak dipakai untuk iklan atau melatih AI. Akses bisa dicabut kapan saja di halaman izin akun Google.",
             "Saran" to "Isi saran, email, versi aplikasi, dan model HP dikirim ke pembuat aplikasi.",
             "Hapus data" to "Hapus akun kapan saja dari menu Akun, Hapus akun.",
         ).forEach { (t, b) -> GlassCard { Text(t, style = MaterialTheme.typography.titleMedium); Text(b) } }
         NeonButton("Buka kebijakan privasi lengkap", icon = Icons.Filled.OpenInBrowser) {
             activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(BuildConfig.HOSTING_URL + "/privasi/")))
+        }
+        GhostButton("Syarat & ketentuan", icon = Icons.Filled.OpenInBrowser) {
+            activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(BuildConfig.HOSTING_URL + "/syarat/")))
+        }
+        GhostButton("Cabut akses YouTube (halaman izin Google)", icon = Icons.Filled.OpenInBrowser) {
+            activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://myaccount.google.com/permissions")))
         }
     }
 }
@@ -527,7 +534,7 @@ private fun ModeratorsPage(activity: MainActivity, onBack: () -> Unit) {
                 scope.launch {
                     val link = Graph.social.moderatorInviteLink()
                     if (link == null) activity.message.value = "Gagal membuat link."
-                    else shareText(activity, "Kamu diundang jadi moderator live saya di Stream By Natan: $link", "Undang moderator")
+                    else shareText(activity, "Kamu diundang jadi moderator live saya di Natara Studio Live: $link", "Undang moderator")
                 }
             }
         }

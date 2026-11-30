@@ -142,7 +142,7 @@ class YouTubeApi(private val context: Context, private val http: OkHttpClient, p
         })
         val broadcastId = bc.getString("id")
         val st = call("POST", "$base/liveStreams?part=snippet,cdn,contentDetails", JSONObject().apply {
-            put("snippet", JSONObject().put("title", "Stream By Natan"))
+            put("snippet", JSONObject().put("title", "Natara Studio Live"))
             put("cdn", JSONObject().put("ingestionType", "rtmp").put("resolution", "variable").put("frameRate", "variable"))
             put("contentDetails", JSONObject().put("isReusable", true))
         })

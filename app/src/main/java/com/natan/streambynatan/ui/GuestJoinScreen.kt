@@ -76,7 +76,7 @@ fun GuestJoinScreen(activity: MainActivity, invite: GuestInvite, onClose: () -> 
 
     ScreenColumn {
         Spacer(Modifier.height(16.dp))
-        Text("STREAM BY NATAN · TAMU", style = MaterialTheme.typography.labelMedium, color = Neon.Cyan)
+        Text("NATARA STUDIO LIVE · TAMU", style = MaterialTheme.typography.labelMedium, color = Neon.Cyan)
         ScreenTitle(
             if (isCamera) "Jadi kamera tambahan" else "Gabung sebagai tamu live",
             if (isCamera) "HP ini akan menjadi kamera tambahan untuk siaran host." else "Gratis. Kamera, mikrofon, dan berbagi layar dari HP-mu.",

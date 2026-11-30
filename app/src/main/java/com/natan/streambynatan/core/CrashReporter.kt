@@ -55,7 +55,7 @@ object CrashReporter {
         val sw = StringWriter()
         error.printStackTrace(PrintWriter(sw))
         return buildString {
-            appendLine("STREAM BY NATAN - LAPORAN ERROR")
+            appendLine("NATARA STUDIO LIVE - LAPORAN ERROR")
             appendLine("Waktu   : " + SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date()))
             appendLine("Versi   : ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
             appendLine("HP      : ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})")

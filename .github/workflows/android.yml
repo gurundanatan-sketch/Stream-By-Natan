@@ -109,7 +109,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}
-          name: Stream By Natan v1.0.${{ github.run_number }}
+          name: Natara Studio Live v1.0.${{ github.run_number }}
           body: |
             Versi otomatis dari GitHub Actions.
             versionCode: ${{ github.run_number }}

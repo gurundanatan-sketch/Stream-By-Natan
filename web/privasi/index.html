@@ -3,44 +3,111 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Kebijakan privasi · Stream By Natan</title>
+<title>Kebijakan Privasi · Natara Studio Live</title>
+<meta name="description" content="Kebijakan privasi aplikasi Natara Studio Live, termasuk penggunaan data YouTube.">
 <link rel="stylesheet" href="/style.css">
+<link rel="icon" href="/img/favicon-48.png" sizes="48x48">
+<link rel="apple-touch-icon" href="/img/logo-192.png">
 </head>
 <body>
-<main>
-  <p class="eyebrow">STREAM BY NATAN</p>
-  <h1>Kebijakan privasi</h1>
-  <p>Berlaku sejak November 2026. Pembuat aplikasi: Natanel Liaha, Manado, Indonesia.</p>
-  <section class="card small">
-    <h2>Data yang disimpan di HP kamu</h2>
-    <p>Stream key YouTube, TikTok, dan platform lain disimpan terenkripsi hanya di HP kamu dan tidak pernah dikirim ke server kami. Pengaturan, catatan live, rekaman, dan potongan video juga tersimpan di HP.</p>
-  </section>
-  <section class="card small">
-    <h2>Data yang disimpan di Firebase (Google)</h2>
-    <ol>
-      <li>Akun: email dan nama dari login Google atau email.</li>
-      <li>Profil publik yang kamu isi sendiri: foto, nama, username, bio, tautan, status sedang live, dan jadwal live. Profil ini bisa dilihat siapa saja di halaman /@username.</li>
-      <li>Cadangan pengaturan (kalau kamu menyalakan cadangan), daftar kreator yang kamu ikuti, dan daftar moderator.</li>
-      <li>Ruang tamu live: nama tamu, sinyal sambungan video, dan pesan ruang tunggu. Data ruang tidak dipakai untuk hal lain.</li>
-      <li>Kritik dan saran yang kamu kirim, beserta versi aplikasi dan model HP, hanya dibaca oleh pembuat aplikasi.</li>
-    </ol>
-  </section>
-  <section class="card small">
-    <h2>Kamera, mikrofon, dan media</h2>
-    <p>Kamera dan mikrofon dipakai hanya untuk siaran yang kamu mulai sendiri. Foto, video, dan musik dari galeri hanya dibuka saat kamu memilihnya. Pengenalan suara untuk perintah suara dan TEMA berjalan di HP.</p>
-  </section>
-  <section class="card small">
-    <h2>Layanan pihak ketiga</h2>
-    <p>YouTube (login Google, untuk membuat siaran dan membaca/membalas komentar), TikTok (siaran lewat stream key, komentar dibaca dari halaman live), Firebase (akun, profil, ruang tamu), dan ML Kit Google (terjemahan di HP).</p>
-  </section>
-  <section class="card small">
-    <h2>Menghapus data</h2>
-    <p>Kamu bisa menghapus akun dan semua datanya kapan saja dari aplikasi: Akun, Hapus akun. Lihat juga <a href="/hapus-akun/" style="color:var(--cyan)">halaman hapus akun</a>.</p>
-  </section>
-  <section class="card small">
-    <h2>Kontak</h2>
-    <p>Kirim lewat Akun, Kritik dan saran di aplikasi, atau email ke gurundanatan@gmail.com.</p>
-  </section>
+<main class="doc">
+  <a class="brand" href="/"><img src="/img/logo-192.png" alt=""><span>Natara Studio Live</span></a>
+  <h1>Kebijakan Privasi</h1>
+  <p class="lang">Berlaku sejak 30 November 2026 · <a href="/en/privacy/">English version</a></p>
+  <p>Kebijakan ini menjelaskan data apa yang dikumpulkan, dipakai, disimpan, dan dibagikan oleh aplikasi Android <b>Natara Studio Live</b> (sebelumnya bernama Stream By Natan) dan situs <b>natara-studio.web.app</b> (sebelumnya stream-by-natan-29448.web.app). Aplikasi ini dikembangkan oleh <b>Natanel Liaha</b>, Manado, Indonesia (selanjutnya "kami"). Dengan memakai aplikasi, kamu menyetujui kebijakan ini.</p>
+
+  <h2>1. Ringkasan</h2>
+  <ul>
+    <li>Stream key dan rekaman live disimpan <b>hanya di HP-mu</b>.</li>
+    <li>Kami <b>tidak menjual</b> data, <b>tidak menampilkan iklan</b>, dan <b>tidak memakai data untuk melatih AI</b>.</li>
+    <li>Data akun YouTube hanya dipakai untuk fitur yang kamu minta (membuat siaran, membaca dan membalas komentar), sesuai Kebijakan Data Pengguna Layanan API Google.</li>
+    <li>Kamu bisa menghapus akun dan datanya kapan saja.</li>
+  </ul>
+
+  <h2>2. Data yang disimpan di HP-mu</h2>
+  <ul>
+    <li><b>Stream key dan alamat server</b> YouTube, TikTok, Facebook, Instagram, dan server lain: disimpan terenkripsi di HP, hanya dikirim ke platform tujuan saat live.</li>
+    <li><b>Pengaturan aplikasi</b>, Catatan live, lirik, daftar soal kuis, rundown, tema, overlay, dan profil live.</li>
+    <li><b>Rekaman live</b> dan potongan videonya, serta transkrip (kalau fitur transkrip dinyalakan). Disimpan di memori aplikasi dan tidak masuk galeri, kecuali kamu menyimpannya sendiri ke folder Download.</li>
+    <li><b>Daftar penonton setia</b>: nama tampilan dan jumlah kunjungan penonton yang berkomentar, untuk fitur sapaan. Data penonton dari YouTube dihapus otomatis kalau tidak diperbarui selama 30 hari.</li>
+    <li><b>Laporan error</b> (kalau aplikasi berhenti mendadak): disimpan di HP dan hanya terkirim kalau kamu sendiri mengirimkannya.</li>
+  </ul>
+
+  <h2>3. Data yang disimpan di server (Firebase dari Google)</h2>
+  <table>
+    <tr><th>Data</th><th>Kegunaan</th></tr>
+    <tr><td>Akun: email, nama, dan ID akun dari login Google atau email</td><td>Masuk ke aplikasi, profil, beralih akun</td></tr>
+    <tr><td>Profil publik yang kamu isi: foto, nama, username, bio, tautan, status sedang live, link tontonan, dan jadwal live</td><td>Halaman profil /@username, daftar "Sedang live sekarang", fitur ikuti</td></tr>
+    <tr><td>Daftar kreator yang kamu ikuti, daftar moderator, dan host yang kamu moderatori</td><td>Notifikasi saat kreator live, fitur moderator</td></tr>
+    <tr><td>Cadangan pengaturan, ringkasan hasil live (jumlah penonton, like, komentar, hadiah), daftar penonton setia</td><td>Memulihkan pengaturan di HP lain dan menampilkan perkembangan antar-live. Kamu bisa mematikan cadangan.</td></tr>
+    <tr><td>Token notifikasi</td><td>Mengirim notifikasi ke HP-mu</td></tr>
+    <tr><td>Ruang tamu live: nama tamu, status antre, data sambungan video (WebRTC), pilihan filter, dan pesan ruang tunggu</td><td>Menghubungkan tamu ke siaran. Video dan suara tamu dikirim langsung antar-perangkat, tidak disimpan di server.</td></tr>
+    <tr><td>Kritik dan saran beserta versi aplikasi dan model HP</td><td>Hanya dibaca oleh pembuat aplikasi untuk memperbaiki aplikasi</td></tr>
+  </table>
+
+  <h2>4. Data akun YouTube (Layanan API YouTube)</h2>
+  <p>Natara Studio Live memakai <b>Layanan API YouTube</b>. Dengan menghubungkan akun YouTube, kamu juga terikat pada <a href="https://www.youtube.com/t/terms">Persyaratan Layanan YouTube</a> dan <a href="https://policies.google.com/privacy">Kebijakan Privasi Google</a>.</p>
+  <h3>Izin yang diminta</h3>
+  <p>Satu izin: <b>Kelola akun YouTube-mu</b> (<code>https://www.googleapis.com/auth/youtube</code>). Izin ini hanya diminta saat kamu menekan Hubungkan YouTube atau Tambah kanal YouTube.</p>
+  <h3>Data yang diakses dan kegunaannya</h3>
+  <ul>
+    <li><b>Nama dan ID kanal</b>: menampilkan kanal mana yang ikut live (YouTube 1, YouTube 2, dan seterusnya).</li>
+    <li><b>Membuat dan mengatur siaran live</b>: judul, deskripsi, thumbnail, visibilitas, audiens, kategori, tag, bahasa, lokasi, latensi, jadwal, dan jeda iklan, lalu mengambil server dan stream key siaran itu.</li>
+    <li><b>Membaca pesan live chat</b> (komentar, Super Chat, member baru) untuk ditampilkan di layar dan dibacakan dengan suara.</li>
+    <li><b>Mengirim balasan komentar</b> ke live chat, hanya saat kamu memerintahkannya.</li>
+    <li><b>Jumlah penonton, like, dan subscriber baru</b> selama live, untuk statistik dan ucapan terima kasih.</li>
+    <li><b>Menyisipkan jeda iklan</b>, hanya saat kamu menekan tombolnya atau menyalakan jeda iklan otomatis.</li>
+  </ul>
+  <h3>Penyimpanan, berbagi, dan penghapusan</h3>
+  <ul>
+    <li>Izin akses YouTube dikelola oleh layanan Google Play di HP-mu. Kami <b>tidak menyimpan kata sandi</b>, dan token akses tidak disimpan di server kami.</li>
+    <li>Stream key, ID video siaran, dan nama kanal disimpan di HP-mu. Nama kanal diperbarui setiap aplikasi dibuka.</li>
+    <li>Komentar live diproses di HP selama live dan tidak dikirim ke server kami. Nama penonton YouTube untuk fitur penonton setia dihapus kalau tidak diperbarui selama 30 hari.</li>
+    <li>Data YouTube <b>tidak dibagikan, dijual, atau dipindahkan</b> ke pihak lain, tidak dipakai untuk iklan, dan tidak dipakai untuk melatih AI.</li>
+    <li>Kamu bisa mencabut akses aplikasi kapan saja di <a href="https://myaccount.google.com/permissions">halaman izin akun Google</a> (Keamanan &gt; Aplikasi pihak ketiga). Setelah dicabut, aplikasi tidak bisa lagi mengakses data YouTube-mu.</li>
+    <li>Untuk menghapus semua data terkait YouTube yang disimpan di HP, hapus data aplikasi atau copot aplikasinya. Untuk data di server, lihat bagian Menghapus data.</li>
+  </ul>
+  <p><b>Pernyataan Penggunaan Terbatas:</b> Penggunaan dan pemindahan informasi yang diterima dari Google API oleh Natara Studio Live ke aplikasi lain mematuhi <a href="https://developers.google.com/terms/api-services-user-data-policy">Kebijakan Data Pengguna Layanan API Google</a>, termasuk persyaratan Penggunaan Terbatas (Limited Use).</p>
+
+  <h2>5. Kamera, mikrofon, layar, dan media</h2>
+  <ul>
+    <li><b>Kamera dan mikrofon</b> hanya aktif saat kamu memulai live, latihan, atau menjadi tamu.</li>
+    <li><b>Rekam layar</b> hanya dipakai saat kamu memilih sumber Layar atau audio internal, setelah kamu menyetujuinya.</li>
+    <li><b>Foto, video, dan musik dari galeri</b> hanya dibuka saat kamu memilihnya (thumbnail, latar, overlay, tema, musik latar).</li>
+    <li><b>Pengenalan suara</b> (perintah suara, subtitle, TEMA, Catatan live) memakai layanan pengenalan suara bawaan HP. Tergantung pengaturan HP, suara bisa diproses oleh penyedia layanan itu (misalnya Google).</li>
+    <li><b>Terjemahan</b> komentar dan tampilan memakai ML Kit yang berjalan di HP.</li>
+  </ul>
+
+  <h2>6. Layanan pihak ketiga</h2>
+  <ul>
+    <li><b>Google Firebase</b> (akun, database, hosting, notifikasi) – <a href="https://firebase.google.com/support/privacy">privasi Firebase</a>.</li>
+    <li><b>YouTube</b> (Layanan API YouTube) – <a href="https://policies.google.com/privacy">Kebijakan Privasi Google</a>.</li>
+    <li><b>TikTok</b>: siaran dikirim dengan stream key milikmu. Komentar dibaca dari halaman live TikTok publik di dalam aplikasi – <a href="https://www.tiktok.com/legal/privacy-policy">privasi TikTok</a>.</li>
+    <li><b>Facebook, Instagram, dan server RTMP lain</b>: hanya menerima siaran memakai stream key milikmu.</li>
+    <li><b>Saweria</b> (kalau kamu menghubungkannya): link overlay disimpan di HP-mu.</li>
+    <li><b>GitHub</b>: tempat file pembaruan aplikasi diunduh.</li>
+  </ul>
+
+  <h2>7. Keamanan</h2>
+  <p>Stream key disimpan terenkripsi. Sambungan ke server memakai HTTPS. Akses database dibatasi aturan keamanan, sehingga data pribadimu hanya bisa dibaca oleh akunmu sendiri. Tidak ada sistem yang 100% aman, tapi kami menjaga data dengan cara yang wajar.</p>
+
+  <h2>8. Menyimpan dan menghapus data</h2>
+  <ul>
+    <li>Data server disimpan selama akunmu aktif.</li>
+    <li>Hapus akun dari aplikasi: <b>Akun &gt; Hapus akun</b>. Akun, profil, username, foto, daftar ikuti, moderator, cadangan pengaturan, ringkasan live, dan daftar penonton setia di server dihapus permanen.</li>
+    <li>Tidak bisa membuka aplikasi? Kirim email ke <a href="mailto:gurundanatan@gmail.com">gurundanatan@gmail.com</a> dari alamat email akunmu dengan judul "Hapus akun". Diproses paling lambat 30 hari. Lihat juga <a href="/hapus-akun/">halaman hapus akun</a>.</li>
+    <li>Data di HP terhapus saat kamu menghapus data aplikasi atau mencopotnya.</li>
+  </ul>
+
+  <h2>9. Anak-anak</h2>
+  <p>Aplikasi ini tidak ditujukan untuk anak di bawah 13 tahun. Fitur live di YouTube dan TikTok juga punya batas usia sendiri. Kalau kamu yakin ada data anak yang tersimpan, hubungi kami agar segera dihapus.</p>
+
+  <h2>10. Perubahan kebijakan</h2>
+  <p>Kebijakan ini bisa diperbarui. Tanggal berlaku di atas akan diubah, dan perubahan penting diberitahukan di dalam aplikasi.</p>
+
+  <h2>11. Kontak</h2>
+  <p>Natanel Liaha · Manado, Sulawesi Utara, Indonesia<br>Email: <a href="mailto:gurundanatan@gmail.com">gurundanatan@gmail.com</a><br>Atau lewat aplikasi: Akun &gt; Kirim saran &amp; masukan.</p>
+  <p class="foot"><a href="/">Beranda</a> · <a href="/privasi/">Kebijakan privasi</a> · <a href="/syarat/">Syarat & ketentuan</a> · <a href="/hapus-akun/">Hapus akun</a> · <a href="/en/">English</a></p>
 </main>
 </body>
 </html>

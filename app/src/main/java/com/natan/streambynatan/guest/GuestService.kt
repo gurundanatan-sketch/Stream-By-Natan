@@ -32,7 +32,7 @@ class GuestService : Service() {
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val n = NotificationCompat.Builder(this, Graph.CH_LIVE)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
-            .setContentTitle("Stream By Natan · Tamu")
+            .setContentTitle("Natara Studio Live · Tamu")
             .setContentText(if (screen) "Kamu sedang berbagi layar ke host" else "Kamu tersambung sebagai tamu live")
             .setOngoing(true)
             .setContentIntent(open)

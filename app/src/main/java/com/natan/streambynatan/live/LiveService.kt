@@ -116,7 +116,7 @@ class LiveService : LifecycleService() {
         fun action(a: String, req: Int) = PendingIntent.getService(this, req, Intent(this, LiveService::class.java).setAction(a), PendingIntent.FLAG_IMMUTABLE)
         return NotificationCompat.Builder(this, Graph.CH_LIVE)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
-            .setContentTitle("Stream By Natan sedang live")
+            .setContentTitle("Natara Studio Live sedang live")
             .setContentText(text)
             .setOngoing(true)
             .setOnlyAlertOnce(true)

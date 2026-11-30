@@ -1,38 +1,72 @@
 {
-  "hosting": {
-    "public": "web",
-    "ignore": [
-      "firebase.json",
-      "**/node_modules/**"
-    ],
-    "headers": [
-      {
-        "source": "**",
-        "headers": [
-          {
-            "key": "Permissions-Policy",
-            "value": "camera=(self), microphone=(self), display-capture=(self)"
-          }
-        ]
-      },
-      {
-        "source": "/.well-known/assetlinks.json",
-        "headers": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ]
-      }
-    ],
-    "cleanUrls": false,
-    "rewrites": [
-      {
-        "source": "/@**",
-        "destination": "/profile/index.html"
-      }
-    ]
-  },
+  "hosting": [
+    {
+      "public": "web",
+      "ignore": [
+        "firebase.json",
+        "**/node_modules/**"
+      ],
+      "headers": [
+        {
+          "source": "**",
+          "headers": [
+            {
+              "key": "Permissions-Policy",
+              "value": "camera=(self), microphone=(self), display-capture=(self)"
+            }
+          ]
+        },
+        {
+          "source": "/.well-known/assetlinks.json",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        }
+      ],
+      "cleanUrls": false,
+      "rewrites": [
+        {
+          "source": "/@**",
+          "destination": "/profile/index.html"
+        }
+      ],
+      "site": "natara-studio"
+    },
+    {
+      "site": "stream-by-natan-29448",
+      "public": "web",
+      "ignore": [
+        "firebase.json",
+        "**/node_modules/**"
+      ],
+      "headers": [
+        {
+          "source": "/.well-known/assetlinks.json",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        }
+      ],
+      "redirects": [
+        {
+          "source": "/",
+          "destination": "https://natara-studio.web.app/",
+          "type": 301
+        },
+        {
+          "regex": "^/(?P<p>(join|mod|guest|profile|privasi|syarat|hapus-akun|download|en|img|@).*)$",
+          "destination": "https://natara-studio.web.app/:p",
+          "type": 301
+        }
+      ]
+    }
+  ],
   "firestore": {
     "rules": "firestore.rules"
   }

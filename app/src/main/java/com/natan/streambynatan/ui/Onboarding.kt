@@ -32,7 +32,7 @@ fun TutorialScreen(onDone: () -> Unit) {
     val g = pages[page]
     ScreenColumn {
         Spacer(Modifier.height(16.dp))
-        Text("STREAM BY NATAN · TUTORIAL ${page + 1} DARI ${pages.size}", style = MaterialTheme.typography.labelMedium, color = Neon.Cyan)
+        Text("NATARA STUDIO LIVE · TUTORIAL ${page + 1} DARI ${pages.size}", style = MaterialTheme.typography.labelMedium, color = Neon.Cyan)
         ScreenTitle(g.title)
         g.steps.forEach { (title, body) ->
             GlassCard {
@@ -55,7 +55,7 @@ fun TutorialScreen(onDone: () -> Unit) {
 fun A11yChoiceScreen(onDone: () -> Unit) {
     ScreenColumn {
         Spacer(Modifier.height(24.dp))
-        Text("STREAM BY NATAN", style = MaterialTheme.typography.labelMedium, color = Neon.Cyan)
+        Text("NATARA STUDIO LIVE", style = MaterialTheme.typography.labelMedium, color = Neon.Cyan)
         ScreenTitle("Mode pembaca layar", "Pilih sesuai kebutuhanmu. Bisa diubah kapan saja di menu Akun, Tampilan.")
         GlassCard {
             Text("Mode pembaca layar (tunanetra)", style = MaterialTheme.typography.titleMedium)

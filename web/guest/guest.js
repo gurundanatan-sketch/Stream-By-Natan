@@ -1,4 +1,4 @@
-// Halaman tamu Stream By Natan: ruang tunggu (antre), WebRTC ke host, berbagi layar,
+// Halaman tamu Natara Studio Live: ruang tunggu (antre), WebRTC ke host, berbagi layar,
 // mikrofon bisa dibisukan host tapi bisa dinyalakan lagi sendiri, dan bisa dikeluarkan host.
 (function () {
   const params = new URLSearchParams(location.search);

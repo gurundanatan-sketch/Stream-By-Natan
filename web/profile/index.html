@@ -3,12 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Profil · Stream By Natan</title>
+<title>Profil · Natara Studio Live</title>
 <link rel="stylesheet" href="/style.css">
+<link rel="icon" href="/img/favicon-48.png" sizes="48x48">
+<link rel="apple-touch-icon" href="/img/logo-192.png">
 </head>
 <body>
 <main>
-  <p class="eyebrow">STREAM BY NATAN</p>
+  <p class="eyebrow">NATARA STUDIO LIVE</p>
   <section id="loading" class="card small"><p role="status">Memuat profil…</p></section>
   <section id="profile" hidden>
     <div style="display:flex;gap:16px;align-items:center">
@@ -58,7 +60,7 @@
     const doc = await db.collection('profiles').doc(uid).get();
     if (!doc.exists) return show('missing');
     const p = doc.data();
-    document.title = (p.name || '@' + username) + ' · Stream By Natan';
+    document.title = (p.name || '@' + username) + ' · Natara Studio Live';
     $('name').textContent = p.name || '@' + username;
     $('username').textContent = '@' + username;
     $('bio').textContent = p.bio || '';

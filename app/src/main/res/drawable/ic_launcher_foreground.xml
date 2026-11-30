@@ -1,31 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Logo Natara Studio Live: huruf N bergradasi + titik on-air dan sinyal siaran -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <!-- Cincin neon -->
-    <path android:strokeWidth="4" android:fillColor="#00000000"
-        android:pathData="M54,26a28,28 0,1 1,0 56a28,28 0,1 1,0 -56z">
-        <aapt:attr name="android:strokeColor">
-            <gradient android:type="linear" android:startX="26" android:startY="26" android:endX="82" android:endY="82">
-                <item android:offset="0" android:color="#FF22E5FF" />
-                <item android:offset="0.55" android:color="#FF8B5CFF" />
-                <item android:offset="1" android:color="#FFFF3DA8" />
-            </gradient>
-        </aapt:attr>
-    </path>
-    <!-- Tombol putar -->
-    <path android:pathData="M47,40 L69,54 L47,68 Z">
-        <aapt:attr name="android:fillColor">
-            <gradient android:type="linear" android:startX="47" android:startY="40" android:endX="69" android:endY="68">
-                <item android:offset="0" android:color="#FF22E5FF" />
-                <item android:offset="1" android:color="#FFFF3DA8" />
-            </gradient>
-        </aapt:attr>
-    </path>
-    <!-- Gelombang siaran -->
-    <path android:strokeWidth="3" android:strokeColor="#CC22E5FF" android:fillColor="#00000000" android:strokeLineCap="round"
-        android:pathData="M20,40 Q14,54 20,68" />
-    <path android:strokeWidth="3" android:strokeColor="#CCFF3DA8" android:fillColor="#00000000" android:strokeLineCap="round"
-        android:pathData="M88,40 Q94,54 88,68" />
+    <group android:scaleX="0.082" android:scaleY="0.082" android:translateX="9.556" android:translateY="16.198">
+        <path android:strokeWidth="88" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00000000"
+            android:pathData="M282,742 V340 L612,742 V340">
+            <aapt:attr name="android:strokeColor">
+                <gradient android:type="linear" android:startX="282" android:startY="340" android:endX="612" android:endY="742">
+                    <item android:offset="0" android:color="#FF3CF0FF" />
+                    <item android:offset="0.5" android:color="#FF9B6BFF" />
+                    <item android:offset="1" android:color="#FFFF4FB0" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:fillColor="#FFFF6FC0" android:pathData="M700,284 m-26,0 a26,26 0 1,0 52,0 a26,26 0 1,0 -52,0" />
+        <path android:strokeWidth="22" android:strokeLineCap="round" android:strokeColor="#FFFF4FB0" android:fillColor="#00000000"
+            android:pathData="M700,208 A76,76 0 0,1 776,284" />
+        <path android:strokeWidth="22" android:strokeLineCap="round" android:strokeColor="#E69B6BFF" android:fillColor="#00000000"
+            android:pathData="M700,148 A136,136 0 0,1 836,284" />
+    </group>
 </vector>

@@ -63,12 +63,12 @@ fun GuestPanel(activity: MainActivity) {
         val bmp = remember(link) { QrItem.makeQr(link, 480, 0xFF000000.toInt(), 0xFFFFFFFF.toInt()) }
         Image(bmp.asImageBitmap(), "Kode QR undangan tamu", Modifier.height(220.dp))
         GhostButton("Bagikan link undangan", icon = Icons.Filled.Share) {
-            val text = "Gabung live saya sebagai tamu: $link\n\nLink ini membuka aplikasi Stream By Natan (gratis). Kalau belum punya, ada tombol Unduh aplikasi atau Masuk lewat browser."
+            val text = "Gabung live saya sebagai tamu: $link\n\nLink ini membuka aplikasi Natara Studio Live (gratis). Kalau belum punya, ada tombol Unduh aplikasi atau Masuk lewat browser."
             activity.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), "Bagikan"))
         }
         GhostButton("Bagikan link download aplikasi", icon = Icons.Filled.Share) {
             val dl = com.natan.streambynatan.BuildConfig.HOSTING_URL + "/"
-            activity.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "Unduh aplikasi Stream By Natan (gratis): $dl"), "Bagikan"))
+            activity.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "Unduh aplikasi Natara Studio Live (gratis): $dl"), "Bagikan"))
         }
     }
 

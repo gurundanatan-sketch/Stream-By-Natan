@@ -109,7 +109,7 @@ private fun GoLivePanel(activity: MainActivity, openAccount: (String) -> Unit) {
         // 1) baris atas: judul + Kotak saran (khusus pembuat) + Akun
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("STREAM BY NATAN", style = MaterialTheme.typography.labelMedium, color = Neon.Cyan)
+                Text("NATARA STUDIO LIVE", style = MaterialTheme.typography.labelMedium, color = Neon.Cyan)
                 Text(str["ready"] ?: "Siap live?", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
             }
             if (creator) { TopIconButton(Icons.Filled.Inbox, str["inbox"] ?: "Kotak saran", unread) { openAccount("inbox") }; Spacer(Modifier.width(8.dp)) }

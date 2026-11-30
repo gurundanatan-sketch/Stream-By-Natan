@@ -1,4 +1,4 @@
-# Stream By Natan
+# Natara Studio Live
 
 Aplikasi Android untuk **live streaming ke YouTube dan TikTok sekaligus**, dibuat ramah pembaca layar (Jieshuo), dengan tampilan futuristik gelap bernuansa neon.
 
@@ -19,7 +19,7 @@ cd Stream-By-Natan
 git init
 git branch -M main
 git add .
-git commit -m "Stream By Natan versi pertama"
+git commit -m "Natara Studio Live versi pertama"
 git remote add origin https://github.com/gurundanatan-sketch/Stream-By-Natan.git
 git push -u origin main
 ```
