@@ -66,6 +66,12 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
     private var canvasSource: CanvasVideoSource? = null
     private var bgReplacer: BackgroundReplacer? = null
     private var projection: MediaProjection? = null
+    /** Izin rekam layar awal sudah dipakai untuk gambar layar (izin hanya bisa dipakai sekali untuk itu). */
+    private var projectionDisplayUsed = false
+    /** Izin rekam layar baru yang diminta di tengah live (menu Alat, Bagikan layar). */
+    private var shareProjection: MediaProjection? = null
+    private var sourceBeforeShare: VideoSource? = null
+    private var modeBeforeShare = LiveMode.CAMERA
     private var monitor: MonitorPlayer? = null
     var mode = LiveMode.CAMERA; private set
     var practice = false; private set
@@ -131,6 +137,7 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
     /** Menyiapkan semua sumber & encoder. [proj] wajib untuk mode layar / audio internal. */
     fun prepare(mode: LiveMode, practice: Boolean, proj: MediaProjection?) {
         this.mode = mode; this.practice = practice; this.projection = proj
+        projectionDisplayUsed = mode == LiveMode.SCREEN
         val s = settings
         val landscape = !s.video.portrait
         frameMode = landscape && s.enableTikTok && s.layout.tiktokLandscape == "frame" && mode == LiveMode.CAMERA
@@ -293,6 +300,7 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
         monitor?.release()
         networkCallback?.let { runCatching { (context.getSystemService(ConnectivityManager::class.java)).unregisterNetworkCallback(it) } }
         runCatching { projection?.stop() }
+        runCatching { shareProjection?.stop() }
         stageHost.removeSaweria()
         LiveBus.stats { it.copy(isLive = false, youtubeState = "Mati", tiktokState = "Mati", recording = false) }
         Thread {
@@ -447,11 +455,52 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
         if (src !is Camera2Source) camera2 = null
     }
 
-    /** Hentikan berbagi layar: kembali ke kamera, live tetap jalan. */
+    /**
+     * Izin rekam layar dari awal live (audio internal) yang belum dipakai untuk gambar layar.
+     * Dipakai lagi supaya tidak perlu minta izin baru (izin baru bisa mematikan audio internal).
+     */
+    val hasUnusedProjection: Boolean get() = projection != null && !projectionDisplayUsed
+
+    fun takeUnusedProjection(): MediaProjection? =
+        projection?.takeIf { !projectionDisplayUsed }?.also { projectionDisplayUsed = true }
+
+    /** Mulai berbagi layar di tengah live. Live tetap jalan, hanya gambarnya yang pindah ke layar HP. */
+    fun startScreenShare(proj: MediaProjection): Boolean {
+        if (mode == LiveMode.SCREEN) return true
+        if (!this::stream.isInitialized) return false
+        val before = stream.videoSource
+        return runCatching { stream.changeVideoSource(ScreenSource(context, proj)) }.fold(
+            onSuccess = {
+                sourceBeforeShare = before; modeBeforeShare = mode
+                if (proj !== projection) shareProjection = proj
+                camera2 = null
+                mode = LiveMode.SCREEN
+                LiveBus.stats { it.copy(screenSharing = true) }
+                LiveBus.feed("Berbagi layar dimulai.")
+                true
+            },
+            onFailure = {
+                LiveBus.feed("Gagal berbagi layar: ${it.message}")
+                if (proj !== projection) runCatching { proj.stop() }
+                false
+            },
+        )
+    }
+
+    /** Hentikan berbagi layar: kembali ke sumber sebelumnya (biasanya kamera), live tetap jalan. */
     fun stopScreenShare() {
         if (mode != LiveMode.SCREEN) return
-        mode = LiveMode.CAMERA
-        toCamera2()
+        val prev = sourceBeforeShare
+        val prevMode = if (prev != null) modeBeforeShare else LiveMode.CAMERA
+        sourceBeforeShare = null
+        mode = prevMode
+        when {
+            prev is CanvasVideoSource -> change(prev)
+            prevMode == LiveMode.USB -> change(CameraUvcSource())
+            else -> toCamera2()
+        }
+        shareProjection?.let { runCatching { it.stop() } }
+        shareProjection = null
         LiveBus.stats { it.copy(screenSharing = false) }
     }
 

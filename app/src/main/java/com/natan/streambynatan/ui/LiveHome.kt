@@ -151,16 +151,14 @@ private fun GoLivePanel(activity: MainActivity, openAccount: (String) -> Unit) {
 
         // tampilan siaran: tegak atau mendatar
         SectionTitle("Tampilan siaran")
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            item { FilterChipButton("Tegak 9:16", settings.video.portrait) { Graph.settings.update { it.copy(video = it.video.copy(portrait = true)) } } }
-            item { FilterChipButton("Mendatar 16:9", !settings.video.portrait) { Graph.settings.update { it.copy(video = it.video.copy(portrait = false)) } } }
+        ChoiceRow("Posisi", listOf("portrait" to "Tegak 9:16", "landscape" to "Mendatar 16:9"), if (settings.video.portrait) "portrait" else "landscape") { v ->
+            Graph.settings.update { it.copy(video = it.video.copy(portrait = v == "portrait")) }
         }
         if (!settings.video.portrait) {
             Text("Putar HP ke posisi mendatar saat live. Cocok untuk YouTube.", color = Neon.Muted)
             Text("Gambar tegak yang muncul otomatis tampil setinggi layar di sisi:", color = Neon.Muted)
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                item { FilterChipButton("Kiri", settings.layout.portraitImageSide != "right") { Graph.settings.update { it.copy(layout = it.layout.copy(portraitImageSide = "left")) } } }
-                item { FilterChipButton("Kanan", settings.layout.portraitImageSide == "right") { Graph.settings.update { it.copy(layout = it.layout.copy(portraitImageSide = "right")) } } }
+            ChoiceRow("Sisi gambar tegak", listOf("left" to "Kiri", "right" to "Kanan"), if (settings.layout.portraitImageSide == "right") "right" else "left") { v ->
+                Graph.settings.update { it.copy(layout = it.layout.copy(portraitImageSide = v)) }
             }
             if (settings.enableTikTok) GlassCard {
                 Text("Tampilan di TikTok", style = MaterialTheme.typography.titleMedium)
@@ -182,15 +180,11 @@ private fun GoLivePanel(activity: MainActivity, openAccount: (String) -> Unit) {
 
         // 3) sumber video & profil: masing-masing satu baris
         SectionTitle(str["source"] ?: "Sumber video")
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(LiveMode.CAMERA to "Kamera HP", LiveMode.SCREEN to "Layar", LiveMode.AUDIO_ONLY to "Suara saja", LiveMode.USB to "Webcam USB").forEach { (m, label) ->
-                item { FilterChipButton(label, mode == m) { mode = m } }
-            }
+        ChoiceRow("", listOf(LiveMode.CAMERA to "Kamera HP", LiveMode.SCREEN to "Layar", LiveMode.AUDIO_ONLY to "Suara saja", LiveMode.USB to "Webcam USB").map { it.first.name to it.second }, mode.name) { v ->
+            mode = LiveMode.valueOf(v)
         }
         SectionTitle(str["profile"] ?: "Profil live")
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            settings.profiles.forEach { p -> item { FilterChipButton(p.name, settings.activeProfileId == p.id) { Graph.settings.activateProfile(p.id) } } }
-        }
+        ChoiceRow("", settings.profiles.map { it.id to it.name }, settings.activeProfileId) { id -> Graph.settings.activateProfile(id) }
 
         // 4) tombol besar Mulai live
         val pulse by rememberInfiniteTransition(label = "p").animateFloat(1f, 1.04f, infiniteRepeatable(tween(1100), RepeatMode.Reverse), label = "s")
@@ -452,11 +446,22 @@ private fun ToolsSheet(activity: MainActivity) {
     val s by Graph.settings.state.collectAsState()
     var showPoll by remember { mutableStateOf(false) }
     var prize by remember { mutableStateOf(s.giveaway.prize) }
+    val stats by LiveBus.stats.collectAsState()
+
+    SectionTitle("Berbagi layar")
+    if (stats.screenSharing) {
+        Text("Layar HP sedang tersiar. Semua yang tampil di layar ikut terlihat penonton.", color = Neon.Muted)
+        GhostButton("Hentikan berbagi layar, kembali ke kamera", icon = Icons.Filled.StopScreenShare) { engine?.stopScreenShare() }
+    } else {
+        Text("Tampilkan layar HP ke penonton tanpa memutus live. Tutup notifikasi pribadi dulu.", color = Neon.Muted)
+        NeonButton("Bagikan layar", icon = Icons.Filled.ScreenShare) { activity.shareScreenDuringLive() }
+    }
 
     SectionTitle("Kamera")
     val names = remember { engine?.cameraNames().orEmpty() }
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        names.forEach { n -> item { FilterChipButton(n, engine?.currentCamera?.let { n.contains(it) } == true) { if (engine?.switchTo(n) != true) activity.message.value = "Kamera $n tidak tersedia." } } }
+    var camNow by remember { mutableStateOf(engine?.currentCamera.orEmpty()) }
+    ChoiceRow("Kamera aktif", names.map { it to it }, names.firstOrNull { camNow.isNotBlank() && it.contains(camNow) }.orEmpty()) { n ->
+        if (engine?.switchTo(n) != true) activity.message.value = "Kamera $n tidak tersedia." else camNow = engine?.currentCamera.orEmpty()
     }
     GhostButton("Tambah kamera dari HP lain", icon = Icons.Filled.AddAPhoto) {
         val gm = Graph.guests
@@ -561,8 +566,8 @@ private fun EnhanceSheet(activity: MainActivity) {
 
     // ---------------- filter
     SectionTitle("Filter")
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Filters.presets.forEach { p -> item { FilterChipButton(p.label, s.filter.preset == p.id) { upd { it.copy(filter = it.filter.copy(preset = p.id)) }; engine?.applyFilters() } } }
+    ChoiceRow("Warna & gaya", Filters.presets.map { it.id to it.label }, s.filter.preset) { id ->
+        upd { it.copy(filter = it.filter.copy(preset = id)) }; engine?.applyFilters()
     }
     SliderRow("Kecerahan", s.filter.brightness, 0.5f..1.6f) { v -> upd { it.copy(filter = it.filter.copy(brightness = v)) }; engine?.applyFilters() }
     SliderRow("Kontras", s.filter.contrast, 0.5f..1.8f) { v -> upd { it.copy(filter = it.filter.copy(contrast = v)) }; engine?.applyFilters() }
@@ -646,10 +651,8 @@ private fun EnhanceSheet(activity: MainActivity) {
     SwitchRow("Penyeimbang volume", s.micFx.volumeBalancer) { v -> mic { it.copy(volumeBalancer = v) } }
     SwitchRow("Gema ruangan", s.micFx.reverb) { v -> mic { it.copy(reverb = v) } }
     SectionTitle("Pengubah suara")
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf("none" to "Asli", "robot" to "Robot", "high" to "Tinggi", "chipmunk" to "Cempreng", "deep" to "Berat", "giant" to "Raksasa", "echo" to "Gema", "phone" to "Telepon").forEach { (id, label) ->
-            item { FilterChipButton(label, s.micFx.voiceChanger == id) { mic { it.copy(voiceChanger = id) } } }
-        }
+    ChoiceRow("Suara", listOf("none" to "Asli", "robot" to "Robot", "high" to "Tinggi", "chipmunk" to "Cempreng", "deep" to "Berat", "giant" to "Raksasa", "echo" to "Gema", "phone" to "Telepon"), s.micFx.voiceChanger) { id ->
+        mic { it.copy(voiceChanger = id) }
     }
 
     // ---------------- musik latar
@@ -667,15 +670,9 @@ private fun EnhanceSheet(activity: MainActivity) {
         }
     }
     if (s.music.customPath.isNotBlank()) GhostButton("Pakai musik bawaan lagi", icon = Icons.Filled.Undo) { upd { it.copy(music = it.music.copy(customPath = "", customName = "")) } }
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Graph.sounds.musicTracks.forEach { t ->
-            item {
-                FilterChipButton(t.label, s.music.customPath.isBlank() && s.music.trackId == t.id) {
-                    upd { it.copy(music = it.music.copy(trackId = t.id, customPath = "")) }
-                    if (Graph.sounds.musicPlaying) Graph.sounds.startMusic(t.id, "", s.music.loop)
-                }
-            }
-        }
+    ChoiceRow("Musik bawaan", Graph.sounds.musicTracks.map { it.id to it.label }, if (s.music.customPath.isBlank()) s.music.trackId else "") { id ->
+        upd { it.copy(music = it.music.copy(trackId = id, customPath = "")) }
+        if (Graph.sounds.musicPlaying) Graph.sounds.startMusic(id, "", s.music.loop)
     }
 }
 

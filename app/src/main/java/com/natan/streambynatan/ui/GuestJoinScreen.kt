@@ -165,12 +165,7 @@ fun GuestJoinScreen(activity: MainActivity, invite: GuestInvite, onClose: () -> 
             if (!isCamera) GlassCard {
                 SectionTitle("Filter")
                 Text("Filter terlihat di siaran host. Pratinjau di layarmu tetap tanpa filter.", color = Neon.Muted)
-                androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(com.natan.streambynatan.features.Filters.presets.size) { i ->
-                        val p = com.natan.streambynatan.features.Filters.presets[i]
-                        FilterChipButton(p.label, ui.filter == p.id) { gc.setFilter(p.id) }
-                    }
-                }
+                ChoiceRow("Warna & gaya", com.natan.streambynatan.features.Filters.presets.map { it.id to it.label }, ui.filter) { id -> gc.setFilter(id) }
             }
             if (!isCamera) GlassCard {
                 SectionTitle("Pesan untuk host")

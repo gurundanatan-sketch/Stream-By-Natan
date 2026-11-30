@@ -20,6 +20,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -206,18 +212,61 @@ fun SliderRow(label: String, value: Float, range: ClosedFloatingPointRange<Float
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ChoiceRow(label: String, options: List<Pair<String, String>>, selected: String, onSelect: (String) -> Unit) {
-    Column(Modifier.fillMaxWidth()) {
-        Text(label, style = MaterialTheme.typography.bodyLarge, color = Neon.Text)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            options.forEach { (id, name) ->
-                FilterChip(
-                    selected = id == selected, onClick = { onSelect(id) }, label = { Text(name) },
-                    modifier = Modifier.heightIn(min = 48.dp).semantics { stateDescription = if (id == selected) "dipilih" else "" },
-                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Neon.Violet, selectedLabelColor = Color.White),
-                )
-            }
+    // Hanya satu baris: tekan dulu, baru daftar pilihannya muncul.
+    var open by remember { mutableStateOf(false) }
+    val current = options.firstOrNull { it.first == selected }?.second ?: "Pilih"
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(Neon.Glass)
+            .border(1.dp, Neon.Line, RoundedCornerShape(16.dp))
+            .clickable(role = Role.Button, onClickLabel = "buka pilihan") { open = true }
+            .semantics(mergeDescendants = true) { stateDescription = current }
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            if (label.isNotBlank()) Text(label, style = MaterialTheme.typography.bodySmall, color = Neon.Muted)
+            Text(current, style = MaterialTheme.typography.bodyLarge, color = Neon.Text)
         }
+        Icon(Icons.Filled.ExpandMore, contentDescription = null, tint = Neon.Muted)
     }
+    if (open) ChoiceDialog(label, options, selected, onDismiss = { open = false }) { id -> open = false; onSelect(id) }
+}
+
+/** Daftar pilihan dalam jendela kecil. Pilihan yang aktif ditandai. */
+@Composable
+fun ChoiceDialog(title: String, options: List<Pair<String, String>>, selected: String, onDismiss: () -> Unit, onSelect: (String) -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title.ifBlank { "Pilih" }) },
+        text = {
+            LazyColumn(Modifier.heightIn(max = 460.dp)) {
+                items(options.size) { i ->
+                    val (id, name) = options[i]
+                    val on = id == selected
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 52.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (on) Neon.Violet.copy(alpha = 0.25f) else Color.Transparent)
+                            .clickable(role = Role.RadioButton) { onSelect(id) }
+                            .semantics(mergeDescendants = true) { stateDescription = if (on) "dipilih" else "" }
+                            .padding(horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = on, onClick = null)
+                        Spacer(Modifier.width(12.dp))
+                        Text(name, style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Tutup") } },
+    )
 }
 
 /** Editor daftar: satu item per baris. */

@@ -68,6 +68,31 @@ class MainActivity : ComponentActivity() {
         } else message.value = "Berbagi layar dibatalkan."
     }
 
+    private val liveShareProjection = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        if (r.resultCode == Activity.RESULT_OK && r.data != null) {
+            LiveService.shareScreen(this, r.resultCode, r.data)
+            afterShareStarted()
+        } else message.value = "Berbagi layar dibatalkan."
+    }
+
+    /** Host: mulai berbagi layar saat live sedang berjalan (menu Alat). */
+    fun shareScreenDuringLive() {
+        val e = LiveService.engine ?: run { message.value = "Live belum berjalan."; return }
+        if (e.mode == LiveMode.SCREEN) { message.value = "Layar sudah dibagikan."; return }
+        if (e.hasUnusedProjection) {
+            LiveService.shareScreen(this, Activity.RESULT_CANCELED, null)
+            afterShareStarted()
+        } else {
+            liveShareProjection.launch(getSystemService(MediaProjectionManager::class.java).createScreenCaptureIntent())
+        }
+    }
+
+    private fun afterShareStarted() {
+        message.value = "Layar dibagikan. Buka aplikasi yang mau ditampilkan. Tombol Stop di tombol mengambang untuk kembali ke kamera."
+        // pindah ke layar utama HP supaya yang tersiar bukan tampilan aplikasi ini sendiri
+        window.decorView.postDelayed({ moveTaskToBack(true) }, 1200)
+    }
+
     /** Tamu: minta izin rekam layar untuk berbagi layar ke host. */
     fun requestGuestScreenShare() {
         val mpm = getSystemService(MediaProjectionManager::class.java)

@@ -32,6 +32,8 @@ class LiveService : LifecycleService() {
     private var wake: PowerManager.WakeLock? = null
     private var floating: FloatingControls? = null
     private var prevDnd = NotificationManager.INTERRUPTION_FILTER_ALL
+    /** Jenis layanan latar depan yang sedang aktif (kamera, mikrofon, rekam layar). */
+    private var fgsTypes = ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
 
     override fun onBind(intent: Intent): IBinder? { super.onBind(intent); return null }
 
@@ -42,6 +44,7 @@ class LiveService : LifecycleService() {
             ACTION_STOP -> stopLive()
             ACTION_MIC -> engine?.let { it.setMic(!LiveBus.stats.value.micOn) }
             ACTION_NEXT_Q -> engine?.brain?.nextQuestion()
+            ACTION_SHARE_SCREEN -> shareScreen(intent)
         }
         return START_NOT_STICKY
     }
@@ -60,6 +63,7 @@ class LiveService : LifecycleService() {
         if (hasProjection) types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
         runCatching { ServiceCompat.startForeground(this, NOTIF_ID, notification("Menyiapkan live…"), types) }
             .onFailure { LiveBus.feed("Gagal memulai layanan: ${it.message}"); stopSelf(); return }
+        fgsTypes = types
 
         val projection: MediaProjection? = if (hasProjection) {
             getSystemService(MediaProjectionManager::class.java).getMediaProjection(resultCode, data!!)
@@ -91,6 +95,31 @@ class LiveService : LifecycleService() {
                 val text = if (st.practice) "Mode latihan · merekam" else "YouTube: ${st.youtubeState} · TikTok: ${st.tiktokState} · ${st.viewers} penonton"
                 getSystemService(NotificationManager::class.java).notify(NOTIF_ID, notification(text))
             }
+        }
+    }
+
+    /** Berbagi layar di tengah live (dari menu Alat). Live tidak terputus. */
+    private fun shareScreen(intent: Intent) {
+        val e = engine ?: return
+        val resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, Activity.RESULT_CANCELED)
+        @Suppress("DEPRECATION")
+        val data: Intent? = if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(EXTRA_DATA, Intent::class.java) else intent.getParcelableExtra(EXTRA_DATA)
+        val proj: MediaProjection = if (resultCode == Activity.RESULT_OK && data != null) {
+            // Android 14+: jenis layanan "rekam layar" harus aktif dulu sebelum izinnya dipakai
+            val types = fgsTypes or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+            runCatching { ServiceCompat.startForeground(this, NOTIF_ID, notification("Berbagi layar…"), types) }
+                .onFailure { LiveBus.feed("Gagal berbagi layar: ${it.message}"); return }
+            fgsTypes = types
+            val p = runCatching { getSystemService(MediaProjectionManager::class.java).getMediaProjection(resultCode, data) }.getOrNull()
+                ?: run { LiveBus.feed("Izin rekam layar tidak bisa dipakai."); return }
+            p.registerCallback(object : MediaProjection.Callback() {
+                override fun onStop() { LiveBus.feed("Berbagi layar berakhir.") }
+            }, null)
+            p
+        } else e.takeUnusedProjection() ?: run { LiveBus.feed("Izin rekam layar dibutuhkan."); return }
+        if (e.startScreenShare(proj) && SystemHelpers.canDrawOverlays(this)) {
+            floating?.hide()
+            floating = FloatingControls(this, e, this).also { it.show() }
         }
     }
 
@@ -135,6 +164,7 @@ class LiveService : LifecycleService() {
         const val ACTION_STOP = "stop"
         const val ACTION_MIC = "mic"
         const val ACTION_NEXT_Q = "next_q"
+        const val ACTION_SHARE_SCREEN = "share_screen"
         const val EXTRA_MODE = "mode"
         const val EXTRA_PRACTICE = "practice"
         const val EXTRA_RESULT_CODE = "rc"
@@ -145,6 +175,12 @@ class LiveService : LifecycleService() {
                 .putExtra(EXTRA_MODE, mode.name).putExtra(EXTRA_PRACTICE, practice)
                 .putExtra(EXTRA_RESULT_CODE, resultCode).putExtra(EXTRA_DATA, data)
             context.startForegroundService(i)
+        }
+
+        /** [resultCode]/[data] dari izin rekam layar; RESULT_CANCELED = pakai izin yang sudah ada. */
+        fun shareScreen(context: Context, resultCode: Int, data: Intent?) {
+            context.startService(Intent(context, LiveService::class.java).setAction(ACTION_SHARE_SCREEN)
+                .putExtra(EXTRA_RESULT_CODE, resultCode).putExtra(EXTRA_DATA, data))
         }
 
         fun stop(context: Context) {

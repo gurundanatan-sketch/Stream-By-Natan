@@ -77,6 +77,7 @@ class FloatingControls(private val context: Context, private val engine: LiveEng
         }
         val stopShare = button("Stop", "Hentikan berbagi, kembali ke aplikasi") {
             engine.stopScreenShare()
+            hide()
             context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
         }
         val more = button("☰", "Panel lainnya: pertanyaan, efek suara, kode QR") { togglePanel() }

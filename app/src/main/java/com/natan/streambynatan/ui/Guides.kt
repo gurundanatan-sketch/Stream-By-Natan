@@ -117,7 +117,7 @@ object Guides {
             "Letak" to "Sebelum live: halaman Live, Opsi lainnya, Kualitas video. Saat live: Lainnya, Kualitas video (berlaku di live berikutnya). Pengaturan lebih rinci (frame per detik, bitrate) ada di Pengaturan, Video & koneksi.",
         )),
         Guide("floating", "Berbagi layar dan jendela mengambang", "Live", listOf(
-            "Berbagi layar" to "Pilih sumber Layar di halaman Live, lalu MULAI LIVE. Izinkan perekaman layar. Semua yang ada di layar HP ikut tersiar, jadi tutup notifikasi pribadi dulu.",
+            "Berbagi layar" to "Ada dua cara. Sebelum live: pilih sumber Layar di halaman Live, lalu MULAI LIVE. Saat live dengan kamera: buka Alat, lalu tekan Bagikan layar. Live tidak terputus. Izinkan perekaman layar. Semua yang ada di layar HP ikut tersiar, jadi tutup notifikasi pribadi dulu. Untuk kembali ke kamera, tekan Stop di tombol mengambang atau Hentikan berbagi layar di menu Alat.",
             "Jendela mengambang" to "Saat berbagi layar, muncul tombol kecil mengambang. Dari situ kamu bisa menyalakan atau mematikan mikrofon dan audio HP, memutar efek suara, dan berhenti berbagi tanpa kembali ke aplikasi. Izinkan Tampil di atas aplikasi lain kalau diminta.",
         )),
 

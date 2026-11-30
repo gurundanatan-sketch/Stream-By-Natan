@@ -153,9 +153,13 @@ fun YouTubeBroadcastDialog(activity: MainActivity, onClose: () -> Unit) {
                 }
                 GlassCard {
                     SectionTitle("Kategori, tag, bahasa & lokasi")
+                    // Semua kategori yang boleh dipilih untuk video/live YouTube (ID resmi YouTube)
                     ChoiceRow("Kategori", listOf(
-                        "22" to "Orang & blog", "29" to "Nirlaba & aktivisme", "27" to "Pendidikan", "10" to "Musik",
-                        "24" to "Hiburan", "20" to "Game", "26" to "Gaya & tips", "28" to "Sains & teknologi", "25" to "Berita & politik", "17" to "Olahraga",
+                        "27" to "Edukasi / Pendidikan", "22" to "Orang & blog", "24" to "Hiburan", "10" to "Musik",
+                        "20" to "Game", "23" to "Komedi", "26" to "Gaya & tips (cara membuat, kecantikan, masak)",
+                        "28" to "Sains & teknologi", "25" to "Berita & politik", "17" to "Olahraga",
+                        "1" to "Film & animasi", "2" to "Otomotif & kendaraan", "15" to "Hewan peliharaan & binatang",
+                        "19" to "Perjalanan & acara", "29" to "Nirlaba & aktivisme (termasuk rohani & sosial)",
                     ), p.categoryId) { v -> set { it.copy(categoryId = v) } }
                     ListEditor("Tag", p.tags, "satu per baris") { v -> set { it.copy(tags = v) } }
                     ChoiceRow("Bahasa", listOf("id" to "Indonesia", "en" to "Inggris", "jv" to "Jawa", "su" to "Sunda", "ms" to "Melayu"), p.language) { v -> set { it.copy(language = v) } }
