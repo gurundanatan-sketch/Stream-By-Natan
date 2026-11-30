@@ -107,11 +107,58 @@ class BackgroundReplacer(private val context: Context, @Volatile var replace: Bo
 
     private var frameIndex = 0
 
+    // ---------------------------------------------------------------- pemisahan tubuh & latar
+    // Topeng (mask) dihitung di gambar kecil supaya cepat (gerakan tetap lancar), lalu diperbesar halus
+    // ke ukuran penuh. Tubuh digambar dari gambar kamera asli, jadi tetap tajam.
+    private var cur = FloatArray(0)
+    private var prev = FloatArray(0)
+    private var tmp = FloatArray(0)
+    private var alphaPx = IntArray(0)
+    private var alphaBmp: Bitmap? = null
+    private val outs = arrayOfNulls<Bitmap>(3)
+    private var outIndex = 0
+    private val maskPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG).apply {
+        xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN)
+    }
+    private val fullRect = RectF()
+
     private fun composite(frame: Bitmap): Bitmap {
         if (!replace) return frame
-        val mask = Tasks.await(segmenter.process(InputImage.fromBitmap(frame, 0)))
         val w = frame.width; val h = frame.height
-        val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        // 1. gambar kecil untuk dipisahkan (sisi panjang 512 piksel)
+        val k = 512f / max(w, h)
+        val sw = max(1, (w * k).toInt()); val sh = max(1, (h * k).toInt())
+        val small = Bitmap.createScaledBitmap(frame, sw, sh, true)
+        val mask = Tasks.await(segmenter.process(InputImage.fromBitmap(small, 0)))
+        val mw = mask.width; val mh = mask.height; val n = mw * mh
+        if (cur.size != n) { cur = FloatArray(n); prev = FloatArray(0); tmp = FloatArray(n); alphaPx = IntArray(n); alphaBmp = Bitmap.createBitmap(mw, mh, Bitmap.Config.ARGB_8888) }
+        mask.buffer.order(ByteOrder.nativeOrder()).asFloatBuffer().get(cur)
+
+        // 2. halus antar-gambar: tepi tidak berkedip, tapi gerakan besar langsung diikuti (tidak ada bayangan)
+        if (prev.size == n) for (i in 0 until n) {
+            val d = cur[i] - prev[i]
+            if (d > -0.25f && d < 0.25f) cur[i] = cur[i] * 0.6f + prev[i] * 0.4f
+        }
+        if (prev.size != n) prev = FloatArray(n)
+        System.arraycopy(cur, 0, prev, 0, n)
+
+        // 3. haluskan tepi (rata-rata 3x3), lalu ubah jadi transparansi dengan kurva lembut
+        for (y in 0 until mh) { val r = y * mw
+            for (x in 0 until mw) { val a = if (x > 0) cur[r + x - 1] else cur[r + x]; val b = if (x < mw - 1) cur[r + x + 1] else cur[r + x]; tmp[r + x] = (a + cur[r + x] + b) / 3f } }
+        for (y in 0 until mh) { val r = y * mw
+            for (x in 0 until mw) {
+                val a = if (y > 0) tmp[r - mw + x] else tmp[r + x]; val b = if (y < mh - 1) tmp[r + mw + x] else tmp[r + x]
+                var t = ((a + tmp[r + x] + b) / 3f - 0.4f) / 0.35f
+                t = if (t < 0f) 0f else if (t > 1f) 1f else t
+                t = t * t * (3f - 2f * t)
+                alphaPx[r + x] = ((t * 255f).toInt() shl 24) or 0xFFFFFF
+            } }
+        val am = alphaBmp!!
+        am.setPixels(alphaPx, 0, mw, 0, 0, mw, mh)
+
+        // 4. susun: latar dulu, lalu tubuh dari gambar kamera asli (tajam) dipotong dengan topeng yang diperbesar halus
+        val out = outs[outIndex]?.takeIf { it.width == w && it.height == h } ?: Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { outs[outIndex] = it }
+        outIndex = (outIndex + 1) % outs.size
         val c = Canvas(out)
         val bg: Bitmap? = when (cfg.type) {
             "video" -> bgFrames.takeIf { it.isNotEmpty() }?.let { it[(frameIndex++ / 2) % it.size] }
@@ -126,26 +173,15 @@ class BackgroundReplacer(private val context: Context, @Volatile var replace: Bo
             c.drawBitmap(bg, null, RectF((w - dw) / 2, (h - dh) / 2, (w + dw) / 2, (h + dh) / 2), paint)
         } else {
             // efek buram: kecilkan lalu besarkan lagi
-            val small = Bitmap.createScaledBitmap(frame, max(1, w / 24), max(1, h / 24), true)
-            c.drawBitmap(Bitmap.createScaledBitmap(small, w, h, true), 0f, 0f, paint)
+            val tiny = Bitmap.createScaledBitmap(small, max(1, sw / 12), max(1, sh / 12), true)
+            fullRect.set(0f, 0f, w.toFloat(), h.toFloat())
+            c.drawBitmap(tiny, null, fullRect, paint)
         }
-        val mw = mask.width; val mh = mask.height
-        val buf = mask.buffer.order(ByteOrder.nativeOrder()).asFloatBuffer()
-        val person = IntArray(w * h)
-        frame.getPixels(person, 0, w, 0, 0, w, h)
-        val sx = mw / w.toFloat(); val sy = mh / h.toFloat()
-        for (y in 0 until h) {
-            val my = (y * sy).toInt().coerceAtMost(mh - 1)
-            for (x in 0 until w) {
-                val mx = (x * sx).toInt().coerceAtMost(mw - 1)
-                val conf = buf.get(my * mw + mx)
-                val a = ((conf - 0.3f) / 0.4f).coerceIn(0f, 1f)
-                val p = person[y * w + x]
-                person[y * w + x] = Color.argb((a * 255).toInt(), Color.red(p), Color.green(p), Color.blue(p))
-            }
-        }
-        val fg = Bitmap.createBitmap(person, w, h, Bitmap.Config.ARGB_8888)
-        c.drawBitmap(fg, 0f, 0f, paint)
+        fullRect.set(0f, 0f, w.toFloat(), h.toFloat())
+        val layer = c.saveLayer(fullRect, null)
+        c.drawBitmap(frame, 0f, 0f, null)
+        c.drawBitmap(am, null, fullRect, maskPaint)
+        c.restoreToCount(layer)
         return out
     }
 

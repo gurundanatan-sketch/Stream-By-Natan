@@ -184,6 +184,11 @@ class GuestClient(private val context: Context) {
             cleanup()
             return
         }
+        if (status == "ended") {
+            set { it.copy(phase = Phase.LEFT, status = "Live sudah selesai. Terima kasih sudah ikut! Link yang sama bisa dipakai lagi di live berikutnya.") }
+            cleanup()
+            return
+        }
         val hm = d.getLong("hostMuteAt") ?: 0L
         if (hm != 0L && hm != lastHostMute) {
             val stale = lastHostMute == 0L && System.currentTimeMillis() - hm > 10_000

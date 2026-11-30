@@ -53,24 +53,10 @@ fun GuestPanel(activity: MainActivity) {
             if (!gm.start(s.guest)) activity.message.value = "Firebase belum diatur, tamu belum bisa dipakai."
             else if (!s.features.guests) Graph.settings.update { it.copy(features = it.features.copy(guests = true)) }
         }
-        return
     }
     GhostButton(if (showLink) "Sembunyikan link undangan" else "Link & kode QR undangan", icon = Icons.Filled.Link) { showLink = !showLink }
-    if (showLink) GlassCard {
-        val link = gm.link(s.guest, "guest")
-        Text(link, color = Neon.Cyan)
-        Text("Kode ruang: ${gm.roomId}", color = Neon.Muted)
-        val bmp = remember(link) { QrItem.makeQr(link, 480, 0xFF000000.toInt(), 0xFFFFFFFF.toInt()) }
-        Image(bmp.asImageBitmap(), "Kode QR undangan tamu", Modifier.height(220.dp))
-        GhostButton("Bagikan link undangan", icon = Icons.Filled.Share) {
-            val text = "Gabung live saya sebagai tamu: $link\n\nLink ini membuka aplikasi Natara Studio Live (gratis). Kalau belum punya, ada tombol Unduh aplikasi atau Masuk lewat browser."
-            activity.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), "Bagikan"))
-        }
-        GhostButton("Bagikan link download aplikasi", icon = Icons.Filled.Share) {
-            val dl = com.natan.streambynatan.BuildConfig.HOSTING_URL + "/"
-            activity.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "Unduh aplikasi Natara Studio Live (gratis): $dl"), "Bagikan"))
-        }
-    }
+    if (showLink) GuestInviteCard(activity)
+    if (!gm.started) return
 
     GlassCard(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
         Text("Ruang tunggu: ${waiting.size} orang", style = MaterialTheme.typography.titleMedium)
@@ -126,6 +112,52 @@ fun GuestPanel(activity: MainActivity) {
         replyTo?.let { id ->
             Field("Balasan untuk ${gm.remotes[id]?.name ?: "tamu"}", reply) { reply = it.take(300) }
             GhostButton("Kirim balasan", icon = Icons.Filled.Send) { gm.reply(id, reply); reply = ""; replyTo = null }
+        }
+    }
+}
+
+
+/**
+ * Link undangan tamu TETAP milik host ini. Cukup dibagikan sekali (misalnya ke grup WhatsApp),
+ * dipakai lagi di setiap live. Bisa diganti dengan "Buat link baru" kalau tersebar ke orang yang salah.
+ */
+@Composable
+fun GuestInviteCard(activity: MainActivity) {
+    val gm = Graph.guests
+    val s = Graph.settings.current
+    var version by remember { mutableStateOf(0) }
+    var confirmRenew by remember { mutableStateOf(false) }
+    val link = remember(version) { gm.link(s.guest, "guest") }
+    GlassCard {
+        Text("Link tamu tetap milikmu. Bagikan sekali saja, link ini bisa dipakai di setiap live.", color = Neon.Muted)
+        Text(link, color = Neon.Cyan)
+        Text("Kode ruang: ${gm.roomId}", color = Neon.Muted)
+        val bmp = remember(link) { QrItem.makeQr(link, 480, 0xFF000000.toInt(), 0xFFFFFFFF.toInt()) }
+        Image(bmp.asImageBitmap(), "Kode QR undangan tamu", Modifier.height(220.dp))
+        GhostButton("Bagikan link undangan", icon = Icons.Filled.Share) {
+            val text = "Gabung live saya sebagai tamu: $link\n\nLink ini bisa dipakai setiap saya live. Link membuka aplikasi Natara Studio Live (gratis). Kalau belum punya, ada tombol Unduh aplikasi atau Masuk lewat browser."
+            activity.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), "Bagikan"))
+        }
+        GhostButton("Salin link undangan", icon = Icons.Filled.Link) {
+            val cm = activity.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("Link tamu", link))
+            activity.message.value = "Link tamu disalin."
+        }
+        GhostButton("Bagikan link download aplikasi", icon = Icons.Filled.Share) {
+            val dl = com.natan.streambynatan.BuildConfig.HOSTING_URL + "/"
+            activity.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "Unduh aplikasi Natara Studio Live (gratis): $dl"), "Bagikan"))
+        }
+        if (!confirmRenew) {
+            GhostButton("Buat link baru") { confirmRenew = true }
+        } else {
+            Text("Link lama tidak bisa dipakai lagi, dan kamu perlu membagikan link baru ke tamu. Lanjutkan?", color = Neon.Muted)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GhostButton("Ya, buat link baru", Modifier.weight(1f)) {
+                    gm.renewRoom(s.guest); version++; confirmRenew = false
+                    activity.message.value = "Link tamu baru sudah dibuat. Bagikan link baru ini ke tamu."
+                }
+                GhostButton("Batal", Modifier.weight(1f)) { confirmRenew = false }
+            }
         }
     }
 }

@@ -119,10 +119,15 @@
   // Posisi antrean: siapa yang datang lebih dulu
   function watchQueue() {
     if (mode === 'camera') return;
+    let open = true, last = '';
+    const show = () => { if (last) say(last + (open ? '' : ' Host belum mulai live. Tetap di halaman ini, kamu akan dimasukkan saat host siap.')); };
+    unsub.push(db.collection('rooms').doc(room).onSnapshot((doc) => {
+      open = doc.exists && doc.data().open !== false; show();
+    }, () => {}));
     unsub.push(peersCol.where('status', '==', 'waiting').onSnapshot((snap) => {
       const list = snap.docs.map((d) => ({ id: d.id, t: d.data().joinedAt || 0 })).sort((a, b) => a.t - b.t);
       const pos = list.findIndex((x) => x.id === peerRef.id);
-      if (pos >= 0) say(`Kamu di ruang tunggu, antrean ke-${pos + 1} dari ${list.length}. Tunggu host memasukkanmu.`);
+      if (pos >= 0) { last = `Kamu di ruang tunggu, antrean ke-${pos + 1} dari ${list.length}. Tunggu host memasukkanmu.`; show(); }
     }));
   }
 
@@ -130,6 +135,7 @@
     const d = doc.data(); if (!d) return;
     if (d.status === 'admitted' && !pc) { say('Host memasukkanmu. Menyambung…'); await connect(); }
     if (d.status === 'kicked') { say('Kamu dikeluarkan dari siaran oleh host.'); cleanup(); }
+    if (d.status === 'ended') { say('Live sudah selesai. Terima kasih sudah ikut! Link yang sama bisa dipakai lagi di live berikutnya.'); cleanup(); }
     if (d.hostMuteAt && d.hostMuteAt !== lastHostMute) {
       const first = lastHostMute === 0 && Date.now() - d.hostMuteAt > 10000;
       lastHostMute = d.hostMuteAt;

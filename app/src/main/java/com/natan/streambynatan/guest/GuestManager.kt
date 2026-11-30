@@ -35,6 +35,9 @@ import org.webrtc.audio.JavaAudioDeviceModule
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
+/** Batas umur tamu di ruang tunggu dari live sebelumnya (6 jam). */
+private const val STALE_MS = 6L * 60 * 60 * 1000
+
 /**
  * Tamu live & kamera tambahan dari HP lain lewat WebRTC.
  * - Banyak orang bisa bergabung ke RUANG TUNGGU, antre berdasarkan siapa yang datang lebih dulu.
@@ -85,8 +88,37 @@ class GuestManager(private val context: Context) {
     private var localAudio: AudioTrack? = null
     private var cfg = GuestConfig()
     private val main = Handler(Looper.getMainLooper())
+    /** Kode ruang tamu TETAP milik host ini (disimpan per akun), jadi link tamunya tidak berubah-ubah. */
     var roomId: String = ""
         private set
+    private var roomOwner: String? = null
+    private val roomPrefs get() = context.getSharedPreferences("ruang_tamu", Context.MODE_PRIVATE)
+    private fun ownerKey() = "room_" + (com.natan.streambynatan.core.Graph.firebase.uid ?: "lokal")
+    private fun newCode(): String {
+        val chars = "abcdefghjkmnpqrstuvwxyz23456789"
+        val rnd = java.security.SecureRandom()
+        return (1..10).map { chars[rnd.nextInt(chars.length)] }.joinToString("")
+    }
+    /** Memuat (atau membuat sekali saja) kode ruang tetap untuk akun yang sedang login. */
+    fun ensureRoom(): String {
+        val key = ownerKey()
+        if (roomId.isNotBlank() && roomOwner == key) return roomId
+        if (started) return roomId
+        roomId = roomPrefs.getString(key, null) ?: newCode().also { roomPrefs.edit().putString(key, it).apply() }
+        roomOwner = key
+        return roomId
+    }
+    /** Membuat link tamu baru (link lama tidak bisa dipakai lagi). Dipakai kalau link tersebar ke orang yang salah. */
+    fun renewRoom(config: GuestConfig): String {
+        val wasStarted = started
+        if (wasStarted) stop()
+        val old = roomId
+        roomId = newCode(); roomOwner = ownerKey()
+        roomPrefs.edit().putString(ownerKey(), roomId).apply()
+        if (old.isNotBlank()) db?.collection("rooms")?.document(old)?.update(mapOf("open" to false, "retired" to true))
+        if (wasStarted) start(config)
+        return roomId
+    }
     var onRemotesChanged: (() -> Unit)? = null
     var onFrame: ((Remote) -> Unit)? = null
     @Volatile var started = false; private set
@@ -95,6 +127,7 @@ class GuestManager(private val context: Context) {
     private fun peersCol() = db?.collection("rooms")?.document(roomId)?.collection("peers")
 
     fun link(cfg: GuestConfig, mode: String): String {
+        ensureRoom()
         val base = cfg.webBaseUrl.trimEnd('/').ifBlank { com.natan.streambynatan.BuildConfig.HOSTING_URL }
         // Satu link pintar: membuka aplikasi kalau terpasang, kalau belum muncul halaman "Unduh aplikasi" / "Masuk lewat browser"
         return "$base/join/?room=$roomId&mode=$mode"
@@ -108,7 +141,8 @@ class GuestManager(private val context: Context) {
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
             moderatorUids = com.natan.streambynatan.core.Graph.social.myModerators().map { it.uid }.toSet()
         }
-        roomId = roomId.ifBlank { UUID.randomUUID().toString().take(8) }
+        ensureRoom()
+        val openedAt = System.currentTimeMillis()
         val me = com.natan.streambynatan.core.Graph.firebase
         store.collection("rooms").document(roomId).set(mapOf(
             "createdAt" to System.currentTimeMillis(), "open" to true,
@@ -132,6 +166,12 @@ class GuestManager(private val context: Context) {
                     val d = ch.document
                     if (ch.type == DocumentChange.Type.REMOVED) { drop(d.id, notify = false); return@forEach }
                     val status = d.getString("status") ?: "waiting"
+                    if (status == "ended") { drop(d.id, notify = false); return@forEach }
+                    // tamu lama yang tertinggal dari live sebelumnya (lebih dari 6 jam) dibersihkan
+                    if (!remotes.containsKey(d.id) && (d.getLong("joinedAt") ?: 0L) < openedAt - STALE_MS) {
+                        if (status == "waiting" || status == "admitted") d.reference.update("status", "left")
+                        return@forEach
+                    }
                     if (status == "left" || status == "kicked") { drop(d.id, notify = false); return@forEach }
                     val r = remotes.getOrPut(d.id) {
                         Remote(d.id, uniqueName(GuestClient.cleanName(d.getString("name").orEmpty()).ifBlank { "Tamu" }), d.getString("mode") ?: "guest", d.getLong("joinedAt") ?: System.currentTimeMillis())
@@ -368,7 +408,13 @@ class GuestManager(private val context: Context) {
         publish()
         messageListeners.values.forEach { it.remove() }
         messageListeners.clear()
-        if (roomId.isNotBlank()) db?.collection("rooms")?.document(roomId)?.update("open", false)
+        if (roomId.isNotBlank()) {
+            val room = db?.collection("rooms")?.document(roomId)
+            room?.update("open", false)
+            // live selesai: tamu yang masih antre / tampil diberi tahu, supaya antrean bersih untuk live berikutnya
+            room?.collection("peers")?.whereIn("status", listOf("waiting", "admitted"))?.get()
+                ?.addOnSuccessListener { snap -> snap.documents.forEach { it.reference.update("status", "ended") } }
+        }
         com.natan.streambynatan.core.Graph.social.publishRoom("")
     }
 

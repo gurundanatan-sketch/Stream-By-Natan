@@ -613,10 +613,11 @@ private fun CameraPage(activity: MainActivity, s: AppSettings, up: Up) {
         Field("Kata sandi TURN", s.guest.turnPass, secret = true) { v -> up { it.copy(guest = it.guest.copy(turnPass = v)) } }
         var link by remember { mutableStateOf("") }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            GhostButton("Link tamu", Modifier.weight(1f)) { if (Graph.guests.start(s.guest)) link = Graph.guests.link(s.guest, "guest") else activity.message.value = "Firebase belum diatur." }
+            GhostButton("Link tamu (tetap)", Modifier.weight(1f)) { link = Graph.guests.link(s.guest, "guest") }
             GhostButton("Link kamera HP lain", Modifier.weight(1f)) { if (Graph.guests.start(s.guest)) link = Graph.guests.link(s.guest, "camera") else activity.message.value = "Firebase belum diatur." }
         }
         if (link.isNotBlank()) {
+            Text("Link ini tetap milikmu dan bisa dipakai di setiap live. Untuk membuat link baru, buka menu Tamu, lalu Link & kode QR undangan, lalu Buat link baru.", color = Neon.Muted)
             Text(link, color = Neon.Cyan)
             val bmp = remember(link) { com.natan.streambynatan.overlay.QrItem.makeQr(link, 480, 0xFF000000.toInt(), 0xFFFFFFFF.toInt()) }
             androidx.compose.foundation.Image(bmp.asImageBitmap(), "Kode QR untuk bergabung", Modifier.height(220.dp))
