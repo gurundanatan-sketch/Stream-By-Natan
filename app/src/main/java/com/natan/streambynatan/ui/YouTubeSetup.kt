@@ -24,6 +24,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -208,6 +211,9 @@ fun YouTubeChannelsCard(activity: MainActivity) {
             }
         }
         GhostButton("Tambah kanal YouTube (akun Google lain)", icon = Icons.Filled.Add) { activity.addYouTubeAccount() }
+        val addStatus by activity.ytAddStatus
+        if (addStatus.isNotBlank()) Text(addStatus, color = if (addStatus.startsWith("Berhasil")) Neon.Lime else Neon.Amber,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         val count = (if (connected && s.enableYouTube) 1 else 0) + s.ytChannels.count { it.enabled }
         if (count >= 2) Text("$count kanal YouTube sekaligus butuh internet unggah sekitar ${count * 3} Mbps.", color = Neon.Amber)
     }

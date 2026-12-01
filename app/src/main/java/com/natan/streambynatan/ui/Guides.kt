@@ -158,17 +158,22 @@ object Guides {
         )),
 
         // ---------------------------------------------------------------- Sempurnakan
+        Guide("enhance_layout", "Tata letak menu Sempurnakan", "Sempurnakan", listOf(
+            "Deretan tab" to "Saat live tekan Sempurnakan di bawah. Di bagian atas ada deretan tab seperti di TikTok: Filter, Kecantikan, Latar, Overlay, Tema, Teks, Efek suara, Mikrofon, dan Musik. Geser ke kanan untuk tab lainnya. TalkBack menyebut nama tab, nomor urutnya, dan apakah sedang terbuka.",
+            "Kotak pilihan" to "Isi setiap tab berupa kotak-kotak bergambar, 4 per baris. Ketuk sekali dan pilihan langsung terpasang, tanpa jendela tambahan. Kotak yang sedang dipakai diberi bingkai merah muda dan tanda centang. TalkBack menyebut namanya dan kata dipilih, lalu mengumumkan pilihan baru, misalnya Filter Hangat dipilih.",
+            "Tab terakhir diingat" to "Saat Sempurnakan dibuka lagi, tab yang terakhir kamu pakai langsung terbuka.",
+        )),
         Guide("filters", "Filter", "Sempurnakan", listOf(
-            "Memilih filter" to "Saat live tekan Sempurnakan di bawah, lalu tekan baris Filter. Pilih dari daftar: Normal, Cerah, Hangat, Sejuk, Sinematik, Vintage, Hitam putih, Sepia, Warna cerah, Pastel, Dramatis, Pudar, Senja, Malam, Retro, Klasik, Emas, Negatif, Kartun, Tajam, Duotone. TalkBack langsung menyebut nama filter yang kamu pilih, dan filter langsung terlihat di siaran.",
-            "Penyesuaian" to "Di bawahnya ada pengatur kecerahan, kontras, dan kepekatan warna, serta Kulit halus.",
+            "Memilih filter" to "Saat live tekan Sempurnakan di bawah, lalu tab Filter. Ketuk salah satu kotak: Normal, Cerah, Hangat, Sejuk, Sinematik, Vintage, Hitam putih, Sepia, Warna cerah, Pastel, Dramatis, Pudar, Senja, Malam, Retro, Klasik, Emas, Negatif, Kartun, Tajam, Duotone. TalkBack langsung menyebut nama filter yang kamu pilih, dan filter langsung terlihat di siaran.",
+            "Penyesuaian" to "Tab Kecantikan berisi Kulit halus, kecerahan, kontras, kepekatan warna, dan tombol Kembalikan ke awal.",
             "Tamu" to "Tamu memilih filternya sendiri dari layar tamu (di aplikasi maupun browser). Filter tamu terlihat di siaran.",
         )),
         Guide("background", "Latar belakang dan gambar dari galeri", "Sempurnakan", listOf(
-            "Ganti latar" to "Sempurnakan, Latar belakang. Tekan barisnya, lalu pilih dari daftar. Ada 39 latar bawaan, dengan Studio paling atas, lalu studio lain (terang, podcast, berita, neon, biru, ungu, hangat, lampu cincin, musik, gaming), ruangan (ruang kerja, rak buku, kafe, ruang tamu, panggung), alam (laut, pantai, pegunungan, hutan, taman, senja, langit malam, aurora, galaksi, kota malam), dan dinding atau warna (bata, kayu, marmer, beton, kaca patri, abstrak, gradien neon, ruang gelap, putih, layar hijau). Ada juga Buram, Gambar dari galeri, Video dari galeri, dan Asli. TalkBack menyebut nama latar yang kamu pilih.\nTubuhmu diambil langsung dari gambar kamera asli, jadi tetap tajam walaupun bergerak, dan hanya latarnya yang diganti. Latar bawaan dibuat sedikit buram dan berbutir halus supaya terasa seperti ruangan sungguhan di belakangmu. Hasil terbaik didapat dengan wajah yang cukup terang. Hanya untuk sumber Kamera HP.",
-            "Impor gambar ke layar" to "Sempurnakan, Impor gambar ke layar siaran. Pilih gambar dari galeri, lalu gambar tampil penuh layar di siaran selama 15 detik, mengikuti tampilan tegak atau mendatar.",
+            "Ganti latar" to "Sempurnakan, tab Latar. Di atas ada kotak Asli, Buram, Gambar galeri, dan Video galeri, lalu kotak-kotak Latar bawaan bergambar. Ada 39 latar bawaan, dengan Studio paling atas, lalu studio lain (terang, podcast, berita, neon, biru, ungu, hangat, lampu cincin, musik, gaming), ruangan (ruang kerja, rak buku, kafe, ruang tamu, panggung), alam (laut, pantai, pegunungan, hutan, taman, senja, langit malam, aurora, galaksi, kota malam), dan dinding atau warna (bata, kayu, marmer, beton, kaca patri, abstrak, gradien neon, ruang gelap, putih, layar hijau). Ada juga Buram, Gambar dari galeri, Video dari galeri, dan Asli. TalkBack menyebut nama latar yang kamu pilih.\nTubuhmu diambil langsung dari gambar kamera asli, jadi tetap tajam walaupun bergerak, dan hanya latarnya yang diganti. Latar bawaan dibuat sedikit buram dan berbutir halus supaya terasa seperti ruangan sungguhan di belakangmu. Hasil terbaik didapat dengan wajah yang cukup terang. Hanya untuk sumber Kamera HP.",
+            "Impor gambar ke layar" to "Sempurnakan, tab Overlay, Tampilkan gambar dari galeri sekali. Pilih gambar dari galeri, lalu gambar tampil penuh layar di siaran selama 15 detik, mengikuti tampilan tegak atau mendatar.",
         )),
         Guide("overlay", "Overlay gambar dan video", "Sempurnakan", listOf(
-            "Menambah" to "Sempurnakan, Overlay gambar & video. Pilih ukuran (kecil, sedang, penuh) dan posisi, lalu tekan Tambah gambar atau Tambah video dan pilih dari galeri.",
+            "Menambah" to "Sempurnakan, tab Overlay. Pilih ukuran (kecil, sedang, penuh) dan posisi, lalu tekan Tambah gambar atau Tambah video dan pilih dari galeri.",
             "Menampilkan" to "Ketuk nama overlay untuk menampilkan, ketuk lagi untuk menyembunyikan. Tekan Hapus untuk membuangnya dari daftar.",
             "Catatan" to "Video diputar berulang, hanya 20 detik pertama, supaya HP tetap ringan. Overlay ukuran penuh mengikuti tampilan tegak atau mendatar.",
         )),

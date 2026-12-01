@@ -228,17 +228,22 @@ class MainActivity : ComponentActivity() {
 
     // ------------------------------------------------------------ kanal YouTube tambahan (akun Google lain)
     private var pendingExtraAccount: String? = null
+    /** Keterangan proses menambah kanal YouTube, tampil langsung di kartu kanal (tidak tertutup jendela lain). */
+    val ytAddStatus = mutableStateOf("")
+    private fun ytStatus(text: String) { ytAddStatus.value = text; message.value = text }
 
     private val accountPicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         val email = r.data?.getStringExtra(android.accounts.AccountManager.KEY_ACCOUNT_NAME)
         if (r.resultCode == RESULT_OK && !email.isNullOrBlank()) authorizeExtra(email)
-        else message.value = "Batal menambah akun YouTube."
+        else ytStatus("Batal menambah akun YouTube. Belum ada akun yang dipilih.")
     }
 
     private val ytExtraAuthLauncher = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r ->
         val email = pendingExtraAccount; pendingExtraAccount = null
         if (email != null && YouTubeAuth.fromIntent(this, r.data) != null) finishExtra(email)
-        else message.value = "Gagal menghubungkan akun YouTube tambahan."
+        else ytStatus("Google tidak memberi izin untuk ${email ?: "akun ini"}. " +
+            "Kalau tadi muncul tulisan Akses diblokir, tambahkan email ini sebagai Pengguna uji di Google Cloud Console (Audience). " +
+            "Kalau muncul Google belum memverifikasi aplikasi ini, tekan Lanjutan lalu Buka Natara Studio Live.")
     }
 
     /** Menambah kanal YouTube dari akun Google lain: pilih akun, beri izin, lalu kanalnya masuk daftar. */
@@ -254,26 +259,32 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun authorizeExtra(email: String) {
+        ytStatus("Meminta izin YouTube untuk $email…")
         lifecycleScope.launch {
             runCatching { YouTubeAuth.authorize(this@MainActivity, email) }.onSuccess { (token, pi) ->
                 if (token != null) finishExtra(email)
                 else if (pi != null) { pendingExtraAccount = email; ytExtraAuthLauncher.launch(IntentSenderRequest.Builder(pi.intentSender).build()) }
-            }.onFailure { message.value = "Gagal menghubungkan $email: ${it.message}" }
+                else ytStatus("Google tidak mengembalikan izin untuk $email. Coba lagi.")
+            }.onFailure { ytStatus("Gagal menghubungkan $email: ${it.message}") }
         }
     }
 
     private fun finishExtra(email: String) {
+        ytStatus("Mengambil kanal YouTube milik $email…")
         lifecycleScope.launch {
-            val ch = Graph.ytApi.forAccount(email).myChannel()
-            if (ch == null) { message.value = "Akun $email belum punya kanal YouTube, atau izin belum diberikan."; return@launch }
+            val (ch, err) = Graph.ytApi.forAccount(email).myChannelOrError()
+            if (ch == null) { ytStatus("Kanal dari $email belum bisa ditambahkan. Alasan: $err"); return@launch }
             val mainId = if (youtubeConnected.value) Graph.ytApi.myChannel()?.first else null
             val s = Graph.settings.current
-            if (ch.first == mainId || s.ytChannels.any { it.channelId == ch.first }) { message.value = "Kanal ${ch.second} sudah ada di daftar."; return@launch }
+            if (ch.first == mainId || s.ytChannels.any { it.channelId == ch.first }) {
+                ytStatus("Kanal ${ch.second} sudah ada di daftar. Kalau kanal yang kamu maksud adalah kanal kedua di akun Google yang sama (akun merek), tambahkan lewat stream key manual di Pengaturan, Stream key & server.")
+                return@launch
+            }
             Graph.settings.update {
                 it.copy(ytChannels = it.ytChannels + com.natan.streambynatan.data.YtChannel(
                     id = java.util.UUID.randomUUID().toString().take(8), account = email, title = ch.second, channelId = ch.first))
             }
-            message.value = "Kanal YouTube ${ch.second} ditambahkan. Pilih kanal mana yang ikut live di halaman Live."
+            ytStatus("Berhasil. Kanal YouTube ${ch.second} ditambahkan dan langsung ikut live dengan pengaturan siaran yang sama.")
         }
     }
 

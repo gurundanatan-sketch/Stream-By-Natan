@@ -92,6 +92,16 @@ class YouTubeApi(private val context: Context, private val http: OkHttpClient, p
         it.optString("id") to it.optJSONObject("snippet")?.optString("title").orEmpty()
     }.getOrNull()
 
+    /** Seperti [myChannel], tapi mengembalikan alasan kalau gagal (untuk ditampilkan ke pengguna). */
+    suspend fun myChannelOrError(): Pair<Pair<String, String>?, String> = try {
+        if (YouTubeAuth.silentToken(context, account) == null) null to "Izin YouTube untuk akun ini belum diberikan."
+        else {
+            val it = call("GET", "$base/channels?part=snippet&mine=true").optJSONArray("items")?.optJSONObject(0)
+            if (it == null) null to "Akun ini belum punya kanal YouTube."
+            else (it.optString("id") to it.optJSONObject("snippet")?.optString("title").orEmpty()) to ""
+        }
+    } catch (e: Exception) { null to (e.message ?: e.toString()).take(200) }
+
     private val base = "https://www.googleapis.com/youtube/v3"
     private val json = "application/json; charset=utf-8".toMediaType()
 

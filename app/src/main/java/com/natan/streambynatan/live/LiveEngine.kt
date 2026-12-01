@@ -386,7 +386,17 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
         if (!this::stream.isInitialized) return
         val gl = stream.getGlInterface()
         val f = settings.filter
-        runCatching { gl.clearFilters() }
+        // Lapisan grafis (stageFilter) TIDAK dilepas-pasang setiap ganti filter: melepasnya saat
+        // RootEncoder masih menyiapkan tampilannya membuat aplikasi tertutup (InvalidDisplayException).
+        // Yang diganti hanya filter warna di bawahnya.
+        if (stageOwner !== gl) {
+            runCatching { gl.clearFilters() }
+            colorFilters.clear()
+            runCatching { gl.addFilter(stageFilter) }
+            stageOwner = gl
+        }
+        colorFilters.forEach { old -> runCatching { gl.removeFilter(old) } }
+        colorFilters.clear()
         val list = ArrayList<BaseFilterRender>()
         com.natan.streambynatan.features.Filters.byId(f.preset).gpu.forEach { name ->
             (com.natan.streambynatan.features.Filters.gpu(name) as? BaseFilterRender)?.let { flt ->
@@ -408,9 +418,10 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
         }
         if (f.smoothSkin) (com.natan.streambynatan.features.Filters.gpu("BeautyFilterRender") as? BaseFilterRender)?.let { list += it }
         brightness?.let { list += it }
-        list.forEach { runCatching { gl.addFilter(it) } }
-        runCatching { gl.addFilter(stageFilter) }
+        list.forEachIndexed { i, flt -> runCatching { gl.addFilter(i, flt) }.onSuccess { colorFilters += flt } }
     }
+    private val colorFilters = ArrayList<BaseFilterRender>()
+    private var stageOwner: Any? = null
 
     // ---------------------------------------------------------------- pratinjau layar penuh (seperti TikTok)
     fun attachPreview(view: android.view.SurfaceView) {

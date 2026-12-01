@@ -34,8 +34,28 @@ import kotlin.system.exitProcess
 object CrashReporter {
     private const val FILE = "error_terakhir.txt"
 
+    /**
+     * Error bawaan pustaka siaran yang tidak berbahaya: lapisan grafis mencoba tampil di layar
+     * virtual yang baru saja ditutup. Cukup dilewati, live tetap jalan (tidak menutup aplikasi).
+     */
+    private fun harmless(e: Throwable): Boolean {
+        val trace = e.stackTrace.joinToString { it.className }
+        return (e is android.view.WindowManager.InvalidDisplayException || e is android.view.WindowManager.BadTokenException) &&
+            (trace.contains("ViewSurfaceFilterRender") || trace.contains("Presentation"))
+    }
+
     fun install(context: Context) {
         val app = context.applicationContext
+        // penjaga di jalur utama: error tidak berbahaya di atas dilewati, error lain tetap dilaporkan
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+            while (true) {
+                try { android.os.Looper.loop() }
+                catch (e: Throwable) {
+                    if (harmless(e)) { android.util.Log.w("CrashReporter", "Dilewati: $e"); continue }
+                    throw e
+                }
+            }
+        }
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             runCatching {

@@ -14,6 +14,11 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -592,139 +597,297 @@ private fun ShareSheet(activity: MainActivity) {
 }
 
 // =========================================================================== Sempurnakan
+/** Tab terakhir yang dibuka di Sempurnakan (diingat selama aplikasi terbuka). */
+private var enhanceTab by mutableStateOf("filter")
+
+/** Gambar kecil pratinjau untuk kotak pilihan latar & filter (dibuat sekali, di latar belakang). */
+private object EnhanceThumbs {
+    val bg = androidx.compose.runtime.mutableStateMapOf<String, androidx.compose.ui.graphics.ImageBitmap>()
+    var sample by mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null)
+    private var started = false
+    suspend fun load() {
+        if (started) return
+        started = true
+        val first = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            runCatching { BackgroundPresets.render("pantai", 96, 150).asImageBitmap() }.getOrNull()
+        }
+        sample = first
+        BackgroundPresets.all.forEach { p ->
+            val img = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                runCatching { BackgroundPresets.render(p.id, 96, 150).asImageBitmap() }.getOrNull()
+            }
+            if (img != null) bg[p.id] = img
+        }
+    }
+}
+
+/** Kotak pilihan bergambar seperti di TikTok. TalkBack membaca nama dan apakah sedang dipilih. */
+@Composable
+private fun PickTile(
+    label: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    image: androidx.compose.ui.graphics.ImageBitmap? = null,
+    colorFilter: androidx.compose.ui.graphics.ColorFilter? = null,
+    icon: ImageVector? = null,
+    announce: String? = null,
+    onClick: () -> Unit,
+) {
+    val view = androidx.compose.ui.platform.LocalView.current
+    Column(
+        modifier
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(role = Role.RadioButton, onClickLabel = "pilih $label") {
+                onClick()
+                announce?.let { a -> view.postDelayed({ view.announceForAccessibility(a) }, 300) }
+            }
+            .semantics(mergeDescendants = true) {
+                contentDescription = label
+                this.selected = selected
+                stateDescription = if (selected) "dipilih" else ""
+            }
+            .padding(3.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            Modifier.fillMaxWidth().aspectRatio(0.8f)
+                .clip(RoundedCornerShape(14.dp))
+                .background(Neon.Glass)
+                .border(if (selected) 3.dp else 1.dp, if (selected) Neon.Pink else Neon.Line, RoundedCornerShape(14.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (image != null) androidx.compose.foundation.Image(image, null, Modifier.fillMaxSize(),
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop, colorFilter = colorFilter)
+            else if (icon != null) Icon(icon, null, tint = if (selected) Neon.Pink else Neon.Cyan, modifier = Modifier.size(30.dp))
+            if (selected) Box(Modifier.align(Alignment.TopEnd).padding(4.dp).size(20.dp).clip(CircleShape).background(Neon.Pink), contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.Check, null, tint = Color.White, modifier = Modifier.size(14.dp))
+            }
+        }
+        Text(label, style = MaterialTheme.typography.labelMedium, color = if (selected) Neon.Pink else Neon.Text, maxLines = 2,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
+    }
+}
+
+/** Susunan kotak pilihan, 4 per baris. */
+@Composable
+private fun <T> TileGrid(items: List<T>, columns: Int = 4, tile: @Composable (T, Modifier) -> Unit) {
+    items.chunked(columns).forEach { row ->
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            row.forEach { tile(it, Modifier.weight(1f)) }
+            repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+        }
+    }
+}
+
 @Composable
 private fun EnhanceSheet(activity: MainActivity) {
     val s by Graph.settings.state.collectAsState()
     val engine = LiveService.engine
     val extras = runCatching { engine?.brain?.extras }.getOrNull()
     fun upd(block: (com.natan.streambynatan.data.AppSettings) -> com.natan.streambynatan.data.AppSettings) = Graph.settings.update(block)
+    LaunchedEffect(Unit) { EnhanceThumbs.load() }
 
-    // ---------------- filter
-    SectionTitle("Filter")
-    ChoiceRow("Filter", Filters.presets.map { it.id to it.label }, s.filter.preset) { id ->
-        upd { it.copy(filter = it.filter.copy(preset = id)) }; engine?.applyFilters()
-    }
-    SliderRow("Kecerahan", s.filter.brightness, 0.5f..1.6f) { v -> upd { it.copy(filter = it.filter.copy(brightness = v)) }; engine?.applyFilters() }
-    SliderRow("Kontras", s.filter.contrast, 0.5f..1.8f) { v -> upd { it.copy(filter = it.filter.copy(contrast = v)) }; engine?.applyFilters() }
-    SliderRow("Kepekatan warna", s.filter.saturation, 0f..2f) { v -> upd { it.copy(filter = it.filter.copy(saturation = v)) }; engine?.applyFilters() }
-    SwitchRow("Kulit halus", s.filter.smoothSkin) { v -> upd { it.copy(filter = it.filter.copy(smoothSkin = v)) }; engine?.applyFilters() }
-
-    // ---------------- latar belakang & impor gambar
-    SectionTitle("Latar belakang")
-    // Pilihan: latar bawaan (Studio paling awal), buram, gambar/video galeri, atau kamera asli
-    val bgOptions = BackgroundPresets.all.map { "preset:" + it.id to it.label } +
-        listOf("blur" to "Buram", "image" to "Gambar dari galeri", "video" to "Video dari galeri", "none" to "Asli (tanpa ganti latar)")
-    val bgSelected = when {
-        !s.features.backgroundReplace -> "none"
-        s.background.type == "preset" -> "preset:" + s.background.preset
-        else -> s.background.type
-    }
-    fun applyBg() {
-        if (engine != null && !engine.updateBackground())
-            activity.message.value = "Latar baru dipakai mulai live berikutnya. Live ini dimulai tanpa fitur ganti latar."
-    }
-    ChoiceRow("Latar belakang", bgOptions, bgSelected) { id ->
-        when {
-            id == "none" -> upd { it.copy(features = it.features.copy(backgroundReplace = false)) }
-            id.startsWith("preset:") -> upd { it.copy(background = it.background.copy(type = "preset", preset = id.removePrefix("preset:")), features = it.features.copy(backgroundReplace = true)) }
-            id == "blur" -> upd { it.copy(background = it.background.copy(type = "blur"), features = it.features.copy(backgroundReplace = true)) }
-            id == "image" -> activity.pick(arrayOf("image/*")) { u -> upd { it.copy(background = it.background.copy(type = "image", path = u.toString()), features = it.features.copy(backgroundReplace = true)) }; applyBg() }
-            id == "video" -> activity.pick(arrayOf("video/*")) { u -> upd { it.copy(background = it.background.copy(type = "video", path = u.toString()), features = it.features.copy(backgroundReplace = true)) }; applyBg() }
-        }
-        if (id != "image" && id != "video") applyBg()
-    }
-    Text("Hanya untuk sumber Kamera HP. Tubuhmu tetap terlihat, latarnya yang diganti.", color = Neon.Muted)
-    GhostButton("Impor gambar ke layar siaran", icon = Icons.Filled.AddPhotoAlternate) { activity.pick(arrayOf("image/*")) { u -> extras?.showImageOnce(u) } }
-
-    // ---------------- overlay
-    SectionTitle("Overlay gambar & video")
-    s.overlays.forEach { o ->
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            GhostButton("${if (o.type == "video") "Video" else "Gambar"}: ${o.name}", Modifier.weight(1f), if (o.type == "video") Icons.Filled.Movie else Icons.Filled.Image) { extras?.showOverlay(o) }
-            GhostButton("Hapus", icon = Icons.Filled.Delete) { upd { it.copy(overlays = it.overlays.filterNot { x -> x.id == o.id }) } }
-        }
-    }
-    var ovSize by remember { mutableStateOf("medium") }
-    var ovPos by remember { mutableStateOf("top_right") }
-    ChoiceRow("Ukuran overlay baru", listOf("small" to "Kecil", "medium" to "Sedang", "full" to "Penuh"), ovSize) { ovSize = it }
-    ChoiceRow("Posisi", listOf("top_left" to "Kiri atas", "top_right" to "Kanan atas", "center" to "Tengah", "bottom_left" to "Kiri bawah", "bottom_right" to "Kanan bawah"), ovPos) { ovPos = it }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        GhostButton("Tambah gambar", Modifier.weight(1f), Icons.Filled.AddPhotoAlternate) {
-            activity.pick(arrayOf("image/*")) { u -> upd { it.copy(overlays = it.overlays + OverlayMedia(UUID.randomUUID().toString().take(6), "Gambar ${it.overlays.size + 1}", u.toString(), "image", ovSize, ovPos)) } }
-        }
-        GhostButton("Tambah video", Modifier.weight(1f), Icons.Filled.VideoCall) {
-            activity.pick(arrayOf("video/*")) { u -> upd { it.copy(overlays = it.overlays + OverlayMedia(UUID.randomUUID().toString().take(6), "Video ${it.overlays.size + 1}", u.toString(), "video", ovSize, ovPos)) } }
+    // ---------------- deretan tab di atas (seperti TikTok)
+    val tabs = listOf(
+        Triple("filter", "Filter", Icons.Filled.FilterVintage),
+        Triple("kecantikan", "Kecantikan", Icons.Filled.Face),
+        Triple("latar", "Latar", Icons.Filled.Wallpaper),
+        Triple("overlay", "Overlay", Icons.Filled.Layers),
+        Triple("tema", "Tema", Icons.Filled.Collections),
+        Triple("teks", "Teks", Icons.Filled.TextFields),
+        Triple("efek", "Efek suara", Icons.Filled.Campaign),
+        Triple("mic", "Mikrofon", Icons.Filled.GraphicEq),
+        Triple("musik", "Musik", Icons.Filled.MusicNote),
+    )
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        tabs.forEachIndexed { i, (id, label, icon) ->
+            val on = enhanceTab == id
+            Row(
+                Modifier.clip(RoundedCornerShape(50)).background(if (on) Neon.Pink else Neon.Glass)
+                    .border(1.dp, if (on) Neon.Pink else Neon.Line, RoundedCornerShape(50))
+                    .clickable(role = Role.Tab, onClickLabel = "buka $label") { enhanceTab = id }
+                    .semantics(mergeDescendants = true) {
+                        contentDescription = "$label, tab ${i + 1} dari ${tabs.size}"
+                        selected = on
+                    }
+                    .heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(icon, null, tint = Color.White, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(label, color = Color.White, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+            }
         }
     }
 
-    // ---------------- tema
-    SectionTitle("Tema (ucapkan kata TEMA)")
-    SwitchRow("Tema otomatis lewat suara", s.features.themes, "Ucapkan kalimat apa saja yang ada kata ${s.themeTrigger}") { v -> upd { it.copy(features = it.features.copy(themes = v)) } }
-    s.themes.forEach { t ->
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            GhostButton("Tampilkan: ${t.title}", Modifier.weight(1f), Icons.Filled.Wallpaper) { extras?.showTheme(t) }
-            GhostButton("Hapus", icon = Icons.Filled.Delete) { upd { it.copy(themes = it.themes.filterNot { x -> x.id == t.id }) } }
+    when (enhanceTab) {
+        // ---------------- filter: kotak bergambar, langsung terpasang saat diketuk
+        "filter" -> {
+            Text("Ketuk filter untuk langsung memakainya.", color = Neon.Muted)
+            TileGrid(Filters.presets) { p, m ->
+                val cf = p.matrix?.let { androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix(it.array)) }
+                PickTile(p.label, s.filter.preset == p.id, m, image = EnhanceThumbs.sample, colorFilter = cf, icon = Icons.Filled.FilterVintage,
+                    announce = "Filter ${p.label} dipilih") {
+                    upd { it.copy(filter = it.filter.copy(preset = p.id)) }; engine?.applyFilters()
+                }
+            }
+        }
+        // ---------------- kecantikan & penyesuaian
+        "kecantikan" -> {
+            SwitchRow("Kulit halus", s.filter.smoothSkin) { v -> upd { it.copy(filter = it.filter.copy(smoothSkin = v)) }; engine?.applyFilters() }
+            SliderRow("Kecerahan", s.filter.brightness, 0.5f..1.6f) { v -> upd { it.copy(filter = it.filter.copy(brightness = v)) }; engine?.applyFilters() }
+            SliderRow("Kontras", s.filter.contrast, 0.5f..1.8f) { v -> upd { it.copy(filter = it.filter.copy(contrast = v)) }; engine?.applyFilters() }
+            SliderRow("Kepekatan warna", s.filter.saturation, 0f..2f) { v -> upd { it.copy(filter = it.filter.copy(saturation = v)) }; engine?.applyFilters() }
+            GhostButton("Kembalikan ke awal", icon = Icons.Filled.Undo) {
+                upd { it.copy(filter = it.filter.copy(brightness = 1f, contrast = 1f, saturation = 1f, smoothSkin = false)) }; engine?.applyFilters()
+            }
+        }
+        // ---------------- latar belakang: kotak bergambar
+        "latar" -> {
+            val bgSelected = when {
+                !s.features.backgroundReplace -> "none"
+                s.background.type == "preset" -> "preset:" + s.background.preset
+                else -> s.background.type
+            }
+            fun applyBg() {
+                if (engine != null && !engine.updateBackground())
+                    activity.message.value = "Latar baru dipakai mulai live berikutnya. Live ini dimulai tanpa fitur ganti latar."
+            }
+            Text("Hanya untuk sumber Kamera HP. Tubuhmu tetap terlihat, latarnya yang diganti.", color = Neon.Muted)
+            val special = listOf(
+                Triple("none", "Asli", Icons.Filled.Person), Triple("blur", "Buram", Icons.Filled.BlurOn),
+                Triple("image", "Gambar galeri", Icons.Filled.AddPhotoAlternate), Triple("video", "Video galeri", Icons.Filled.VideoLibrary),
+            )
+            TileGrid(special) { (id, label, icon), m ->
+                PickTile(label, bgSelected == id, m, icon = icon, announce = if (id == "image" || id == "video") null else "Latar belakang $label dipilih") {
+                    when (id) {
+                        "none" -> { upd { it.copy(features = it.features.copy(backgroundReplace = false)) }; applyBg() }
+                        "blur" -> { upd { it.copy(background = it.background.copy(type = "blur"), features = it.features.copy(backgroundReplace = true)) }; applyBg() }
+                        "image" -> activity.pick(arrayOf("image/*")) { u -> upd { it.copy(background = it.background.copy(type = "image", path = u.toString()), features = it.features.copy(backgroundReplace = true)) }; applyBg() }
+                        "video" -> activity.pick(arrayOf("video/*")) { u -> upd { it.copy(background = it.background.copy(type = "video", path = u.toString()), features = it.features.copy(backgroundReplace = true)) }; applyBg() }
+                    }
+                }
+            }
+            SectionTitle("Latar bawaan")
+            TileGrid(BackgroundPresets.all) { p, m ->
+                PickTile(p.label, bgSelected == "preset:" + p.id, m, image = EnhanceThumbs.bg[p.id], icon = Icons.Filled.Wallpaper,
+                    announce = "Latar belakang ${p.label} dipilih") {
+                    upd { it.copy(background = it.background.copy(type = "preset", preset = p.id), features = it.features.copy(backgroundReplace = true)) }; applyBg()
+                }
+            }
+        }
+        // ---------------- overlay gambar & video
+        "overlay" -> {
+            GhostButton("Tampilkan gambar dari galeri sekali", icon = Icons.Filled.AddPhotoAlternate) { activity.pick(arrayOf("image/*")) { u -> extras?.showImageOnce(u) } }
+            if (s.overlays.isNotEmpty()) SectionTitle("Overlay tersimpan (ketuk untuk tampilkan)")
+            TileGrid(s.overlays, columns = 3) { o, m ->
+                PickTile(o.name, false, m, icon = if (o.type == "video") Icons.Filled.Movie else Icons.Filled.Image) { extras?.showOverlay(o) }
+            }
+            s.overlays.forEach { o -> GhostButton("Hapus ${o.name}", icon = Icons.Filled.Delete) { upd { it.copy(overlays = it.overlays.filterNot { x -> x.id == o.id }) } } }
+            SectionTitle("Tambah overlay baru")
+            var ovSize by remember { mutableStateOf("medium") }
+            var ovPos by remember { mutableStateOf("top_right") }
+            ChipRow("Ukuran", listOf("small" to "Kecil", "medium" to "Sedang", "full" to "Penuh"), ovSize) { ovSize = it }
+            ChipRow("Posisi", listOf("top_left" to "Kiri atas", "top_right" to "Kanan atas", "center" to "Tengah", "bottom_left" to "Kiri bawah", "bottom_right" to "Kanan bawah"), ovPos) { ovPos = it }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GhostButton("Tambah gambar", Modifier.weight(1f), Icons.Filled.AddPhotoAlternate) {
+                    activity.pick(arrayOf("image/*")) { u -> upd { it.copy(overlays = it.overlays + OverlayMedia(UUID.randomUUID().toString().take(6), "Gambar ${it.overlays.size + 1}", u.toString(), "image", ovSize, ovPos)) } }
+                }
+                GhostButton("Tambah video", Modifier.weight(1f), Icons.Filled.VideoCall) {
+                    activity.pick(arrayOf("video/*")) { u -> upd { it.copy(overlays = it.overlays + OverlayMedia(UUID.randomUUID().toString().take(6), "Video ${it.overlays.size + 1}", u.toString(), "video", ovSize, ovPos)) } }
+                }
+            }
+        }
+        // ---------------- tema
+        "tema" -> {
+            SwitchRow("Tema otomatis lewat suara", s.features.themes, "Ucapkan kalimat apa saja yang ada kata ${s.themeTrigger}") { v -> upd { it.copy(features = it.features.copy(themes = v)) } }
+            TileGrid(s.themes, columns = 3) { t, m -> PickTile(t.title, false, m, icon = Icons.Filled.Wallpaper) { extras?.showTheme(t) } }
+            s.themes.forEach { t -> GhostButton("Hapus tema ${t.title}", icon = Icons.Filled.Delete) { upd { it.copy(themes = it.themes.filterNot { x -> x.id == t.id }) } } }
+            var themeTitle by remember { mutableStateOf("") }
+            Field("Judul tema baru (misal: persahabatan)", themeTitle) { themeTitle = it }
+            GhostButton("Pilih gambar tema dari galeri", icon = Icons.Filled.AddPhotoAlternate) {
+                if (themeTitle.isBlank()) { activity.message.value = "Isi judul tema dulu."; return@GhostButton }
+                val title = themeTitle
+                activity.pick(arrayOf("image/*")) { u -> upd { it.copy(themes = it.themes + ThemeImage(UUID.randomUUID().toString().take(6), title, u.toString()), features = it.features.copy(themes = true)) } }
+                themeTitle = ""
+            }
+        }
+        // ---------------- teks layar
+        "teks" -> {
+            SwitchRow("Tampilkan teks layar", s.screenText.enabled) { v -> upd { it.copy(screenText = it.screenText.copy(enabled = v)) } }
+            Field("Teks atau judul", s.screenText.text, singleLine = false, minLines = 2) { v -> upd { it.copy(screenText = it.screenText.copy(text = v, enabled = v.isNotBlank() || it.screenText.enabled)) } }
+            ChipRow("Posisi teks", listOf("top" to "Atas", "center" to "Tengah", "bottom" to "Bawah"), s.screenText.position) { v -> upd { it.copy(screenText = it.screenText.copy(position = v)) } }
+            SliderRow("Ukuran teks", s.screenText.size, 0.5f..2.5f) { v -> upd { it.copy(screenText = it.screenText.copy(size = v)) } }
+            ColorRow("Warna teks", s.screenText.color) { v -> upd { it.copy(screenText = it.screenText.copy(color = v)) } }
+            SwitchRow("Latar gelap di belakang teks", s.screenText.background) { v -> upd { it.copy(screenText = it.screenText.copy(background = v)) } }
+        }
+        // ---------------- efek suara
+        "efek" -> {
+            Text("Ketuk untuk memutar efek suara.", color = Neon.Muted)
+            val labels = Graph.sounds.effects.associate { it.id to it.label } + s.customSounds.associate { it.id to it.name }
+            val ids = (s.floatingSfx + s.customSounds.map { it.id } + Graph.sounds.effects.take(24).map { it.id }).distinct()
+            TileGrid(ids) { id, m -> PickTile(labels[id] ?: id, false, m, icon = Icons.Filled.Campaign) { Graph.sounds.play(id, s.giftSfx.volume, s.customSounds) } }
+        }
+        // ---------------- mikrofon & pengubah suara
+        "mic" -> {
+            fun mic(block: (com.natan.streambynatan.data.MicFx) -> com.natan.streambynatan.data.MicFx) { upd { it.copy(micFx = block(it.micFx)) }; engine?.updateMicFx() }
+            SwitchRow("Peredam bising AI (RNNoise)", s.micFx.aiNoiseSuppression) { v -> mic { it.copy(aiNoiseSuppression = v) } }
+            SwitchRow("Peredam bising kuat", s.micFx.strongNoiseGate) { v -> mic { it.copy(strongNoiseGate = v) } }
+            SwitchRow("Penyeimbang volume", s.micFx.volumeBalancer) { v -> mic { it.copy(volumeBalancer = v) } }
+            SwitchRow("Gema ruangan", s.micFx.reverb) { v -> mic { it.copy(reverb = v) } }
+            SectionTitle("Pengubah suara")
+            val voices = listOf(
+                Triple("none", "Asli", Icons.Filled.RecordVoiceOver), Triple("robot", "Robot", Icons.Filled.SmartToy),
+                Triple("high", "Tinggi", Icons.Filled.ArrowUpward), Triple("chipmunk", "Cempreng", Icons.Filled.Pets),
+                Triple("deep", "Berat", Icons.Filled.ArrowDownward), Triple("giant", "Raksasa", Icons.Filled.Landscape),
+                Triple("echo", "Gema", Icons.Filled.SurroundSound), Triple("phone", "Telepon", Icons.Filled.Phone),
+            )
+            TileGrid(voices) { (id, label, icon), m ->
+                PickTile(label, s.micFx.voiceChanger == id, m, icon = icon, announce = "Suara $label dipilih") { mic { it.copy(voiceChanger = id) } }
+            }
+        }
+        // ---------------- musik latar
+        else -> {
+            val playing = Graph.sounds.musicPlaying
+            NeonButton(if (playing) "Hentikan musik" else "Putar musik", icon = if (playing) Icons.Filled.Stop else Icons.Filled.MusicNote) {
+                if (Graph.sounds.musicPlaying) Graph.sounds.stopMusic() else Graph.sounds.startMusic(s.music.trackId, s.music.customPath, s.music.loop)
+            }
+            SliderRow("Volume musik", s.music.volume, 0f..1f, { "${(it * 100).toInt()}%" }) { v -> upd { it.copy(music = it.music.copy(volume = v)) }; Graph.mixer.musicGain = v }
+            GhostButton(if (s.music.customPath.isNotBlank()) "Lagu dari galeri: ${s.music.customName.ifBlank { "dipilih" }}" else "Impor audio dari galeri", icon = Icons.Filled.LibraryMusic) {
+                activity.pick(arrayOf("audio/*", "video/*")) { u ->
+                    val name = runCatching { activity.contentResolver.query(u, null, null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(c.getColumnIndexOrThrow(android.provider.OpenableColumns.DISPLAY_NAME)) else null } }.getOrNull().orEmpty()
+                    upd { it.copy(music = it.music.copy(customPath = u.toString(), customName = name)) }
+                    if (Graph.sounds.musicPlaying) Graph.sounds.startMusic("", u.toString(), s.music.loop)
+                }
+            }
+            SectionTitle("Musik bawaan")
+            TileGrid(Graph.sounds.musicTracks, columns = 3) { t, m ->
+                PickTile(t.label, s.music.customPath.isBlank() && s.music.trackId == t.id, m, icon = Icons.Filled.MusicNote, announce = "Musik ${t.label} dipilih") {
+                    upd { it.copy(music = it.music.copy(trackId = t.id, customPath = "")) }
+                    if (Graph.sounds.musicPlaying) Graph.sounds.startMusic(t.id, "", s.music.loop)
+                }
+            }
         }
     }
-    var themeTitle by remember { mutableStateOf("") }
-    Field("Judul tema baru (misal: persahabatan)", themeTitle) { themeTitle = it }
-    GhostButton("Pilih gambar tema dari galeri", icon = Icons.Filled.AddPhotoAlternate) {
-        if (themeTitle.isBlank()) { activity.message.value = "Isi judul tema dulu."; return@GhostButton }
-        val title = themeTitle
-        activity.pick(arrayOf("image/*")) { u -> upd { it.copy(themes = it.themes + ThemeImage(UUID.randomUUID().toString().take(6), title, u.toString()), features = it.features.copy(themes = true)) } }
-        themeTitle = ""
-    }
+}
 
-    // ---------------- teks layar
-    SectionTitle("Teks layar")
-    SwitchRow("Tampilkan teks layar", s.screenText.enabled) { v -> upd { it.copy(screenText = it.screenText.copy(enabled = v)) } }
-    Field("Teks atau judul", s.screenText.text, singleLine = false, minLines = 2) { v -> upd { it.copy(screenText = it.screenText.copy(text = v, enabled = v.isNotBlank() || it.screenText.enabled)) } }
-    ChoiceRow("Posisi teks", listOf("top" to "Atas", "center" to "Tengah", "bottom" to "Bawah"), s.screenText.position) { v -> upd { it.copy(screenText = it.screenText.copy(position = v)) } }
-    SliderRow("Ukuran teks", s.screenText.size, 0.5f..2.5f) { v -> upd { it.copy(screenText = it.screenText.copy(size = v)) } }
-    ColorRow("Warna teks", s.screenText.color) { v -> upd { it.copy(screenText = it.screenText.copy(color = v)) } }
-    SwitchRow("Latar gelap di belakang teks", s.screenText.background) { v -> upd { it.copy(screenText = it.screenText.copy(background = v)) } }
-
-    // ---------------- efek suara
-    SectionTitle("Efek suara")
-    val labels = Graph.sounds.effects.associate { it.id to it.label } + s.customSounds.associate { it.id to it.name }
-    val ids = (s.floatingSfx + s.customSounds.map { it.id } + Graph.sounds.effects.take(24).map { it.id }).distinct()
-    ids.chunked(3).forEach { row ->
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            row.forEach { id -> ActionTile(labels[id] ?: id, Icons.Filled.Campaign, Modifier.weight(1f)) { Graph.sounds.play(id, s.giftSfx.volume, s.customSounds) } }
-            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+/** Pilihan singkat berupa tombol berjajar (tanpa jendela tambahan). */
+@Composable
+private fun ChipRow(label: String, options: List<Pair<String, String>>, selected: String, onSelect: (String) -> Unit) {
+    Text(label, style = MaterialTheme.typography.bodySmall, color = Neon.Muted)
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.forEach { (id, name) ->
+            val on = id == selected
+            Text(name, color = Color.White, style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.clip(RoundedCornerShape(50)).background(if (on) Neon.Pink else Neon.Glass)
+                    .border(1.dp, if (on) Neon.Pink else Neon.Line, RoundedCornerShape(50))
+                    .clickable(role = Role.RadioButton) { onSelect(id) }
+                    .semantics { contentDescription = "$label $name"; this.selected = on }
+                    .heightIn(min = 44.dp).padding(horizontal = 14.dp, vertical = 12.dp))
         }
-    }
-
-    // ---------------- mikrofon & pengubah suara
-    SectionTitle("Efek mikrofon")
-    fun mic(block: (com.natan.streambynatan.data.MicFx) -> com.natan.streambynatan.data.MicFx) { upd { it.copy(micFx = block(it.micFx)) }; engine?.updateMicFx() }
-    SwitchRow("Peredam bising AI (RNNoise)", s.micFx.aiNoiseSuppression) { v -> mic { it.copy(aiNoiseSuppression = v) } }
-    SwitchRow("Peredam bising kuat", s.micFx.strongNoiseGate) { v -> mic { it.copy(strongNoiseGate = v) } }
-    SwitchRow("Penyeimbang volume", s.micFx.volumeBalancer) { v -> mic { it.copy(volumeBalancer = v) } }
-    SwitchRow("Gema ruangan", s.micFx.reverb) { v -> mic { it.copy(reverb = v) } }
-    SectionTitle("Pengubah suara")
-    ChoiceRow("Suara", listOf("none" to "Asli", "robot" to "Robot", "high" to "Tinggi", "chipmunk" to "Cempreng", "deep" to "Berat", "giant" to "Raksasa", "echo" to "Gema", "phone" to "Telepon"), s.micFx.voiceChanger) { id ->
-        mic { it.copy(voiceChanger = id) }
-    }
-
-    // ---------------- musik latar
-    SectionTitle("Musik latar")
-    val playing = Graph.sounds.musicPlaying
-    NeonButton(if (playing) "Hentikan musik" else "Putar musik", icon = if (playing) Icons.Filled.Stop else Icons.Filled.MusicNote) {
-        if (Graph.sounds.musicPlaying) Graph.sounds.stopMusic() else Graph.sounds.startMusic(s.music.trackId, s.music.customPath, s.music.loop)
-    }
-    SliderRow("Volume musik", s.music.volume, 0f..1f, { "${(it * 100).toInt()}%" }) { v -> upd { it.copy(music = it.music.copy(volume = v)) }; Graph.mixer.musicGain = v }
-    GhostButton(if (s.music.customPath.isNotBlank()) "Lagu dari galeri: ${s.music.customName.ifBlank { "dipilih" }}" else "Impor audio dari galeri", icon = Icons.Filled.LibraryMusic) {
-        activity.pick(arrayOf("audio/*", "video/*")) { u ->
-            val name = runCatching { activity.contentResolver.query(u, null, null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(c.getColumnIndexOrThrow(android.provider.OpenableColumns.DISPLAY_NAME)) else null } }.getOrNull().orEmpty()
-            upd { it.copy(music = it.music.copy(customPath = u.toString(), customName = name)) }
-            if (Graph.sounds.musicPlaying) Graph.sounds.startMusic("", u.toString(), s.music.loop)
-        }
-    }
-    if (s.music.customPath.isNotBlank()) GhostButton("Pakai musik bawaan lagi", icon = Icons.Filled.Undo) { upd { it.copy(music = it.music.copy(customPath = "", customName = "")) } }
-    ChoiceRow("Musik bawaan", Graph.sounds.musicTracks.map { it.id to it.label }, if (s.music.customPath.isBlank()) s.music.trackId else "") { id ->
-        upd { it.copy(music = it.music.copy(trackId = id, customPath = "")) }
-        if (Graph.sounds.musicPlaying) Graph.sounds.startMusic(id, "", s.music.loop)
     }
 }
 
