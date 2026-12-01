@@ -76,6 +76,8 @@ data class AppSettings(
     val layout: LayoutConfig = LayoutConfig(),
     /** Nama kanal YouTube utama (diambil otomatis saat terhubung). */
     val ytMainTitle: String = "",
+    /** Email akun Google untuk YouTube 1 (kanal utama). Dikunci supaya tidak tertukar dengan akun kanal tambahan. */
+    val ytMainAccount: String = "",
     /** Kanal YouTube tambahan (akun Google lain). Pilih mana saja yang ikut live. */
     val ytChannels: List<YtChannel> = emptyList(),
     val filter: FilterConfig = FilterConfig(),

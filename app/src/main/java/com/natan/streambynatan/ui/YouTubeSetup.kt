@@ -202,7 +202,10 @@ fun YouTubeChannelsCard(activity: MainActivity) {
     GlassCard {
         SectionTitle("Kanal YouTube yang ikut live")
         Text("Nyalakan kanal yang mau dipakai. Bisa satu kanal saja, atau beberapa sekaligus. Judul, thumbnail, dan pengaturan lain di halaman ini dipakai untuk semua kanal.", color = Neon.Muted)
-        if (connected) SwitchRow("YouTube 1: " + s.ytMainTitle.ifBlank { "kanal utama" }, s.enableYouTube) { v -> Graph.settings.update { it.copy(enableYouTube = v) } }
+        if (connected) {
+            SwitchRow("YouTube 1: " + s.ytMainTitle.ifBlank { "kanal utama" }, s.enableYouTube, s.ytMainAccount.ifBlank { "akun belum dikunci" }) { v -> Graph.settings.update { it.copy(enableYouTube = v) } }
+            GhostButton("Ganti akun YouTube 1", icon = Icons.Filled.Link) { activity.changeMainYouTubeAccount() }
+        }
         else GhostButton("Hubungkan kanal YouTube utama", icon = Icons.Filled.Link) { activity.connectYouTube() }
         s.ytChannels.forEachIndexed { i, ch ->
             SwitchRow("YouTube ${i + 2}: " + ch.title.ifBlank { ch.account.ifBlank { "kanal tambahan" } }, ch.enabled,

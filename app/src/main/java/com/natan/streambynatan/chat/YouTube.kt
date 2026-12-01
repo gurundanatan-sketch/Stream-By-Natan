@@ -35,9 +35,16 @@ object YouTubeAuth {
         Scope("https://www.googleapis.com/auth/youtube"),
     )
 
+    /**
+     * Email akun Google untuk kanal utama (YouTube 1). Tanpa ini, Google memakai akun yang TERAKHIR diberi izin,
+     * sehingga setelah menambah kanal dari akun lain, kanal utama ikut tertukar.
+     */
+    @Volatile var mainAccount: String = ""
+
     /** [account] = email akun Google tertentu (kanal tambahan); null = akun utama. */
     private fun request(account: String? = null) = AuthorizationRequest.builder().setRequestedScopes(scopes).apply {
-        if (!account.isNullOrBlank()) setAccount(android.accounts.Account(account, "com.google"))
+        val acc = account?.takeIf { it.isNotBlank() } ?: mainAccount.takeIf { it.isNotBlank() }
+        if (acc != null) setAccount(android.accounts.Account(acc, "com.google"))
     }.build()
 
     /** Dari layar aplikasi: kalau perlu izin, kembalikan PendingIntent untuk dibuka. */

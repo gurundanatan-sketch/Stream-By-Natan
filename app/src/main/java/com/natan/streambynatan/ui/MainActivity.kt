@@ -117,6 +117,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        YouTubeAuth.mainAccount = Graph.settings.current.ytMainAccount
+        lifecycleScope.launch { Graph.settings.state.collect { YouTubeAuth.mainAccount = it.ytMainAccount } }
         com.natan.streambynatan.ui.theme.Neon.apply(Graph.settings.current.display)
         com.natan.streambynatan.features.I18n.apply(this, Graph.settings.current.language)
         if (Graph.settings.current.features.keepScreenOn) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -234,7 +236,9 @@ class MainActivity : ComponentActivity() {
 
     private val accountPicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         val email = r.data?.getStringExtra(android.accounts.AccountManager.KEY_ACCOUNT_NAME)
-        if (r.resultCode == RESULT_OK && !email.isNullOrBlank()) authorizeExtra(email)
+        if (r.resultCode == RESULT_OK && !email.isNullOrBlank() && email.equals(Graph.settings.current.ytMainAccount, ignoreCase = true))
+            ytStatus("$email sudah dipakai untuk YouTube 1. Pilih akun Google yang lain.")
+        else if (r.resultCode == RESULT_OK && !email.isNullOrBlank()) authorizeExtra(email)
         else ytStatus("Batal menambah akun YouTube. Belum ada akun yang dipilih.")
     }
 
@@ -246,8 +250,36 @@ class MainActivity : ComponentActivity() {
             "Kalau muncul Google belum memverifikasi aplikasi ini, tekan Lanjutan lalu Buka Natara Studio Live.")
     }
 
+    /** Memilih akun Google untuk YouTube 1 (kanal utama). [thenAddExtra] = lanjut menambah kanal tambahan. */
+    private var afterMainPick: (() -> Unit)? = null
+    private val mainAccountPicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val email = r.data?.getStringExtra(android.accounts.AccountManager.KEY_ACCOUNT_NAME)
+        val next = afterMainPick; afterMainPick = null
+        if (r.resultCode == RESULT_OK && !email.isNullOrBlank()) {
+            YouTubeAuth.mainAccount = email
+            Graph.settings.update { it.copy(ytMainAccount = email, ytMainTitle = "") }
+            ytStatus("YouTube 1 memakai akun $email.")
+            connectYouTube(next)
+        } else ytStatus("Batal memilih akun untuk YouTube 1.")
+    }
+
+    private fun pickMainAccount(then: (() -> Unit)?) {
+        afterMainPick = then
+        ytStatus("Pilih akun Google untuk YouTube 1 (kanal utama).")
+        runCatching {
+            mainAccountPicker.launch(com.google.android.gms.common.AccountPicker.newChooseAccountIntent(
+                com.google.android.gms.common.AccountPicker.AccountChooserOptions.Builder()
+                    .setAllowableAccountsTypes(listOf("com.google")).setAlwaysShowAccountPicker(true).build()))
+        }.onFailure { ytStatus("Tidak bisa membuka pilihan akun: ${it.message}") }
+    }
+
+    /** Ganti akun Google untuk YouTube 1. */
+    fun changeMainYouTubeAccount() = pickMainAccount(null)
+
     /** Menambah kanal YouTube dari akun Google lain: pilih akun, beri izin, lalu kanalnya masuk daftar. */
     fun addYouTubeAccount() {
+        // akun YouTube 1 harus dikunci dulu, supaya tidak ikut tertukar dengan akun baru
+        if (Graph.settings.current.ytMainAccount.isBlank()) { pickMainAccount { addYouTubeAccount() }; return }
         runCatching {
             val i = com.google.android.gms.common.AccountPicker.newChooseAccountIntent(
                 com.google.android.gms.common.AccountPicker.AccountChooserOptions.Builder()
@@ -289,6 +321,7 @@ class MainActivity : ComponentActivity() {
     }
 
     fun connectYouTube(then: (() -> Unit)? = null) {
+        if (Graph.settings.current.ytMainAccount.isBlank()) { pickMainAccount(then); return }
         lifecycleScope.launch {
             runCatching { YouTubeAuth.authorize(this@MainActivity) }.onSuccess { (token, pi) ->
                 if (token != null) { youtubeConnected.value = true; message.value = "YouTube terhubung."; refreshMainChannelTitle(); then?.invoke() }
