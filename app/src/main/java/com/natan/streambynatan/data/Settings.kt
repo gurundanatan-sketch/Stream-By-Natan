@@ -278,6 +278,8 @@ data class VideoConfig(
 /** Saklar semua fitur. Bisa diubah langsung atau lewat profil live. */
 @Serializable
 data class FeatureToggles(
+    /** Siaga dulu: Mulai live hanya menyiapkan kamera & alat; siaran ke semua platform dimulai dari tombol "Mulai live sekarang". */
+    val standbyStart: Boolean = true,
     val readComments: Boolean = true,
     val commentsToBroadcast: Boolean = true,
     val questionQueue: Boolean = true,

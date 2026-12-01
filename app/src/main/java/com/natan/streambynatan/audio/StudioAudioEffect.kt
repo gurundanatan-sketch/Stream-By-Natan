@@ -21,6 +21,8 @@ class StudioAudioEffect(
 
     @Volatile var fx: MicFx = MicFx()
     @Volatile var speechTap: ((ShortArray) -> Unit)? = null
+    /** Mikrofon dimatikan: suaramu tidak tersiar, tapi tetap didengar pengenal suara (perintah suara tetap jalan). */
+    @Volatile var micMuted = false
     @Volatile var levelListener: ((Float) -> Unit)? = null
     /** Musik mengecil otomatis saat host berbicara. */
     @Volatile var ducking: Boolean = false
@@ -100,6 +102,8 @@ class StudioAudioEffect(
         speechTap?.let { tap -> runCatching { tap(tapResampler.convert(s, sampleRate, channels, 16000, 1)) } }
         // 4b) pengubah suara (setelah pengenal suara, supaya perintah suara tetap dikenali)
         if (f.voiceChanger != "none") changer.process(s, count, f.voiceChanger)
+        // 4a) mikrofon mati: suaramu dibisukan dari siaran (musik, TTS, dan efek tetap tersiar)
+        if (micMuted) java.util.Arrays.fill(s, 0, count, 0.toShort())
         // 4c) musik mengecil saat host berbicara (tidak hilang)
         if (ducking) {
             var peak = 0f

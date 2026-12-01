@@ -104,12 +104,22 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
         override fun onFinal(text: String) { main.post { onSpeech(text, final = true) } }
     }
 
-    fun start() {
+    /** true setelah benar-benar tersiar (bukan sekadar siaga). */
+    private var wentLive = false
+
+    /**
+     * [standby] = siaga: kamera, tamu, musik, komentar sudah siap, tapi belum tersiar.
+     * Pengingat waktu, pengumuman otomatis, dan kabar "sedang live" ke pengikut baru jalan di [goLive].
+     */
+    fun start(standby: Boolean = false) {
         startedAt = System.currentTimeMillis()
         LiveBus.clearFeed()
         applyStageSettings()
         val f = s.features
-        if (f.saweria) host.setSaweria(g.secure.get(SecureStore.SAWERIA_OVERLAY))
+        if (f.saweria) {
+            host.setSaweria(g.secure.get(SecureStore.SAWERIA_OVERLAY))
+            host.setMediaShare(g.secure.get(SecureStore.SAWERIA_MEDIASHARE))
+        }
         if (f.music) g.sounds.startMusic(s.music.trackId, s.music.customPath, s.music.loop)
         if (f.guests) g.guests.start(s.guest).also { ok ->
             if (ok) {
@@ -119,6 +129,31 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
         }
         // komentar & kejadian
         scope.launch { LiveBus.events.collect { runCatching { handle(it) } } }
+        // pengenal suara
+        val needSpeech = f.subtitles || f.voiceCommands || f.notesWhisper || f.verseFromScript || f.verseFromVoice || f.lyrics || f.transcript || f.themes || f.voiceReply
+        if (needSpeech) { g.speech.addListener(speechListener); g.speech.start() }
+        loadScript()
+        scope.launch { housekeepingLoop() }
+        if (!standby) goLive()
+    }
+
+    /** Dipanggil saat siaran benar-benar dimulai (langsung, atau dari tombol Mulai live sekarang). */
+    fun goLive() {
+        if (wentLive) return
+        wentLive = true
+        startedAt = System.currentTimeMillis()
+        val f = s.features
+        if (f.notesWhisper && script != null) main.postDelayed({ whisperNextSentence() }, if (f.intro) s.intro.durationSec * 1000L + 1500 else 2000)
+        connectChats()
+        scope.launch { timerLoop() }
+        scope.launch { announcementLoop() }
+        extras.start()
+        if (!engine.practice) g.social.publishLive(true, liveLinks())
+    }
+
+
+    /** Komentar TikTok & YouTube disambungkan saat benar-benar live. */
+    private fun connectChats() {
         // TikTok & YouTube
         if (!engine.practice) {
             if (s.enableTikTok) {
@@ -134,16 +169,6 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
                     .also { it.start(ch.videoId, "") }
             }
         }
-        // pengenal suara
-        val needSpeech = f.subtitles || f.voiceCommands || f.notesWhisper || f.verseFromScript || f.verseFromVoice || f.lyrics || f.transcript || f.themes || f.voiceReply
-        if (needSpeech) { g.speech.addListener(speechListener); g.speech.start() }
-        loadScript()
-        if (f.notesWhisper && script != null) main.postDelayed({ whisperNextSentence() }, if (f.intro) s.intro.durationSec * 1000L + 1500 else 2000)
-        scope.launch { timerLoop() }
-        scope.launch { announcementLoop() }
-        scope.launch { housekeepingLoop() }
-        extras.start()
-        if (!engine.practice) g.social.publishLive(true, liveLinks())
     }
 
     /** Tautan live untuk dibagikan (YouTube, TikTok, profil). */
@@ -157,8 +182,8 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
     }
 
     fun stop() {
-        runCatching { extras.stop() }
-        if (!engine.practice) g.social.publishLive(false, emptyMap())
+        if (wentLive) runCatching { extras.stop() }
+        if (!engine.practice && wentLive) g.social.publishLive(false, emptyMap())
         g.speech.removeListener(speechListener)
         g.speech.stop()
         g.tiktok.disconnect()
@@ -167,8 +192,7 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
         extraYtChats.forEach { it.stop() }; extraYtChats.clear()
         g.guests.stop()
         g.tts.stopWhisper()
-        recordSummary()
-        speakSummary()
+        if (wentLive) { recordSummary(); speakSummary() }
         g.local.saveLoyal(loyal)
         g.firebase.syncLoyal(loyal.values.toList())
         scope.cancel()
@@ -493,20 +517,37 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
     private fun onSpeech(text: String, final: Boolean) {
         val f = s.features
         lastSpeechAt = System.currentTimeMillis()
-        if (f.subtitles) { stage.subtitle = text; main.removeCallbacks(clearSubtitle); main.postDelayed(clearSubtitle, if (final) 3500 else 5000) }
-        if (final && f.transcript) {
+        // mikrofon mati: perintah suara tetap jalan, tapi tidak ada yang tampil/tercatat di siaran
+        val muted = !LiveBus.stats.value.micOn
+        if (f.subtitles && !muted) { stage.subtitle = text; main.removeCallbacks(clearSubtitle); main.postDelayed(clearSubtitle, if (final) 3500 else 5000) }
+        if (final && f.transcript && !muted) {
             val sec = (System.currentTimeMillis() - startedAt) / 1000
             transcript.append(String.format("[%02d:%02d] ", sec / 60, sec % 60)).append(text).append('\n')
         }
         if (final && extras.onSpeech(text, final)) return
         if (final && f.voiceCommands && handleCommand(text)) return
+        if (f.notesWhisper) followScript(text, final)
+        if (muted) return
         if (f.verseFromScript) verseFromScript(text)
         if (f.verseFromVoice && engine.mode != LiveMode.SCREEN) verseFromVoice(text, final)
-        if (f.notesWhisper) followScript(text, final)
         if (f.lyrics) followLyrics(text)
     }
 
     private val clearSubtitle = Runnable { stage.subtitle = "" }
+
+    /** Akhiri live lewat suara: harus diucapkan dua kali dalam 10 detik, supaya tidak berhenti tanpa sengaja. */
+    private var endAskedAt = 0L
+    private fun requestEndByVoice() {
+        val now = System.currentTimeMillis()
+        if (now - endAskedAt <= 10_000) {
+            endAskedAt = 0L
+            g.tts.whisper("Mengakhiri live.")
+            com.natan.streambynatan.live.LiveService.stop(context)
+        } else {
+            endAskedAt = now
+            g.tts.whisper("Yakin mengakhiri live? Ucapkan akhiri live sekarang sekali lagi dalam sepuluh detik.")
+        }
+    }
 
     private fun handleCommand(text: String): Boolean {
         val n = TextTools.normalize(text)
@@ -518,6 +559,8 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
                 "hold_question" -> toggleHold()
                 "skip_question" -> skipQuestion()
                 "finish_question" -> finishQuestion()
+                "go_live" -> main.post { if (!engine.goLive()) g.tts.whisper(if (engine.standby) "Belum bisa mulai." else "Kamu sudah live.") }
+                "end_live" -> main.post { requestEndByVoice() }
                 "missed_summary" -> missedSummary()
                 "top_supporters" -> topSupporters()
                 "read_prayers" -> readNextPrayer()

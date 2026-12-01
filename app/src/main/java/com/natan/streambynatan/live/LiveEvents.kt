@@ -36,6 +36,8 @@ sealed class LiveEvent {
 /** Angka-angka live yang tampil di layar dan dipakai untuk target & ringkasan. */
 data class LiveStats(
     val isLive: Boolean = false,
+    /** Siaga: layar live sudah terbuka, tapi belum tersiar ke platform mana pun. */
+    val standby: Boolean = false,
     val practice: Boolean = false,
     val startedAt: Long = 0,
     val youtubeState: String = "Mati",

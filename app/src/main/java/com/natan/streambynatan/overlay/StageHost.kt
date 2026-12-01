@@ -48,6 +48,36 @@ class StageHost(context: Context) : FrameLayout(context) {
     fun removeSaweria() {
         web?.let { removeView(it); it.destroy() }
         web = null
+        removeMediaShare()
+    }
+
+    // ---------------------------------------------------------------- Mediashare Saweria
+    private var media: WebView? = null
+    val mediaShareOn: Boolean get() = media != null
+
+    /**
+     * Halaman Mediashare Saweria (video/lagu kiriman penonton) tampil di siaran.
+     * Suaranya ikut tersiar kalau "Sertakan audio internal" menyala.
+     */
+    fun setMediaShare(url: String) {
+        if (url.isBlank()) { removeMediaShare(); return }
+        val w = media ?: WebView(context).also { wv ->
+            wv.setBackgroundColor(Color.TRANSPARENT)
+            wv.settings.javaScriptEnabled = true
+            wv.settings.domStorageEnabled = true
+            wv.settings.mediaPlaybackRequiresUserGesture = false
+            wv.webChromeClient = WebChromeClient()
+            wv.webViewClient = WebViewClient()
+            // di bawah notifikasi donasi, di atas grafis lain
+            addView(wv, 1, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+            media = wv
+        }
+        if (w.url != url) w.loadUrl(url)
+    }
+
+    fun removeMediaShare() {
+        media?.let { removeView(it); it.loadUrl("about:blank"); it.destroy() }
+        media = null
     }
 
     /** Membaca teks notifikasi di halaman overlay, lalu diubah jadi kejadian donasi. */

@@ -215,6 +215,10 @@ private fun GoLivePanel(activity: MainActivity, openAccount: (String) -> Unit) {
         if (more) {
             GlassCard {
                 SwitchRow("Mode latihan", practice, "Tidak disiarkan, hanya direkam untuk didengar ulang") { practice = it }
+                SwitchRow("Siaga dulu sebelum tersiar", settings.features.standbyStart,
+                    "Mulai live hanya membuka layar live. Siaran ke semua platform baru dimulai setelah kamu menekan Mulai live sekarang (menu Alat, atau tombol di atas jendela mengambang saat berbagi layar).") { v ->
+                    Graph.settings.update { it.copy(features = it.features.copy(standbyStart = v)) }
+                }
                 if (mode != LiveMode.SCREEN) SwitchRow("Sertakan audio internal", internalAudio, "Suara aplikasi lain, tamu, dan Saweria ikut tersiar (butuh izin rekam layar)") { internalAudio = it }
                 ChoiceRow("Kualitas video", listOf("480" to "480p", "720" to "720p", "1080" to "1080p", "auto" to "Otomatis"), settings.quality) { q -> Graph.settings.update { it.copy(quality = q) } }
             }
@@ -292,20 +296,20 @@ private fun LiveDashboard(activity: MainActivity, openAccount: (String) -> Unit,
 
         Column(Modifier.fillMaxSize().padding(12.dp)) {
             // baris status atas
-            val sec = ((now - st.startedAt) / 1000).coerceAtLeast(0)
+            val sec = if (st.standby) 0 else ((now - st.startedAt) / 1000).coerceAtLeast(0)
             val healthColor = when (st.health) { "merah" -> Neon.Red; "kuning" -> Neon.Amber; else -> Neon.Lime }
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0x99000000)).padding(10.dp)
                     // Tidak dibacakan otomatis (angka berubah terus, TalkBack jadi mengulang-ulang).
                     // Sentuh baris ini kalau ingin mendengar status.
                     .semantics(mergeDescendants = true) {
-                        contentDescription = "${if (st.practice) "Latihan" else "Live"} ${sec / 60} menit. ${st.viewers} penonton, ${st.likes} like. Koneksi ${st.health}." +
+                        contentDescription = if (st.standby) "Siaga, belum tersiar. Tekan Mulai live sekarang di menu Alat kalau sudah siap." else "${if (st.practice) "Latihan" else "Live"} ${sec / 60} menit. ${st.viewers} penonton, ${st.likes} like. Koneksi ${st.health}." +
                             (if (st.battery >= 0) " Baterai ${st.battery} persen." else "") + if (st.paused) " Layar dijeda." else ""
                     },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                LiveDot(true); Spacer(Modifier.width(6.dp))
-                Text(if (st.practice) "LATIHAN" else "LIVE", color = Neon.Pink, style = MaterialTheme.typography.titleMedium)
+                LiveDot(!st.standby); Spacer(Modifier.width(6.dp))
+                Text(if (st.standby) "SIAGA" else if (st.practice) "LATIHAN" else "LIVE", color = if (st.standby) Neon.Amber else Neon.Pink, style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.width(8.dp))
                 Text(String.format("%02d:%02d", sec / 60, sec % 60), color = Color.White)
                 Spacer(Modifier.width(10.dp))
@@ -388,7 +392,7 @@ private fun LiveDashboard(activity: MainActivity, openAccount: (String) -> Unit,
     if (confirmStop) AlertDialog(
         onDismissRequest = { confirmStop = false },
         title = { Text("Akhiri live?") },
-        text = { Text("Siaran ke semua platform akan dihentikan, lalu rekaman dipotong otomatis.") },
+        text = { Text(if (st.standby) "Kamu belum mulai tersiar. Layar live akan ditutup tanpa siaran." else "Siaran ke semua platform akan dihentikan, lalu rekaman dipotong otomatis.") },
         confirmButton = { TextButton(onClick = { confirmStop = false; activity.stopLive() }) { Text("Ya, akhiri") } },
         dismissButton = { TextButton(onClick = { confirmStop = false }) { Text("Batal") } },
     )
@@ -449,6 +453,32 @@ private fun ToolsSheet(activity: MainActivity) {
     var showPoll by remember { mutableStateOf(false) }
     var prize by remember { mutableStateOf(s.giveaway.prize) }
     val stats by LiveBus.stats.collectAsState()
+
+    if (stats.standby) {
+        SectionTitle("Mulai siaran")
+        val targets = buildList {
+            if (s.enableYouTube) add(if (s.ytChannels.isEmpty()) "YouTube" else "YouTube 1")
+            s.ytChannels.forEachIndexed { i, ch -> if (ch.enabled) add("YouTube ${i + 2}") }
+            if (s.enableTikTok) add("TikTok")
+            s.extraPlatforms.filter { it.enabled }.forEach { add(it.name) }
+        }
+        Text("Kamu masih SIAGA, belum tersiar ke mana pun. Satu tombol ini menyambungkan semua platform sekaligus" +
+            (if (targets.isNotEmpty()) ": ${targets.joinToString(", ")}." else ". Belum ada platform yang dinyalakan."), color = Neon.Muted)
+        NeonButton("Mulai live sekarang", Modifier.heightIn(min = 64.dp), brush = Neon.live, icon = Icons.Filled.PlayArrow) {
+            if (engine?.goLive() == true) activity.message.value = "Menyambung ke semua platform…"
+        }
+    }
+
+    if (s.features.saweria && Graph.secure.get(com.natan.streambynatan.data.SecureStore.SAWERIA_MEDIASHARE).isNotBlank() && engine != null) {
+        SectionTitle("Mediashare Saweria")
+        var mediaOn by remember { mutableStateOf(engine.stageHost.mediaShareOn) }
+        GhostButton(if (mediaOn) "Matikan Mediashare (video kiriman penonton)" else "Nyalakan Mediashare (video kiriman penonton)") {
+            if (mediaOn) engine.stageHost.removeMediaShare() else engine.stageHost.setMediaShare(Graph.secure.get(com.natan.streambynatan.data.SecureStore.SAWERIA_MEDIASHARE))
+            mediaOn = engine.stageHost.mediaShareOn
+            activity.message.value = if (mediaOn) "Mediashare menyala." else "Mediashare mati."
+        }
+        Text("Untuk melewati satu video saja, pakai tombol Skip di dasbor Saweria.", color = Neon.Muted)
+    }
 
     SectionTitle("Berbagi layar")
     if (stats.screenSharing) {

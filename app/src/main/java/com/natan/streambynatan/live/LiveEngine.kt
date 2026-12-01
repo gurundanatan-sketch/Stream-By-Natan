@@ -206,10 +206,49 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
         brain = LiveBrain(context, this, stageHost)
     }
 
+    /** Siaga: semua sudah siap, tapi belum disiarkan. Siaran dimulai lewat [goLive]. */
+    var standby = false; private set
+
     fun start() {
         val s = settings
         stopping = false
         g.mixer.active = true
+        standby = !practice && s.features.standbyStart
+        if (!standby) beginBroadcast(s)
+        else LiveBus.stats { it.copy(youtubeState = if (s.enableYouTube) "Siaga" else "Mati", tiktokState = if (s.enableTikTok) "Siaga" else "Mati",
+            extraStates = s.extraTargets().filter { t -> t.enabled }.associate { t -> t.id to "Siaga" }) }
+        // Kamera depan sebagai bawaan
+        camera2?.let { cam -> main.postDelayed({ if (cam.getCameraFacing() == CameraHelper.Facing.BACK) runCatching { cam.switchCamera() } }, 600) }
+        if (mode == LiveMode.CAMERA && canvasSource != null && (s.features.backgroundReplace || s.features.guests || frameMode)) {
+            compositor.hostName = g.firebase.displayName ?: "Host"
+            bgReplacer = BackgroundReplacer(context, replace = s.features.backgroundReplace) { bmp -> onHostFrame(bmp) }.also { it.start(owner, s.background) }
+        }
+        LiveBus.stats { LiveStats(isLive = true, standby = standby, practice = practice, startedAt = System.currentTimeMillis(),
+            youtubeState = it.youtubeState, tiktokState = it.tiktokState, extraStates = it.extraStates, screenSharing = mode == LiveMode.SCREEN,
+            micOn = true, shareAudioOn = audioSource is MixAudioSource) }
+        if (!standby && s.features.intro) playCinematic(intro = true) {}
+        watchNetwork()
+        brain.start(standby)
+        if (!standby) main.postDelayed(assistantTick, 5000)
+        else g.tts.whisper("Siaga. Belum tersiar. Tekan Mulai live sekarang di menu Alat kalau sudah siap.")
+    }
+
+    /** Tombol "Mulai live sekarang": satu tombol untuk semua platform yang dinyalakan. */
+    fun goLive(): Boolean {
+        if (!standby || stopping) return false
+        standby = false
+        val s = settings
+        beginBroadcast(s)
+        LiveBus.stats { it.copy(standby = false, startedAt = System.currentTimeMillis()) }
+        g.tts.whisper("Menyambung ke semua platform. Kamu mulai live.")
+        if (s.features.intro) playCinematic(intro = true) {}
+        brain.goLive()
+        main.postDelayed(assistantTick, 5000)
+        return true
+    }
+
+    /** Mulai rekaman dan siaran ke semua platform yang dinyalakan. */
+    private fun beginBroadcast(s: AppSettings) {
         // Rekam ke HP (selalu untuk mode latihan, supaya bisa didengar ulang)
         if (s.video.recordWhileLive || practice) {
             val f = g.recordings.newFile()
@@ -234,19 +273,6 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
             if (s.enableTikTok && ttKey.isNotBlank() && s.tiktokServer.isNotBlank()) stream.startStream(MultiType.RTMP, ttIndex, join(s.tiktokServer, ttKey))
             else LiveBus.stats { it.copy(tiktokState = if (s.enableTikTok) "Server/key TikTok kosong" else "Mati") }
         }
-        // Kamera depan sebagai bawaan
-        camera2?.let { cam -> main.postDelayed({ if (cam.getCameraFacing() == CameraHelper.Facing.BACK) runCatching { cam.switchCamera() } }, 600) }
-        if (mode == LiveMode.CAMERA && canvasSource != null && (s.features.backgroundReplace || s.features.guests || frameMode)) {
-            compositor.hostName = g.firebase.displayName ?: "Host"
-            bgReplacer = BackgroundReplacer(context, replace = s.features.backgroundReplace) { bmp -> onHostFrame(bmp) }.also { it.start(owner, s.background) }
-        }
-        LiveBus.stats { LiveStats(isLive = true, practice = practice, startedAt = System.currentTimeMillis(),
-            youtubeState = it.youtubeState, tiktokState = it.tiktokState, screenSharing = mode == LiveMode.SCREEN,
-            micOn = true, shareAudioOn = audioSource is MixAudioSource) }
-        if (s.features.intro) playCinematic(intro = true) {}
-        watchNetwork()
-        brain.start()
-        main.postDelayed(assistantTick, 5000)
     }
 
     private fun join(server: String, key: String) = server.trimEnd('/') + "/" + key.trim()
@@ -279,7 +305,7 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
     fun requestStop(onStopped: () -> Unit) {
         if (stopping) return
         stopping = true
-        if (settings.features.outro && !practice) playCinematic(intro = false) { stopNow(onStopped) } else stopNow(onStopped)
+        if (settings.features.outro && !practice && !standby) playCinematic(intro = false) { stopNow(onStopped) } else stopNow(onStopped)
     }
 
     private fun stopNow(onStopped: () -> Unit) {
@@ -315,12 +341,12 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
     }
 
     // ---------------------------------------------------------------- kendali
+    /**
+     * Mikrofon nyala/mati untuk SIARAN. Saat mati, suaramu tidak terdengar penonton,
+     * tapi aplikasi tetap mendengarmu, jadi perintah suara dan TTS tetap merespons.
+     */
     fun setMic(on: Boolean) {
-        val vol = if (on) settings.micFx.micVolume else 0f
-        when (val a = audioSource) {
-            is MixAudioSource -> a.microphoneVolume = vol
-            is MicrophoneSource -> a.microphoneVolume = vol
-        }
+        effect?.micMuted = !on
         compositor.hostMicOn = on
         LiveBus.stats { it.copy(micOn = on) }
     }

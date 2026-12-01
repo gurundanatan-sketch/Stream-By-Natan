@@ -39,6 +39,8 @@ class FloatingControls(private val context: Context, private val engine: LiveEng
     private var bubble: View? = null
     private var shareBtn: Button? = null
     private var micBtn: Button? = null
+    /** Tombol "Mulai live sekarang" di tengah atas layar, hanya saat siaga. */
+    private var goLiveBtn: View? = null
 
     private fun dp(v: Int) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), context.resources.displayMetrics).toInt()
 
@@ -88,6 +90,23 @@ class FloatingControls(private val context: Context, private val engine: LiveEng
         makeDraggable(col, p)
         runCatching { wm.addView(col, p) }
         root = col
+        if (engine.standby) showGoLive()
+    }
+
+    /** Satu tombol untuk menyambungkan semua platform sekaligus, di tengah paling atas layar. */
+    private fun showGoLive() {
+        if (goLiveBtn != null) return
+        val b = button("●  Mulai live sekarang", "Mulai live sekarang. Kamu masih siaga, belum tersiar.") { v ->
+            if (engine.goLive()) announce(v, "Menyambung ke semua platform. Kamu mulai live.")
+            if (!engine.standby) { runCatching { wm.removeView(v) }; goLiveBtn = null }
+        }.apply {
+            textSize = 16f
+            setPadding(dp(18), dp(8), dp(18), dp(8))
+            background = GradientDrawable().apply { cornerRadius = dp(26).toFloat(); setColor(0xF0FF2D6F.toInt()); setStroke(dp(2), 0xFFFFFFFF.toInt()) }
+        }
+        val p = params(WindowManager.LayoutParams.WRAP_CONTENT, dp(56)).apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; y = dp(36) }
+        runCatching { wm.addView(b, p) }
+        goLiveBtn = b
     }
 
     private fun announce(v: View, text: String) {
@@ -173,8 +192,8 @@ class FloatingControls(private val context: Context, private val engine: LiveEng
     }
 
     fun hide() {
-        listOfNotNull(root, panel, bubble).forEach { runCatching { wm.removeView(it) } }
-        root = null; panel = null
+        listOfNotNull(root, panel, bubble, goLiveBtn).forEach { runCatching { wm.removeView(it) } }
+        root = null; panel = null; goLiveBtn = null
         if (bubble != null) runCatching { ProcessCameraProvider.getInstance(context).get().unbindAll() }
         bubble = null
     }

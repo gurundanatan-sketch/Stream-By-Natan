@@ -120,5 +120,6 @@ class SecureStore(context: Context) {
         const val EULER_API_KEY = "euler_api_key"
         const val YOUTUBE_API_KEY = "youtube_api_key"
         const val SAWERIA_OVERLAY = "saweria_overlay"
+        const val SAWERIA_MEDIASHARE = "saweria_mediashare"
     }
 }

@@ -410,7 +410,7 @@ private fun FaqPage(activity: MainActivity, s: AppSettings, up: Up) {
 
 private val actionLabels = mapOf(
     "next_question" to "Pertanyaan berikutnya", "repeat_question" to "Ulangi pertanyaan", "hold_question" to "Tahan",
-    "skip_question" to "Lewati", "finish_question" to "Selesai menjawab", "missed_summary" to "Ringkasan komentar", "top_supporters" to "Pendukung teratas",
+    "skip_question" to "Lewati", "finish_question" to "Selesai menjawab", "go_live" to "Mulai live sekarang", "end_live" to "Akhiri live sekarang", "missed_summary" to "Ringkasan komentar", "top_supporters" to "Pendukung teratas",
     "read_prayers" to "Bacakan doa", "show_qr" to "Tampilkan kode QR", "hide_qr" to "Sembunyikan kode QR",
     "show_offering" to "Tampilkan persembahan", "hide_offering" to "Sembunyikan persembahan", "show_answer" to "Tampilkan jawaban",
     "hide_overlay" to "Tutup tampilan", "next_point" to "Poin berikutnya", "camera_front" to "Kamera depan",
@@ -484,7 +484,13 @@ private fun VisualPage(activity: MainActivity, s: AppSettings, up: Up) {
         SectionTitle("Saweria")
         var overlay by remember { mutableStateOf(Graph.secure.get(SecureStore.SAWERIA_OVERLAY)) }
         Field("Link halaman Saweria (saweria.co/namamu)", s.saweria.pageLink) { v -> up { it.copy(saweria = it.saweria.copy(pageLink = v.trim())) } }
-        Field("Link overlay Saweria (rahasia)", overlay, secret = true) { overlay = it; Graph.secure.put(SecureStore.SAWERIA_OVERLAY, it.trim()) }
+        Field("Link overlay Alert Saweria (rahasia)", overlay, secret = true) { overlay = it; Graph.secure.put(SecureStore.SAWERIA_OVERLAY, it.trim()) }
+        if (overlay.contains("mediashare", ignoreCase = true)) Text("Ini link Mediashare, bukan Alert. Di Saweria, salin link dari bagian ALERT (berisi kata alert), lalu tempel di sini. Link Mediashare ditempel di kolom di bawah.", color = Neon.Red)
+        Text("Untuk notifikasi donasi: dibacakan, diberi ucapan terima kasih, dan tampil di layar.", color = Neon.Muted)
+        var mediaShare by remember { mutableStateOf(Graph.secure.get(SecureStore.SAWERIA_MEDIASHARE)) }
+        Field("Link Mediashare Saweria (rahasia)", mediaShare, secret = true) { mediaShare = it; Graph.secure.put(SecureStore.SAWERIA_MEDIASHARE, it.trim()) }
+        if (mediaShare.contains("/alert", ignoreCase = true)) Text("Ini link Alert, bukan Mediashare. Di Saweria, salin link dari bagian MEDIASHARE.", color = Neon.Red)
+        Text("Untuk video atau lagu kiriman penonton saat menyawer. Tampil di siaran; suaranya ikut tersiar kalau Sertakan audio internal menyala. Bisa dimatikan saat live dari menu Alat. Kosongkan kalau tidak dipakai.", color = Neon.Muted)
         Field("Tulisan di atas kode QR", s.qrStyle.title) { v -> up { it.copy(qrStyle = it.qrStyle.copy(title = v)) } }
         ColorRow("Warna latar QR", s.qrStyle.bgColor) { v -> up { it.copy(qrStyle = it.qrStyle.copy(bgColor = v)) } }
         ColorRow("Warna kode QR", s.qrStyle.fgColor) { v -> up { it.copy(qrStyle = it.qrStyle.copy(fgColor = v)) } }
