@@ -26,6 +26,7 @@ import com.natan.streambynatan.core.Graph
 import com.natan.streambynatan.data.AppSettings
 import com.natan.streambynatan.data.ScheduleItem
 import com.natan.streambynatan.data.SecureStore
+import com.natan.streambynatan.data.extraTargets
 import com.natan.streambynatan.ui.MainActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -80,7 +81,7 @@ object PreLiveCheck {
         val spoken: String get() = (if (ok) "Semua siap. " else "Ada yang perlu dicek. ") + lines.joinToString(". ") + if (ok) ". Silakan mulai live." else "."
     }
 
-    suspend fun run(context: Context, s: AppSettings): Result = withContext(Dispatchers.IO) {
+    suspend fun run(context: Context, s: AppSettings, duringLive: Boolean = false): Result = withContext(Dispatchers.IO) {
         val lines = mutableListOf<String>()
         var ok = true
         // internet
@@ -101,9 +102,31 @@ object PreLiveCheck {
         val g = Graph
         if (s.enableYouTube) lines += if (g.secure.get(SecureStore.YOUTUBE_KEY).isBlank()) { ok = false; "Stream key YouTube kosong" } else "Stream key YouTube ada"
         if (s.enableTikTok) lines += if (g.secure.get(SecureStore.TIKTOK_KEY).isBlank() || s.tiktokServer.isBlank()) { ok = false; "Server atau key TikTok kosong" } else "Stream key TikTok ada"
-        // mikrofon
-        val micOk = ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED && testMic()
-        lines += if (micOk) "Mikrofon berfungsi" else { ok = false; "Mikrofon tidak terdengar atau belum diizinkan" }
+        s.extraTargets().filter { it.enabled }.forEach { p ->
+            lines += if (p.server.isBlank() || g.secure.get(p.keyName).isBlank()) { ok = false; "Server atau key ${p.name} kosong" } else "Stream key ${p.name} ada"
+        }
+        // mikrofon (saat siaga mikrofon sedang dipakai perintah suara, jadi cukup cek izinnya)
+        val micPerm = ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        val micOk = micPerm && (duringLive || testMic())
+        lines += if (micOk) (if (duringLive) "Izin mikrofon ada" else "Mikrofon berfungsi") else { ok = false; "Mikrofon tidak terdengar atau belum diizinkan" }
+        // baterai & suhu
+        runCatching {
+            val bi = context.registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            val level = bi?.let { it.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) * 100 / it.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1) } ?: -1
+            val plugged = (bi?.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0
+            val temp = (bi?.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, -10) ?: -10) / 10f
+            if (level >= 0) lines += when {
+                level < 20 && !plugged -> { ok = false; "Baterai tinggal $level persen, sambungkan pengisi daya" }
+                plugged -> "Baterai $level persen, sedang diisi"
+                else -> "Baterai $level persen"
+            }
+            if (temp > 0) lines += when {
+                temp >= 43 -> { ok = false; "HP panas, ${temp.toInt()} derajat. Istirahatkan dulu atau lepas casing" }
+                temp >= 39 -> "HP agak hangat, ${temp.toInt()} derajat"
+                else -> "Suhu HP aman, ${temp.toInt()} derajat"
+            }
+        }
+        if (s.features.saweria && g.secure.get(SecureStore.SAWERIA_OVERLAY).isBlank()) lines += "Link Saweria belum diisi"
         // audio internal
         lines += if (Build.VERSION.SDK_INT >= 29) "Audio internal didukung, izinkan rekam layar saat mulai" else "Audio internal butuh Android 10 ke atas"
         // komentar

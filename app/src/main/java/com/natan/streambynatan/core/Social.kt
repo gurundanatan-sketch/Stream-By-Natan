@@ -330,14 +330,27 @@ class Social(private val context: Context) {
     // ------------------------------------------------------------------ kotak saran
     suspend fun sendFeedback(text: String, kind: String): String? = runCatching {
         val d = db ?: return "Firebase belum aktif."
-        d.collection("feedback").add(mapOf(
-            "uid" to (uid ?: ""), "name" to (_profile.value.name.ifBlank { Graph.firebase.displayName ?: "" }),
+        val me = uid ?: return "Masuk dengan akun Google dulu untuk mengirim saran."
+        val data = mapOf(
+            "uid" to me, "name" to (_profile.value.name.ifBlank { Graph.firebase.displayName ?: "" }),
             "email" to (Graph.firebase.email ?: ""), "text" to text.trim().take(2000), "kind" to kind,
             "version" to BuildConfig.VERSION_NAME, "device" to android.os.Build.MODEL,
             "at" to System.currentTimeMillis(), "read" to false,
-        )).await()
+        )
+        val batch = d.batch()
+        batch.set(d.collection("feedbackLimits").document(me), mapOf("last" to com.google.firebase.firestore.FieldValue.serverTimestamp()))
+        batch.set(d.collection("feedback").document(), data)
+        // aturan baru: saran + penanda waktu dikirim bersamaan; aturan lama (belum diperbarui) menolak penanda → kirim biasa
+        val ok = runCatching { batch.commit().await() }
+        if (ok.isFailure) {
+            val waited = runCatching { d.collection("feedbackLimits").document(me).get().await() }.isSuccess
+            if (waited) throw ok.exceptionOrNull()!!
+            d.collection("feedback").add(data).await()
+        }
         null
-    }.getOrElse { it.message }
+    }.getOrElse {
+        if (it.message.orEmpty().contains("PERMISSION_DENIED", true)) "Saran terlalu cepat. Tunggu 2 menit, lalu kirim lagi." else it.message
+    }
 
     data class Feedback(val id: String, val name: String, val email: String, val text: String, val kind: String, val version: String, val at: Long, val read: Boolean)
 

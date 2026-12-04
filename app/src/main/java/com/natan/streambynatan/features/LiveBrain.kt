@@ -19,6 +19,7 @@ import com.natan.streambynatan.data.FaqItem
 import com.natan.streambynatan.data.LiveSummary
 import com.natan.streambynatan.data.LoyalViewer
 import com.natan.streambynatan.data.SecureStore
+import com.natan.streambynatan.data.extraTargets
 import com.natan.streambynatan.live.LiveBus
 import com.natan.streambynatan.live.LiveEngine
 import com.natan.streambynatan.live.LiveEvent
@@ -80,6 +81,11 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
     private val reachedTargets = HashSet<String>()
     /** Nama penonton yang baru berkomentar (untuk tombol mute saat live). */
     val recentCommenters = java.util.Collections.synchronizedList(ArrayList<String>())
+    /** 50 komentar terakhir (sudah disaring), untuk "tampilkan komentar terakhir / dari X". */
+    private val recentComments = java.util.concurrent.ConcurrentLinkedDeque<LiveEvent.Comment>()
+    /** Penyaring spam: waktu komentar per penonton & isi terakhir. */
+    private val spamTimes = ConcurrentHashMap<String, ArrayDeque<Long>>()
+    private val spamLast = ConcurrentHashMap<String, Pair<String, Long>>()
 
     // ------------------------------------------------ suara
     private val transcript = StringBuilder()
@@ -135,6 +141,10 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
         loadScript()
         scope.launch { housekeepingLoop() }
         if (!standby) goLive()
+        else if (f.readinessVoice && !engine.practice) scope.launch {
+            kotlinx.coroutines.delay(4000)
+            if (!wentLive) g.tts.whisper(PreLiveCheck.run(context, s, duringLive = true).spoken.replace("Silakan mulai live.", "Ucapkan mulai live sekarang kalau sudah siap."))
+        }
     }
 
     /** Dipanggil saat siaran benar-benar dimulai (langsung, atau dari tombol Mulai live sekarang). */
@@ -145,6 +155,7 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
         val f = s.features
         if (f.notesWhisper && script != null) main.postDelayed({ whisperNextSentence() }, if (f.intro) s.intro.durationSec * 1000L + 1500 else 2000)
         connectChats()
+        if (f.startingSoon && !engine.practice) startStartingSoon()
         scope.launch { timerLoop() }
         scope.launch { announcementLoop() }
         extras.start()
@@ -206,6 +217,9 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
         stage.overlayText = if (f.overlayText) s.overlayText else ""
         stage.subtitleScale = s.subtitles.textSize
         if (!f.subtitles) stage.subtitle = ""
+        stage.brandOn = f.brandMark
+        stage.brandLow = s.enableTikTok && !engine.practice
+        stage.clockOn = f.clock
         engine.updateMicFx()
         g.mixer.musicGain = s.music.volume
     }
@@ -264,6 +278,7 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
                 sfx(s.giftSfx.bigSound)
                 if (f.thanksGift) thank(TextTools.fill(s.templates.superChat, "nama" to e.name, "jumlah" to e.amountText))
                 if (e.text.isNotBlank()) onComment(LiveEvent.Comment(e.platform, e.userId, e.name, e.text))
+                if (s.features.commentCard) showCommentCard(e.name, e.text.ifBlank { "Super Chat" }, e.platform.label, "💲 Super Chat ${e.amountText}", 10_000)
             }
             is LiveEvent.Member -> {
                 sfx(s.giftSfx.bigSound)
@@ -273,6 +288,12 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
                 LiveBus.stats { it.copy(donations = it.donations + e.amount) }
                 supporters.merge(e.name, e.amount / 100, Long::plus)
                 LiveBus.feed("💝 Saweria ${e.name}: ${e.amountText} ${e.message}")
+                if (f.donationCard) {
+                    // bunyi notifikasi ikut tersiar (terdengar penonton), lalu kartu muncul & dibacakan
+                    g.sounds.play("sfx_notif", maxOf(0.8f, s.giftSfx.volume), s.customSounds)
+                    val msg = if (f.profanityFilter) TextTools.censor(e.message, s.profanity).first else e.message
+                    showCommentCard(e.name, msg.ifBlank { "Terima kasih atas dukungannya!" }, "Saweria", "💝 Donasi ${e.amountText}", 12_000)
+                }
                 thank(TextTools.fill(s.templates.saweria, "nama" to e.name, "jumlah" to e.amountText, "pesan" to e.message))
             }
             is LiveEvent.Join -> greet(e.platform, e.userId, e.name, fromComment = false)
@@ -291,7 +312,13 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
         var text = raw.text.trim()
         if (text.isEmpty()) return
         if (f.profanityFilter) text = TextTools.censor(text, s.profanity).first
+        if (f.spamFilter) spamReason(raw.platform.name + ":" + raw.userId.ifBlank { raw.name }, text)?.let { why ->
+            LiveBus.feed("🚫 Disaring ($why) · ${raw.name}: ${text.take(60)}")
+            return
+        }
         val e = raw.copy(text = text)
+        recentComments.addLast(e)
+        while (recentComments.size > 50) recentComments.pollFirst()
         LiveBus.stats { it.copy(comments = it.comments + 1) }
         commentsBy.merge(e.name, 1, Int::plus)
         synchronized(recentCommenters) { recentCommenters.remove(e.name); recentCommenters.add(0, e.name); while (recentCommenters.size > 30) recentCommenters.removeAt(recentCommenters.size - 1) }
@@ -549,52 +576,163 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
         }
     }
 
-    private fun handleCommand(text: String): Boolean {
-        val n = TextTools.normalize(text)
-        for ((action, phrases) in s.voiceCommands) {
-            val hit = phrases.firstOrNull { p -> val k = TextTools.normalize(p); k.isNotEmpty() && n.contains(k) } ?: continue
-            when (action) {
-                "next_question" -> nextQuestion()
-                "repeat_question" -> repeatQuestion()
-                "hold_question" -> toggleHold()
-                "skip_question" -> skipQuestion()
-                "finish_question" -> finishQuestion()
-                "go_live" -> main.post { if (!engine.goLive()) g.tts.whisper(if (engine.standby) "Belum bisa mulai." else "Kamu sudah live.") }
-                "end_live" -> main.post { requestEndByVoice() }
-                "missed_summary" -> missedSummary()
-                "top_supporters" -> topSupporters()
-                "read_prayers" -> readNextPrayer()
-                "show_qr" -> showQr(true)
-                "hide_qr" -> showQr(false)
-                "show_offering" -> showOffering(true)
-                "hide_offering" -> showOffering(false)
-                "show_answer" -> showFaqAnswer()
-                "hide_overlay" -> hideOverlays()
-                "next_point" -> nextPoint()
-                "camera_front" -> engine.switchFrontBack(true)
-                "camera_back" -> engine.switchFrontBack(false)
-                "switch_camera" -> {
-                    val rest = n.substringAfter(TextTools.normalize(hit)).trim()
-                    if (rest.isBlank() || !engine.switchTo(rest)) g.tts.whisper("Kamera $rest tidak ditemukan.")
-                }
-                "mic_off" -> engine.setMic(false)
-                "mic_on" -> engine.setMic(true)
-                "poll_result" -> finishPoll()
-                "live_time" -> announceTime()
-                "music_toggle" -> if (g.sounds.musicPlaying) g.sounds.stopMusic() else g.sounds.startMusic(s.music.trackId, s.music.customPath, true)
-                "pause_screen" -> engine.setPaused(true)
-                "resume_screen" -> engine.setPaused(false)
-                "giveaway_draw" -> extras.drawWinner()
-                "quiz_next" -> extras.nextQuiz()
-                "next_song" -> extras.nextSong()
-                "rundown_next" -> extras.nextRundown()
-                else -> continue
-            }
-            return true
+    // ================================================================ kartu komentar & saringan
+    /** Alasan komentar disaring (link, judi/promosi, banjir komentar, pengulangan), atau null kalau aman. */
+    private fun spamReason(who: String, text: String): String? {
+        val lower = text.lowercase()
+        if (Regex("(https?://|www\\.|\\b[a-z0-9-]+\\.(com|net|org|xyz|id|co|io|me|ly|vip|site|online|top|link|asia|bet)\\b|bit\\.ly|t\\.me/|wa\\.me/)").containsMatchIn(lower)) return "link"
+        val words = " " + TextTools.normalize(text) + " "
+        if (s.blockedWords.any { w -> val k = TextTools.normalize(w); k.isNotEmpty() && words.contains(" $k ") }) return "kata terlarang"
+        val now = System.currentTimeMillis()
+        val times = spamTimes.getOrPut(who) { ArrayDeque() }
+        synchronized(times) {
+            times.addLast(now)
+            while (times.isNotEmpty() && now - times.first() > 10_000) times.removeFirst()
+            if (times.size > 5) return "terlalu cepat"
         }
-        // kalimat perintah FAQ yang bisa diatur sendiri
-        if (s.faqCommandPhrases.any { n.contains(TextTools.normalize(it)) }) { showFaqAnswer(); return true }
-        return false
+        val last = spamLast[who]
+        spamLast[who] = lower to now
+        if (last != null && last.first == lower && now - last.second < 60_000) return "diulang"
+        if (Regex("(.)\\1{9,}").containsMatchIn(lower)) return "huruf diulang"
+        return null
+    }
+
+    /** Menampilkan kartu komentar putih khas Natara di layar siaran. */
+    fun showCommentCard(name: String, text: String, platform: String, label: String = "", durationMs: Long = 10_000) {
+        stage.show(COMMENT_CARD, com.natan.streambynatan.overlay.CommentCardItem(name, text.take(220), platform, label), durationMs)
+    }
+
+    fun showLastComment() {
+        val c = recentComments.peekLast() ?: run { g.tts.whisper("Belum ada komentar."); return }
+        showCommentCard(c.name, c.text, c.platform.label)
+        g.tts.whisper("Komentar ${c.name} ditampilkan.")
+    }
+
+    fun hideCommentCard() { stage.hide(COMMENT_CARD) }
+
+    private fun showCommentFrom(nameSpoken: String) {
+        if (nameSpoken.isBlank()) { g.tts.whisper("Sebutkan nama penontonnya. Misalnya: tampilkan komentar dari Budi."); return }
+        val want = TextTools.normalize(nameSpoken)
+        val wantWords = want.split(' ').filter { it.isNotBlank() }
+        val c = recentComments.descendingIterator().asSequence().firstOrNull { cm ->
+            val n = TextTools.normalize(cm.name)
+            n.contains(want) || want.contains(n) || wantWords.any { w -> w.length >= 3 && n.split(' ').any { it.startsWith(w) || w.startsWith(it) && it.length >= 3 } }
+        }
+        if (c == null) { g.tts.whisper("Komentar dari $nameSpoken tidak ditemukan."); return }
+        showCommentCard(c.name, c.text, c.platform.label)
+        g.tts.whisper("Komentar ${c.name} ditampilkan.")
+    }
+
+    // ================================================================ Segera Dimulai
+    fun startStartingSoon() {
+        val cfg = s.startingSoon
+        val ms = cfg.minutes.coerceIn(1, 30) * 60_000L
+        stage.show(STARTING_SOON, com.natan.streambynatan.overlay.StartingSoonItem(cfg.title, cfg.subtitle, System.currentTimeMillis() + ms, stage.logo))
+        main.removeCallbacks(startingSoonEnd)
+        main.postDelayed(startingSoonEnd, ms)
+        g.tts.whisper("Layar Segera Dimulai tampil ${cfg.minutes} menit. Ucapkan lewati hitung mundur kalau mau langsung mulai.")
+    }
+
+    private val startingSoonEnd = Runnable { endStartingSoon() }
+
+    fun endStartingSoon() {
+        main.removeCallbacks(startingSoonEnd)
+        if (!stage.isShowing(STARTING_SOON)) return
+        stage.hide(STARTING_SOON)
+        g.tts.whisper("Hitung mundur selesai. Kamera tampil.")
+    }
+
+    /** Pengenal sering memotong satu kalimat jadi beberapa hasil; perintah yang sama tidak dijalankan dua kali dalam 2,5 detik. */
+    private var lastCmd = ""
+    private var lastCmdAt = 0L
+
+    private fun handleCommand(text: String): Boolean {
+        val spoken = TextTools.voiceNormalize(text)
+        if (spoken.isEmpty()) return false
+        // cari kalimat perintah yang paling panjang & cocok (supaya "lewati hitung mundur" tidak dianggap "lewati")
+        var bestAction = ""; var bestEnd = -1; var bestLen = 0
+        for ((action, phrases) in s.voiceCommands) for (p in phrases) {
+            val words = TextTools.voiceNormalize(p)
+            if (words.size <= bestLen) continue
+            val end = TextTools.voiceFind(spoken, words)
+            if (end >= 0) { bestAction = action; bestEnd = end; bestLen = words.size }
+        }
+        if (bestAction.isEmpty()) {
+            // kalimat perintah FAQ yang bisa diatur sendiri
+            if (s.faqCommandPhrases.any { TextTools.voiceFind(spoken, TextTools.voiceNormalize(it)) >= 0 }) { showFaqAnswer(); return true }
+            return false
+        }
+        val now = System.currentTimeMillis()
+        if (bestAction == lastCmd && now - lastCmdAt < 2500) return true
+        lastCmd = bestAction; lastCmdAt = now
+        val rest = spoken.drop(bestEnd).joinToString(" ").trim()
+        runCommand(bestAction, rest)
+        return true
+    }
+
+    /** Menjalankan satu aksi perintah suara + konfirmasi suara pelan ke host (tidak terdengar penonton). */
+    private fun runCommand(action: String, rest: String) {
+        fun ok(msg: String) = g.tts.whisper(msg)
+        when (action) {
+            "next_question" -> nextQuestion()
+            "repeat_question" -> repeatQuestion()
+            "hold_question" -> toggleHold()
+            "skip_question" -> skipQuestion()
+            "finish_question" -> finishQuestion()
+            "go_live" -> main.post { if (!engine.goLive()) ok(if (engine.standby) "Belum bisa mulai." else "Kamu sudah live.") }
+            "end_live" -> main.post { requestEndByVoice() }
+            "missed_summary" -> missedSummary()
+            "top_supporters" -> topSupporters()
+            "read_prayers" -> readNextPrayer()
+            "show_qr" -> { showQr(true); ok("Kode QR ditampilkan.") }
+            "hide_qr" -> { showQr(false); ok("Kode QR ditutup.") }
+            "show_offering" -> { showOffering(true); ok("Info persembahan ditampilkan.") }
+            "hide_offering" -> { showOffering(false); ok("Info persembahan ditutup.") }
+            "show_answer" -> showFaqAnswer()
+            "hide_overlay" -> { hideOverlays(); ok("Tampilan ditutup.") }
+            "next_point" -> nextPoint()
+            "camera_front" -> { engine.switchFrontBack(true); ok("Kamera depan.") }
+            "camera_back" -> { engine.switchFrontBack(false); ok("Kamera belakang.") }
+            "switch_camera" -> if (rest.isNotBlank() && engine.switchTo(rest)) ok("Pindah ke $rest.") else ok(if (rest.isBlank()) "Sebutkan nama kameranya." else "Kamera $rest tidak ditemukan.")
+            "mic_off" -> { engine.setMic(false); ok("Mikrofon dimatikan. Perintah suara tetap aktif.") }
+            "mic_on" -> { engine.setMic(true); ok("Mikrofon menyala.") }
+            "poll_result" -> finishPoll()
+            "live_time" -> announceTime()
+            "live_status" -> speakLiveStatus()
+            "music_toggle" -> if (g.sounds.musicPlaying) { g.sounds.stopMusic(); ok("Musik dihentikan.") } else { g.sounds.startMusic(s.music.trackId, s.music.customPath, true); ok("Musik diputar.") }
+            "pause_screen" -> { engine.setPaused(true); ok("Layar dijeda.") }
+            "resume_screen" -> { engine.setPaused(false); ok("Layar dibuka lagi.") }
+            "giveaway_draw" -> extras.drawWinner()
+            "quiz_next" -> extras.nextQuiz()
+            "next_song" -> extras.nextSong()
+            "rundown_next" -> extras.nextRundown()
+            "show_last_comment" -> showLastComment()
+            "show_comment_from" -> showCommentFrom(rest)
+            "hide_comment" -> { stage.hide(COMMENT_CARD); ok("Komentar ditutup.") }
+            "skip_countdown" -> if (stage.isShowing(STARTING_SOON)) { endStartingSoon(); ok("Hitung mundur dilewati.") } else ok("Tidak ada hitung mundur.")
+            "readiness" -> { ok("Memeriksa kesiapan."); scope.launch { g.tts.whisper(PreLiveCheck.run(context, s, duringLive = true).spoken) } }
+            else -> ok("Perintah belum dikenal.")
+        }
+    }
+
+    /** "Status live": durasi, penonton per platform, sambungan, baterai, suhu. */
+    private fun speakLiveStatus() {
+        val st = LiveBus.stats.value
+        val parts = mutableListOf<String>()
+        if (engine.standby) parts += "Masih siaga, belum tersiar."
+        else parts += "Sudah live ${(System.currentTimeMillis() - startedAt) / 60000} menit."
+        if (s.enableTikTok) parts += "TikTok ${st.viewersTikTok} penonton, ${st.tiktokState}."
+        if (s.enableYouTube) parts += "YouTube ${st.viewersYouTube} penonton, ${st.youtubeState}."
+        st.extraStates.forEach { (id, state) -> parts += "${s.extraTargets().firstOrNull { it.id == id }?.name ?: id} $state." }
+        parts += "Internet ${st.network.lowercase()}."
+        if (st.battery >= 0) parts += "Baterai ${st.battery} persen."
+        if (st.temperatureC > 0) parts += "Suhu ${st.temperatureC.toInt()} derajat" + when {
+            st.temperatureC >= 45 -> ", panas sekali."
+            st.temperatureC >= 40 -> ", agak panas."
+            else -> ", aman."
+        }
+        if (!st.micOn) parts += "Mikrofon sedang mati."
+        g.tts.whisper(parts.joinToString(" "))
     }
 
     private fun loadScript() {
@@ -818,3 +956,6 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
         }
     }
 }
+
+private const val COMMENT_CARD = "comment_card"
+private const val STARTING_SOON = "full_starting_soon"

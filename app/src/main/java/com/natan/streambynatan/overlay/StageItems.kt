@@ -285,3 +285,159 @@ internal fun drawAutoFull(c: Canvas, b: android.graphics.Bitmap, w: Int, h: Int,
     p.color = Color.WHITE // alfa penuh supaya gambar tidak transparan
     c.drawBitmap(b, null, dst, p)
 }
+
+/**
+ * Kartu komentar di layar siaran: latar putih dengan tepi bercahaya khas Natara (sian → ungu → merah muda),
+ * avatar huruf depan, lencana platform, nama, isi komentar, dan label hadiah/donasi.
+ */
+class CommentCardItem(
+    private val name: String,
+    private val text: String,
+    private val platform: String,
+    private val label: String = "",
+    private val avatar: Bitmap? = null,
+) : StageView.Item() {
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val namePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF0B1022.toInt(); typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD) }
+    private val bodyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF1C2340.toInt(); typeface = Typeface.SANS_SERIF }
+    private val badgePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; typeface = Typeface.DEFAULT_BOLD }
+    private val labelPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; typeface = Typeface.DEFAULT_BOLD }
+    private val initialPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; typeface = Typeface.DEFAULT_BOLD; textAlign = Paint.Align.CENTER }
+
+    private fun badgeColor(): Int = when (platform.lowercase()) {
+        "tiktok" -> 0xFF111111.toInt()
+        "youtube" -> 0xFFE62117.toInt()
+        "saweria" -> 0xFFF5A623.toInt()
+        "facebook" -> 0xFF1877F2.toInt()
+        else -> 0xFF8B5CFF.toInt()
+    }
+
+    override fun draw(c: Canvas, w: Int, h: Int, elapsedMs: Long) {
+        val unit = minOf(w, h)
+        val cardW = if (w <= h) w * 0.86f else w * 0.5f
+        val left = (w - cardW) / 2f
+        val pad = unit * 0.035f
+        val av = unit * 0.11f
+        namePaint.textSize = unit * 0.04f
+        bodyPaint.textSize = unit * 0.042f
+        badgePaint.textSize = unit * 0.026f
+        labelPaint.textSize = unit * 0.03f
+        val textW = (cardW - pad * 3 - av).toInt()
+        val body = StageView.layout(text, bodyPaint, textW, Layout.Alignment.ALIGN_NORMAL, 4)
+        val labelH = if (label.isNotBlank()) labelPaint.textSize * 1.9f + pad * 0.4f else 0f
+        val cardH = pad * 2 + maxOf(av, namePaint.textSize * 1.5f + body.height) + labelH
+        val top = h * 0.60f - cardH / 2f
+        val r = RectF(left, top, left + cardW, top + cardH)
+        val radius = unit * 0.045f
+
+        // cahaya lembut di sekeliling kartu (berdenyut pelan)
+        val pulse = 0.65f + 0.35f * kotlin.math.sin(elapsedMs / 450.0).toFloat()
+        val glow = android.graphics.LinearGradient(r.left, r.top, r.right, r.bottom,
+            intArrayOf(0xFF22E5FF.toInt(), 0xFF8B5CFF.toInt(), 0xFFFF3DA8.toInt()), null, android.graphics.Shader.TileMode.CLAMP)
+        for (i in 3 downTo 1) {
+            p.shader = glow; p.alpha = (40 * pulse / i).toInt()
+            val e = unit * 0.012f * i
+            c.drawRoundRect(RectF(r.left - e, r.top - e, r.right + e, r.bottom + e), radius + e, radius + e, p)
+        }
+        // bayangan
+        p.shader = null; p.color = 0x33000000
+        c.drawRoundRect(RectF(r.left, r.top + unit * 0.012f, r.right, r.bottom + unit * 0.012f), radius, radius, p)
+        // tepi bergradien + isi putih
+        p.shader = glow; p.alpha = 255
+        c.drawRoundRect(r, radius, radius, p)
+        p.shader = null; p.color = Color.WHITE
+        val b = unit * 0.007f
+        c.drawRoundRect(RectF(r.left + b, r.top + b, r.right - b, r.bottom - b), radius - b, radius - b, p)
+
+        // avatar
+        val cx = r.left + pad + av / 2f; val cy = r.top + pad + av / 2f
+        if (avatar != null && !avatar.isRecycled) {
+            val save = c.save()
+            val path = android.graphics.Path().apply { addCircle(cx, cy, av / 2f, android.graphics.Path.Direction.CW) }
+            c.clipPath(path)
+            c.drawBitmap(avatar, null, RectF(cx - av / 2f, cy - av / 2f, cx + av / 2f, cy + av / 2f), null)
+            c.restoreToCount(save)
+        } else {
+            p.shader = android.graphics.LinearGradient(cx - av / 2f, cy - av / 2f, cx + av / 2f, cy + av / 2f, 0xFF22E5FF.toInt(), 0xFFFF3DA8.toInt(), android.graphics.Shader.TileMode.CLAMP)
+            c.drawCircle(cx, cy, av / 2f, p); p.shader = null
+            initialPaint.textSize = av * 0.45f
+            val initial = name.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "?"
+            c.drawText(initial, cx, cy + initialPaint.textSize * 0.36f, initialPaint)
+        }
+
+        // nama + lencana platform
+        val tx = r.left + pad * 2 + av
+        var ty = r.top + pad + namePaint.textSize
+        val shownName = android.text.TextUtils.ellipsize(name, namePaint, textW * 0.62f, android.text.TextUtils.TruncateAt.END).toString()
+        c.drawText(shownName, tx, ty, namePaint)
+        val badge = platform.ifBlank { "Live" }
+        val bx = tx + namePaint.measureText(shownName) + pad * 0.6f
+        val bw = badgePaint.measureText(badge) + pad
+        val bh = badgePaint.textSize * 1.55f
+        p.color = badgeColor()
+        c.drawRoundRect(RectF(bx, ty - bh * 0.85f, bx + bw, ty + bh * 0.15f), bh / 2, bh / 2, p)
+        c.drawText(badge, bx + pad / 2, ty - bh * 0.85f + badgePaint.textSize * 1.12f, badgePaint)
+        ty += namePaint.textSize * 0.45f
+        c.save(); c.translate(tx, ty); body.draw(c); c.restore()
+
+        // label hadiah / donasi
+        if (label.isNotBlank()) {
+            val lw = labelPaint.measureText(label) + pad * 1.4f
+            val lh = labelPaint.textSize * 1.7f
+            val ly = r.bottom - pad - lh
+            p.shader = android.graphics.LinearGradient(tx, 0f, tx + lw, 0f, 0xFF8B5CFF.toInt(), 0xFFFF3DA8.toInt(), android.graphics.Shader.TileMode.CLAMP)
+            c.drawRoundRect(RectF(tx, ly, tx + lw, ly + lh), lh / 2, lh / 2, p); p.shader = null
+            c.drawText(label, tx + pad * 0.7f, ly + labelPaint.textSize * 1.2f, labelPaint)
+        }
+    }
+}
+
+/** Layar "Segera Dimulai" dengan hitung mundur, lalu otomatis pindah ke kamera. */
+class StartingSoonItem(
+    private val title: String,
+    private val subtitle: String,
+    private val endsAt: Long,
+    private val logo: Bitmap?,
+) : StageView.Item(fullScreen = true) {
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val big = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD); textAlign = Paint.Align.CENTER; letterSpacing = 0.08f }
+    private val clock = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD); textAlign = Paint.Align.CENTER }
+    private val small = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFA6B0CF.toInt(); typeface = Typeface.SANS_SERIF }
+
+    override fun draw(c: Canvas, w: Int, h: Int, elapsedMs: Long) {
+        val unit = minOf(w, h)
+        val t = elapsedMs / 1000f
+        p.shader = android.graphics.LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), 0xFF070A14.toInt(), 0xFF151C36.toInt(), android.graphics.Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p); p.shader = null
+        // cahaya bergerak
+        fun blob(color: Int, x: Float, y: Float, r: Float) {
+            p.shader = android.graphics.RadialGradient(x, y, r.coerceAtLeast(1f), color, 0x00000000, android.graphics.Shader.TileMode.CLAMP)
+            c.drawCircle(x, y, r, p); p.shader = null
+        }
+        blob(0x5522E5FF, w * (0.25f + 0.1f * kotlin.math.cos(t * 0.3f)), h * 0.3f, unit * 0.8f)
+        blob(0x558B5CFF, w * (0.75f + 0.1f * kotlin.math.sin(t * 0.25f)), h * 0.55f, unit * 0.75f)
+        blob(0x44FF3DA8, w * 0.45f, h * (0.85f + 0.04f * kotlin.math.sin(t * 0.4f)), unit * 0.7f)
+
+        var y = h * 0.3f
+        if (logo != null && !logo.isRecycled) {
+            val s = unit * 0.2f
+            c.drawBitmap(logo, null, RectF(w / 2f - s / 2, y - s, w / 2f + s / 2, y), null)
+            y += unit * 0.08f
+        }
+        big.textSize = unit * 0.085f
+        val l = StageView.layout(title, big.apply { textAlign = Paint.Align.LEFT }, (w * 0.9f).toInt(), Layout.Alignment.ALIGN_CENTER, 2)
+        c.save(); c.translate(w * 0.05f, y); l.draw(c); c.restore()
+        y += l.height + unit * 0.06f
+        val left = ((endsAt - System.currentTimeMillis()) / 1000L).coerceAtLeast(0)
+        clock.textSize = unit * 0.16f
+        clock.shader = android.graphics.LinearGradient(w * 0.3f, 0f, w * 0.7f, 0f, intArrayOf(0xFF22E5FF.toInt(), 0xFF8B5CFF.toInt(), 0xFFFF3DA8.toInt()), null, android.graphics.Shader.TileMode.CLAMP)
+        c.drawText(String.format("%02d:%02d", left / 60, left % 60), w / 2f, y + clock.textSize, clock)
+        clock.shader = null
+        y += clock.textSize + unit * 0.06f
+        if (subtitle.isNotBlank()) {
+            small.textSize = unit * 0.04f
+            val sl = StageView.layout(subtitle, small, (w * 0.84f).toInt(), Layout.Alignment.ALIGN_CENTER, 3)
+            c.save(); c.translate(w * 0.08f, y); sl.draw(c); c.restore()
+        }
+    }
+}

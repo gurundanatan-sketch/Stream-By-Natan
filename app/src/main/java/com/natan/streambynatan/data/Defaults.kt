@@ -87,6 +87,19 @@ object Defaults {
         "quiz_next" to listOf("kuis berikutnya", "pertanyaan kuis"),
         "next_song" to listOf("lagu berikutnya", "permintaan lagu"),
         "rundown_next" to listOf("acara berikutnya", "lanjut acara"),
+        "live_status" to listOf("status live", "laporan live", "kondisi live"),
+        "show_last_comment" to listOf("tampilkan komentar terakhir", "tampilkan komentar"),
+        "show_comment_from" to listOf("tampilkan komentar dari"),
+        "hide_comment" to listOf("tutup komentar"),
+        "skip_countdown" to listOf("lewati hitung mundur", "tutup segera dimulai"),
+        "readiness" to listOf("cek kesiapan", "periksa kesiapan"),
+    )
+
+    /** Saringan komentar: kata judi online & promosi (bisa diubah di Pengaturan). */
+    val blockedWords: List<String> = listOf(
+        "slot", "gacor", "maxwin", "judi", "togel", "toto", "casino", "kasino", "zeus", "scatter", "deposit", "depo",
+        "wd cepat", "rtp", "bonus new member", "situs", "link alternatif", "pragmatic", "olympus", "jp paus",
+        "pinjol", "pinjaman cepat", "investasi pasti", "cuan pasti", "follow balik", "f4f", "sub4sub",
     )
 
     /** Platform tambahan. Stream key masing-masing disimpan terenkripsi dengan nama "key_<id>". */

@@ -63,10 +63,27 @@ class App : Application() {
         CrashReporter.install(this)
         val proc = if (android.os.Build.VERSION.SDK_INT >= 28) android.app.Application.getProcessName() else ""
         if (proc.endsWith(":crash")) return
+        installAppCheck()
         Graph.init(this)
         Graph.firebase.init()
         if (Graph.firebase.uid != null) Graph.social.onSignedIn()
     }
+}
+
+/**
+ * Firebase App Check: setiap permintaan ke Firebase membawa "kartu identitas" dari Google Play Integrity,
+ * yang membuktikan permintaan datang dari aplikasi asli (ditandatangani kunci Natara Studio Live) di HP sungguhan.
+ * Harus dipasang sebelum Firebase lain dipakai. Aman kalau Firebase belum diatur.
+ */
+private fun Application.installAppCheck() {
+    if (!com.natan.streambynatan.BuildConfig.HAS_FIREBASE) return
+    runCatching {
+        if (com.google.firebase.FirebaseApp.getApps(this).isEmpty()) com.google.firebase.FirebaseApp.initializeApp(this)
+        val appCheck = com.google.firebase.appcheck.FirebaseAppCheck.getInstance()
+        appCheck.installAppCheckProviderFactory(
+            com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory.getInstance())
+        appCheck.setTokenAutoRefreshEnabled(true)
+    }.onFailure { android.util.Log.w("AppCheck", "App Check belum aktif: $it") }
 }
 
 fun Context.str(id: Int) = getString(id)

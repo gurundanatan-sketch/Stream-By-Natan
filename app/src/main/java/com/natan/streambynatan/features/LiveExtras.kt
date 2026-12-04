@@ -399,6 +399,14 @@ class LiveExtras(private val context: Context, private val engine: LiveEngine, p
                     if (temp >= s.temperatureWarnC && !tempWarned) { tempWarned = true; cue("battery_low", "HP mulai panas, ${temp.toInt()} derajat. Coba turunkan kualitas video.") }
                     if (temp in 0f..(s.temperatureWarnC - 3f)) tempWarned = false
                 }
+                // hemat panas otomatis: suhu baterai tinggi atau Android melaporkan panas berat
+                if (f.heatSaver) {
+                    val thermal = if (android.os.Build.VERSION.SDK_INT >= 29)
+                        runCatching { context.getSystemService(android.os.PowerManager::class.java).currentThermalStatus }.getOrDefault(0) else 0
+                    val hot = temp >= 43f || thermal >= android.os.PowerManager.THERMAL_STATUS_SEVERE
+                    val cool = (temp in 0f..39.5f) && thermal < android.os.PowerManager.THERMAL_STATUS_MODERATE
+                    if (hot) engine.setHeatSaving(true) else if (cool) engine.setHeatSaving(false)
+                }
             }
             // susunan acara
             if (f.rundown && rundownIndex in s.rundown.indices) {

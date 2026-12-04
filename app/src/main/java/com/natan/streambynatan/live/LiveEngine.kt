@@ -228,6 +228,9 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
             micOn = true, shareAudioOn = audioSource is MixAudioSource) }
         if (!standby && s.features.intro) playCinematic(intro = true) {}
         watchNetwork()
+        // Siaga: belum ada audio siaran → pengenal suara mendengar lewat mikrofonnya sendiri
+        g.speech.useOwnMic(standby)
+        if (!standby) syncSpeechSource()
         brain.start(standby)
         if (!standby) main.postDelayed(assistantTick, 5000)
         else g.tts.whisper("Siaga. Belum tersiar. Tekan Mulai live sekarang di menu Alat kalau sudah siap.")
@@ -243,8 +246,17 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
         g.tts.whisper("Menyambung ke semua platform. Kamu mulai live.")
         if (s.features.intro) playCinematic(intro = true) {}
         brain.goLive()
+        syncSpeechSource()
         main.postDelayed(assistantTick, 5000)
         return true
+    }
+
+    /** Setelah siaran/rekaman berjalan, perintah suara pindah ke audio siaran (tidak berebut mikrofon). */
+    private fun syncSpeechSource() {
+        main.postDelayed({
+            if (stopping) return@postDelayed
+            g.speech.useOwnMic(!(stream.isStreaming || stream.isRecording))
+        }, 2500)
     }
 
     /** Mulai rekaman dan siaran ke semua platform yang dinyalakan. */
@@ -365,6 +377,18 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
 
     // ---------------------------------------------------------------- kualitas & filter
     private var currentBitrate = 2500
+
+    /** Mode hemat panas: bitrate diturunkan ke 60% saat HP panas, dikembalikan saat dingin lagi. */
+    @Volatile var heatSaving = false; private set
+    fun setHeatSaving(on: Boolean) {
+        if (on == heatSaving || !this::stream.isInitialized) return
+        heatSaving = on
+        val target = if (on) (currentBitrate * 0.6f).toInt() else currentBitrate
+        bitrateAdapter.setMaxBitrate(target * 1000)
+        runCatching { stream.setVideoBitrateOnFly(target * 1000) }
+        g.tts.whisper(if (on) "HP panas. Mode hemat panas aktif, kualitas video diturunkan sedikit supaya live tetap lancar."
+            else "Suhu HP sudah turun. Kualitas video kembali normal.")
+    }
 
     /** Kualitas video pilihan: 480p, 720p, 1080p, atau otomatis (turun sendiri saat internet lemah). */
     private fun qualityConfig(s: AppSettings): com.natan.streambynatan.data.VideoConfig {

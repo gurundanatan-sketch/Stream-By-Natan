@@ -104,7 +104,6 @@ private fun GoLivePanel(activity: MainActivity, openAccount: (String) -> Unit) {
     val unread by Graph.social.unreadFeedback.collectAsState()
     var mode by remember { mutableStateOf(LiveMode.CAMERA) }
     var practice by remember { mutableStateOf(false) }
-    var internalAudio by remember { mutableStateOf(false) }
     var more by remember { mutableStateOf(false) }
     var checking by remember { mutableStateOf(false) }
     var checkResult by remember { mutableStateOf<String?>(null) }
@@ -208,7 +207,7 @@ private fun GoLivePanel(activity: MainActivity, openAccount: (String) -> Unit) {
                     createYouTubeBroadcast(activity, yt)?.let { activity.message.value = "$it Live tetap dimulai dengan stream key terakhir." }
                 }
                 if (landscape) delay(700)
-                activity.startLive(mode, practice, internalAudio || mode == LiveMode.SCREEN)
+                activity.startLive(mode, practice, true) // audio internal selalu ikut tersiar
                 // kalau live batal dimulai (izin ditolak), kembalikan layar tegak
                 delay(20_000)
                 if (!LiveBus.stats.value.isLive) activity.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
@@ -224,7 +223,7 @@ private fun GoLivePanel(activity: MainActivity, openAccount: (String) -> Unit) {
                     "Mulai live hanya membuka layar live. Siaran ke semua platform baru dimulai setelah kamu menekan Mulai live sekarang (menu Alat, atau tombol di atas jendela mengambang saat berbagi layar).") { v ->
                     Graph.settings.update { it.copy(features = it.features.copy(standbyStart = v)) }
                 }
-                if (mode != LiveMode.SCREEN) SwitchRow("Sertakan audio internal", internalAudio, "Suara aplikasi lain, tamu, dan Saweria ikut tersiar (butuh izin rekam layar)") { internalAudio = it }
+                Text("Audio internal selalu ikut tersiar: suara aplikasi lain, tamu, dan Saweria. Saat mulai live, izinkan rekam layar supaya suaranya masuk.", color = Neon.Muted)
                 ChoiceRow("Kualitas video", listOf("480" to "480p", "720" to "720p", "1080" to "1080p", "auto" to "Otomatis"), settings.quality) { q -> Graph.settings.update { it.copy(quality = q) } }
             }
             GuestPanel(activity)
@@ -598,7 +597,7 @@ private fun ShareSheet(activity: MainActivity) {
 
 // =========================================================================== Sempurnakan
 /** Tab terakhir yang dibuka di Sempurnakan (diingat selama aplikasi terbuka). */
-private var enhanceTab by mutableStateOf("filter")
+private var enhanceTab by mutableStateOf("")
 
 /** Gambar kecil pratinjau untuk kotak pilihan latar & filter (dibuat sekali, di latar belakang). */
 private object EnhanceThumbs {
@@ -679,6 +678,30 @@ private fun <T> TileGrid(items: List<T>, columns: Int = 4, tile: @Composable (T,
     }
 }
 
+/** Kotak kategori Sempurnakan (ikon besar + nama). */
+@Composable
+private fun CategoryTile(label: String, icon: ImageVector, position: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Column(
+        modifier
+            .clip(RoundedCornerShape(18.dp))
+            .background(Neon.Glass)
+            .border(1.dp, Neon.Line, RoundedCornerShape(18.dp))
+            .clickable(role = Role.Button, onClickLabel = "buka $label", onClick = onClick)
+            .semantics(mergeDescendants = true) { contentDescription = "$label, $position" }
+            .heightIn(min = 96.dp)
+            .padding(vertical = 14.dp, horizontal = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Box(Modifier.size(46.dp).clip(CircleShape).background(Neon.brand), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = Color.White, modifier = Modifier.size(26.dp))
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(label, style = MaterialTheme.typography.labelLarge, color = Neon.Text, maxLines = 2,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+    }
+}
+
 @Composable
 private fun EnhanceSheet(activity: MainActivity) {
     val s by Graph.settings.state.collectAsState()
@@ -686,42 +709,38 @@ private fun EnhanceSheet(activity: MainActivity) {
     val extras = runCatching { engine?.brain?.extras }.getOrNull()
     fun upd(block: (com.natan.streambynatan.data.AppSettings) -> com.natan.streambynatan.data.AppSettings) = Graph.settings.update(block)
     LaunchedEffect(Unit) { EnhanceThumbs.load() }
+    // setiap kali Sempurnakan dibuka lagi, mulai dari kotak 9 kategori
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { enhanceTab = "" } }
 
-    // ---------------- deretan tab di atas (seperti TikTok)
+    // ---------------- 9 kategori: 3 di atas, 3 di tengah, 3 di bawah. Ketuk untuk membuka semua pilihannya.
     val tabs = listOf(
         Triple("filter", "Filter", Icons.Filled.FilterVintage),
         Triple("kecantikan", "Kecantikan", Icons.Filled.Face),
         Triple("latar", "Latar", Icons.Filled.Wallpaper),
         Triple("overlay", "Overlay", Icons.Filled.Layers),
         Triple("tema", "Tema", Icons.Filled.Collections),
-        Triple("teks", "Teks", Icons.Filled.TextFields),
+        Triple("teks", "Layar & teks", Icons.Filled.TextFields),
         Triple("efek", "Efek suara", Icons.Filled.Campaign),
         Triple("mic", "Mikrofon", Icons.Filled.GraphicEq),
         Triple("musik", "Musik", Icons.Filled.MusicNote),
     )
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        tabs.forEachIndexed { i, (id, label, icon) ->
-            val on = enhanceTab == id
-            Row(
-                Modifier.clip(RoundedCornerShape(50)).background(if (on) Neon.Pink else Neon.Glass)
-                    .border(1.dp, if (on) Neon.Pink else Neon.Line, RoundedCornerShape(50))
-                    .clickable(role = Role.Tab, onClickLabel = "buka $label") { enhanceTab = id }
-                    .semantics(mergeDescendants = true) {
-                        contentDescription = "$label, tab ${i + 1} dari ${tabs.size}"
-                        selected = on
-                    }
-                    .heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(icon, null, tint = Color.White, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(label, color = Color.White, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+    if (enhanceTab.isEmpty() || tabs.none { it.first == enhanceTab }) {
+        Text("Pilih kategori. Ada 9 kotak: 3 baris, masing-masing 3 kotak.", color = Neon.Muted)
+        tabs.chunked(3).forEachIndexed { row, items ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items.forEachIndexed { col, (id, label, icon) ->
+                    CategoryTile(label, icon, "baris ${row + 1}, kotak ${col + 1}", Modifier.weight(1f)) { enhanceTab = id }
+                }
             }
         }
+        return
     }
+    val current = tabs.first { it.first == enhanceTab }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        GhostButton("Kembali ke semua kategori", Modifier.weight(1f), Icons.Filled.ArrowBack) { enhanceTab = "" }
+    }
+    Text(current.second, style = MaterialTheme.typography.titleLarge, color = Neon.Text,
+        modifier = Modifier.semantics { heading() })
 
     when (enhanceTab) {
         // ---------------- filter: kotak bergambar, langsung terpasang saat diketuk
@@ -823,6 +842,21 @@ private fun EnhanceSheet(activity: MainActivity) {
             SliderRow("Ukuran teks", s.screenText.size, 0.5f..2.5f) { v -> upd { it.copy(screenText = it.screenText.copy(size = v)) } }
             ColorRow("Warna teks", s.screenText.color) { v -> upd { it.copy(screenText = it.screenText.copy(color = v)) } }
             SwitchRow("Latar gelap di belakang teks", s.screenText.background) { v -> upd { it.copy(screenText = it.screenText.copy(background = v)) } }
+            SectionTitle("Tampilan siaran")
+            fun feat2(block: (com.natan.streambynatan.data.FeatureToggles) -> com.natan.streambynatan.data.FeatureToggles) {
+                upd { it.copy(features = block(it.features)) }; runCatching { engine?.brain?.applyStageSettings() }
+            }
+            SwitchRow("Logo & nama Natara Studio Live", s.features.brandMark, "Kiri atas layar, terlihat penonton. Kalau TikTok menyala, diletakkan di bawah profil TikTok.") { v -> feat2 { it.copy(brandMark = v) } }
+            SwitchRow("Jam & tanggal", s.features.clock, "Kanan atas layar siaran") { v -> feat2 { it.copy(clock = v) } }
+            SwitchRow("Kartu komentar", s.features.commentCard, "Ucapkan: tampilkan komentar terakhir, tampilkan komentar dari (nama), atau tutup komentar") { v -> feat2 { it.copy(commentCard = v) } }
+            SwitchRow("Donasi Saweria otomatis tampil", s.features.donationCard, "Kartu muncul, bunyi notifikasi terdengar penonton, lalu dibacakan TTS") { v -> feat2 { it.copy(donationCard = v) } }
+            SwitchRow("Layar Segera Dimulai", s.features.startingSoon, "Hitung mundur ${s.startingSoon.minutes} menit saat siaran mulai, lalu otomatis pindah ke kamera") { v -> feat2 { it.copy(startingSoon = v) } }
+            val brain = runCatching { engine?.brain }.getOrNull()
+            if (brain != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GhostButton("Tampilkan komentar terakhir", Modifier.weight(1f), Icons.Filled.Comment) { brain.showLastComment() }
+                GhostButton("Tutup komentar", Modifier.weight(1f), Icons.Filled.Close) { brain.hideCommentCard() }
+            }
+            if (brain != null) GhostButton("Tampilkan Segera Dimulai sekarang", icon = Icons.Filled.Timer) { brain.startStartingSoon() }
         }
         // ---------------- efek suara
         "efek" -> {

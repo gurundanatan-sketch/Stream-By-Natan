@@ -37,7 +37,21 @@ class SpeechHub(private val context: Context) {
     private var pipeOut: OutputStream? = null
     private val pcmQueue = ArrayBlockingQueue<ShortArray>(64)
     private var writer: Thread? = null
-    val usesStreamAudio: Boolean get() = Build.VERSION.SDK_INT >= 33
+    /** Saat Siaga belum ada audio siaran, jadi pengenal memakai mikrofon sendiri. Setelah tersiar, kembali ke audio siaran. */
+    @Volatile var ownMic = false
+        private set
+    val usesStreamAudio: Boolean get() = Build.VERSION.SDK_INT >= 33 && !ownMic
+
+    /** Ganti sumber suara (mikrofon sendiri / audio siaran) dan mulai ulang sesi pengenal. */
+    fun useOwnMic(on: Boolean) {
+        if (ownMic == on) return
+        ownMic = on
+        if (running) main.post {
+            runCatching { recognizer?.cancel() }
+            closePipe()
+            restart(300)
+        }
+    }
     var language = "id-ID"
 
     fun addListener(l: Listener) { synchronized(listeners) { listeners.add(l) } }

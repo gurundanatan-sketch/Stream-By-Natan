@@ -79,7 +79,14 @@ class SettingsRepository(private val context: Context) {
             activeNoteId = p.noteId.ifBlank { s.activeNoteId },
             background = if (p.backgroundPath.isNotBlank()) s.background.copy(type = "image", path = p.backgroundPath) else s.background,
             intro = if (p.introTemplate.isNotBlank()) s.intro.copy(introTemplate = p.introTemplate) else s.intro,
-        )
+        ).let { n ->
+            val b = p.preset ?: return@let n
+            n.copy(
+                quality = b.quality, enableYouTube = b.enableYouTube, enableTikTok = b.enableTikTok,
+                extraPlatforms = n.extraPlatforms.map { it.copy(enabled = it.id in b.extraOn) },
+                ytChannels = n.ytChannels.map { it.copy(enabled = it.id in b.ytOn) },
+            )
+        }
     }
 }
 

@@ -1,5 +1,6 @@
 package com.natan.streambynatan.guest
 
+import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.launch
 import android.content.Context
 import android.graphics.Bitmap
@@ -37,6 +38,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 /** Batas umur tamu di ruang tunggu dari live sebelumnya (6 jam). */
 private const val STALE_MS = 6L * 60 * 60 * 1000
+private const val MAX_PEERS = 40
 
 /**
  * Tamu live & kamera tambahan dari HP lain lewat WebRTC.
@@ -126,6 +128,26 @@ class GuestManager(private val context: Context) {
     private val db: FirebaseFirestore? get() = runCatching { FirebaseFirestore.getInstance() }.getOrNull()
     private fun peersCol() = db?.collection("rooms")?.document(roomId)?.collection("peers")
 
+    /** Membersihkan data tamu lama (lebih dari 7 hari) dan perintah moderator yang sudah dijalankan, supaya ruangan tetap ringan & data tamu tidak tersimpan lama. */
+    private fun cleanupOldGuests(store: FirebaseFirestore) {
+        val room = store.collection("rooms").document(roomId)
+        val limit = System.currentTimeMillis() - 7L * 24 * 60 * 60 * 1000
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            runCatching {
+                val old = room.collection("peers").whereLessThan("joinedAt", limit).limit(100).get().await()
+                for (p in old.documents) {
+                    for (sub in listOf("messages", "guestCandidates", "hostCandidates")) {
+                        runCatching { p.reference.collection(sub).limit(300).get().await().documents.forEach { it.reference.delete() } }
+                    }
+                    p.reference.delete()
+                }
+                room.collection("commands").whereEqualTo("done", true).limit(200).get().await().documents.forEach {
+                    if ((it.getLong("at") ?: 0L) < limit) it.reference.delete()
+                }
+            }
+        }
+    }
+
     fun link(cfg: GuestConfig, mode: String): String {
         ensureRoom()
         val base = cfg.webBaseUrl.trimEnd('/').ifBlank { com.natan.streambynatan.BuildConfig.HOSTING_URL }
@@ -149,6 +171,7 @@ class GuestManager(private val context: Context) {
             "hostUid" to (me.uid ?: ""), "hostName" to (me.displayName ?: "Host"),
         ))
         com.natan.streambynatan.core.Graph.social.publishRoom(roomId)
+        cleanupOldGuests(store)
         // perintah moderator
         registrations += store.collection("rooms").document(roomId).collection("commands")
             .addSnapshotListener { snap, _ ->
@@ -173,6 +196,11 @@ class GuestManager(private val context: Context) {
                         return@forEach
                     }
                     if (status == "left" || status == "kicked") { drop(d.id, notify = false); return@forEach }
+                    // batas antrean supaya ruangan tidak dibanjiri tamu palsu
+                    if (!remotes.containsKey(d.id) && remotes.size >= MAX_PEERS) {
+                        if (status == "waiting") d.reference.update("status", "kicked")
+                        return@forEach
+                    }
                     val r = remotes.getOrPut(d.id) {
                         Remote(d.id, uniqueName(GuestClient.cleanName(d.getString("name").orEmpty()).ifBlank { "Tamu" }), d.getString("mode") ?: "guest", d.getLong("joinedAt") ?: System.currentTimeMillis())
                             .also {
@@ -240,7 +268,7 @@ class GuestManager(private val context: Context) {
     fun reply(peerId: String, text: String, from: String = "host") {
         if (text.isBlank()) return
         peersCol()?.document(peerId)?.collection("messages")?.add(mapOf(
-            "from" to from, "name" to (com.natan.streambynatan.core.Graph.firebase.displayName ?: "Host"),
+            "from" to from, "name" to (com.natan.streambynatan.core.Graph.firebase.displayName ?: "Host").take(40),
             "text" to text.take(300), "at" to System.currentTimeMillis(),
         ))
         LiveBus.guestMessage(peerId, "Kamu → ${remotes[peerId]?.name ?: "tamu"}", text)

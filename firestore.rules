@@ -70,34 +70,77 @@ service cloud.firestore {
       allow write: if isMe(uid) || isMe(host);
     }
 
-    // Kotak saran: semua pengguna login boleh kirim, hanya pembuat yang membaca
+    // Kotak saran: semua pengguna login boleh kirim (maks. 1 kali per 2 menit), hanya pembuat yang membaca
     match /feedback/{id} {
-      allow create: if signedIn() && request.resource.data.text is string && request.resource.data.text.size() <= 2000;
+      allow create: if signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.text is string && request.resource.data.text.size() <= 2000
+        && getAfter(/databases/$(db)/documents/feedbackLimits/$(request.auth.uid)).data.last == request.time;
       allow read, update, delete: if isCreator();
+    }
+    // Penanda waktu kiriman saran terakhir (pembatas spam)
+    match /feedbackLimits/{uid} {
+      allow read: if isMe(uid);
+      allow create: if isMe(uid) && request.resource.data.last == request.time;
+      allow update: if isMe(uid) && request.resource.data.last == request.time
+        && request.time > resource.data.last + duration.value(2, 'm');
     }
 
     // Ruang tamu live: host (login) membuat ruangan, tamu dari browser/aplikasi antre & bertukar sinyal WebRTC
     match /rooms/{room} {
+      function roomData() { return get(/databases/$(db)/documents/rooms/$(room)).data; }
+      function roomExists() { return exists(/databases/$(db)/documents/rooms/$(room)); }
+      function isHost() { return signedIn() && roomExists() && roomData().hostUid == request.auth.uid; }
+      function isHostOrMod() { return isHost() || (roomExists() && isModOf(roomData().hostUid)); }
+
       allow read: if true;
-      allow create: if signedIn();
-      allow update, delete: if signedIn()
-        && (!('hostUid' in resource.data) || resource.data.hostUid == request.auth.uid);
+      allow create: if signedIn() && request.resource.data.hostUid == request.auth.uid;
+      allow update, delete: if signedIn() && resource.data.hostUid == request.auth.uid
+        && request.resource.data.get('hostUid', request.auth.uid) == request.auth.uid;
 
       match /peers/{peer} {
-        allow read, create, update: if true;
-        allow delete: if signedIn();
-        // Sinyal WebRTC, kandidat ICE, dan chat ruang tunggu
-        match /{sub=**} { allow read, write: if true; }
+        allow read: if true;
+        // tamu baru: hanya kolom yang dikenal, nama pendek, status awal "waiting"
+        allow create: if roomExists()
+          && request.resource.data.keys().hasOnly(['name', 'mode', 'status', 'joinedAt', 'micOn', 'screen', 'app', 'filter', 'uid'])
+          && request.resource.data.name is string && request.resource.data.name.size() <= 40
+          && request.resource.data.status == 'waiting'
+          && request.resource.data.mode in ['guest', 'camera']
+          && (request.resource.data.get('uid', '') == ''
+              || (request.auth != null && request.resource.data.uid == request.auth.uid));
+        // host & moderator mengatur tamu; tamu hanya boleh mengubah perangkatnya sendiri atau keluar
+        allow update: if isHostOrMod()
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['filter', 'micOn', 'screen', 'offer', 'status'])
+              && request.resource.data.status in [resource.data.status, 'left']);
+        allow delete: if isHost();
+
+        // Chat ruang tunggu (pesan pendek)
+        match /messages/{msg} {
+          allow read: if true;
+          allow create: if request.resource.data.keys().hasOnly(['from', 'name', 'text', 'at'])
+            && request.resource.data.text is string && request.resource.data.text.size() <= 300
+            && request.resource.data.name is string && request.resource.data.name.size() <= 40
+            && (request.resource.data.from == 'guest' || isHostOrMod());
+          allow update, delete: if isHost();
+        }
+        // Sinyal WebRTC dari tamu
+        match /guestCandidates/{c} {
+          allow read: if true;
+          allow create: if request.resource.data.keys().hasOnly(['candidate', 'sdpMid', 'sdpMLineIndex', 'usernameFragment'])
+            && request.resource.data.candidate is string && request.resource.data.candidate.size() <= 1000;
+          allow delete: if isHost();
+        }
+        // Sinyal WebRTC dari host
+        match /hostCandidates/{c} {
+          allow read: if true;
+          allow create, delete: if isHost();
+        }
       }
 
-      // Perintah moderator ke HP host
+      // Perintah moderator ke HP host: hanya host dan moderatornya yang bisa membaca & mengirim
       match /commands/{cmd} {
-        allow read: if signedIn();
-        allow create: if signedIn() && (
-          get(/databases/$(db)/documents/rooms/$(room)).data.hostUid == request.auth.uid
-          || isModOf(get(/databases/$(db)/documents/rooms/$(room)).data.hostUid));
-        allow update, delete: if signedIn()
-          && get(/databases/$(db)/documents/rooms/$(room)).data.hostUid == request.auth.uid;
+        allow read, create: if isHostOrMod();
+        allow update, delete: if isHost();
       }
     }
   }

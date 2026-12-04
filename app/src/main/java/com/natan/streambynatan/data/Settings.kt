@@ -22,6 +22,9 @@ data class AppSettings(
     val abbreviations: Map<String, String> = Defaults.abbreviations,
     val questionWords: List<String> = Defaults.questionWords,
     val profanity: List<String> = Defaults.profanity,
+    /** Kata/link yang membuat komentar disaring (judi online, promosi). Bisa diubah sendiri. */
+    val blockedWords: List<String> = Defaults.blockedWords,
+    val startingSoon: StartingSoonConfig = StartingSoonConfig(),
     val mutedViewers: List<String> = emptyList(),
     val targets: Targets = Targets(),
     val announcements: List<Announcement> = Defaults.announcements,
@@ -345,6 +348,30 @@ data class FeatureToggles(
     /** Suara musik latar mengecil otomatis saat host berbicara. */
     val musicDucking: Boolean = false,
     val guestClips: Boolean = true,
+    // ---------------- Update 1
+    /** Kartu komentar putih khas Natara di layar siaran (lewat perintah suara / tombol). */
+    val commentCard: Boolean = true,
+    /** Donasi Saweria otomatis muncul sebagai kartu + bunyi notifikasi + dibacakan TTS. */
+    val donationCard: Boolean = true,
+    /** Logo & nama Natara Studio Live di kiri atas layar siaran. */
+    val brandMark: Boolean = true,
+    /** Jam & tanggal di kanan atas layar siaran. */
+    val clock: Boolean = false,
+    /** Layar "Segera Dimulai" dengan hitung mundur saat mulai live. */
+    val startingSoon: Boolean = false,
+    /** Saringan spam & link judi/promosi (komentar tidak dibacakan & tidak tampil). */
+    val spamFilter: Boolean = true,
+    /** Mode hemat panas otomatis: kualitas diturunkan saat HP terlalu panas. */
+    val heatSaver: Boolean = true,
+    /** Cek kesiapan dibacakan TTS sebelum live. */
+    val readinessVoice: Boolean = true,
+)
+
+@Serializable
+data class StartingSoonConfig(
+    val minutes: Int = 3,
+    val title: String = "Segera Dimulai",
+    val subtitle: String = "Live akan dimulai sebentar lagi. Ajak teman-temanmu bergabung!",
 )
 
 @Serializable
@@ -408,6 +435,18 @@ data class LiveProfile(
     val noteId: String = "",
     val backgroundPath: String = "",
     val introTemplate: String = "",
+    /** Preset siaran (opsional): kualitas & platform tujuan ikut tersimpan di profil ini. */
+    val preset: BroadcastPreset? = null,
+)
+
+@Serializable
+data class BroadcastPreset(
+    val quality: String = "720",
+    val enableYouTube: Boolean = true,
+    val enableTikTok: Boolean = true,
+    /** id platform tambahan / kanal YouTube tambahan yang dinyalakan. */
+    val extraOn: List<String> = emptyList(),
+    val ytOn: List<String> = emptyList(),
 )
 
 @Serializable

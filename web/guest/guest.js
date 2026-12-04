@@ -15,7 +15,7 @@
 
   try { const saved = localStorage.getItem(mode === 'camera' ? 'sbn_nama_kamera' : 'sbn_nama'); if (saved) $('name').value = saved; } catch (e) {}
 
-  firebase.initializeApp(window.FIREBASE_CONFIG);
+  firebase.initializeApp(window.FIREBASE_CONFIG); window.initAppCheck && window.initAppCheck();
   const db = firebase.firestore();
   const peersCol = db.collection('rooms').doc(room).collection('peers');
 

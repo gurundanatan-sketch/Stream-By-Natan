@@ -43,11 +43,13 @@
 </main>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check-compat.js"></script>
+<script src="/appcheck.js"></script>
 <script src="/guest/config.js"></script>
 <script>
 (async function () {
   try {
-    firebase.initializeApp(window.FIREBASE_CONFIG);
+    firebase.initializeApp(window.FIREBASE_CONFIG); window.initAppCheck && window.initAppCheck();
     const snap = await firebase.firestore().collection('profiles').where('live', '==', true).limit(30).get();
     const list = document.getElementById('liveList');
     const fresh = snap.docs.map((d) => d.data()).filter((p) => p.username && (!p.liveStartedAt || Date.now() - p.liveStartedAt < 12 * 3600 * 1000));

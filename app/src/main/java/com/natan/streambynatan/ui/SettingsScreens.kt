@@ -260,6 +260,14 @@ private val featureLabels: List<Triple<String, String, (FeatureToggles) -> Boole
     Triple("touchLock", "Kunci sentuh saat live", { it.touchLock }),
     Triple("musicDucking", "Musik mengecil saat host bicara", { it.musicDucking }),
     Triple("guestClips", "Potong rekaman per tamu", { it.guestClips }),
+    Triple("commentCard", "Kartu komentar di layar (perintah suara)", { it.commentCard }),
+    Triple("donationCard", "Donasi Saweria: kartu, bunyi notifikasi & dibacakan", { it.donationCard }),
+    Triple("brandMark", "Logo & nama Natara Studio Live di kiri atas", { it.brandMark }),
+    Triple("clock", "Jam & tanggal di layar siaran", { it.clock }),
+    Triple("startingSoon", "Layar Segera Dimulai dengan hitung mundur", { it.startingSoon }),
+    Triple("spamFilter", "Saringan spam & link judi", { it.spamFilter }),
+    Triple("heatSaver", "Hemat panas otomatis", { it.heatSaver }),
+    Triple("readinessVoice", "Cek kesiapan dibacakan saat siaga", { it.readinessVoice }),
 )
 
 /** Mengubah satu saklar berdasarkan nama (lewat JSON supaya ringkas). */
@@ -288,6 +296,14 @@ private fun ProfilesPage(s: AppSettings, up: Up) {
                     up { st -> st.copy(profiles = st.profiles.map { if (it.id == p.id) it.copy(features = st.features, noteId = st.activeNoteId) else it }) }
                 }
             }
+            GhostButton(if (p.preset == null) "Simpan juga kualitas & platform (preset siaran)" else "Perbarui preset siaran (kualitas & platform)") {
+                up { st -> st.copy(profiles = st.profiles.map { if (it.id == p.id) it.copy(features = st.features, preset = BroadcastPreset(
+                    st.quality, st.enableYouTube, st.enableTikTok,
+                    st.extraPlatforms.filter { x -> x.enabled }.map { x -> x.id }, st.ytChannels.filter { x -> x.enabled }.map { x -> x.id })) else it }) }
+            }
+            if (p.preset != null) Text("Preset: ${p.preset.quality}p · " + listOfNotNull(
+                "YouTube".takeIf { p.preset.enableYouTube }, "TikTok".takeIf { p.preset.enableTikTok },
+            ).plus(s.extraPlatforms.filter { it.id in p.preset.extraOn }.map { it.name }).joinToString(", ").ifBlank { "tanpa platform" }, color = Neon.Muted)
             ChoiceRow("Template pembuka profil ini", listOf("" to "Bawaan") + Cinematics.templates, p.introTemplate) { t ->
                 up { st -> st.copy(profiles = st.profiles.map { if (it.id == p.id) it.copy(introTemplate = t) else it }) }
             }
@@ -296,8 +312,10 @@ private fun ProfilesPage(s: AppSettings, up: Up) {
     }
     GlassCard {
         Field("Nama profil baru", name) { name = it }
-        NeonButton("Tambah profil dari fitur sekarang") {
-            if (name.isNotBlank()) up { st -> st.copy(profiles = st.profiles + LiveProfile(UUID.randomUUID().toString().take(6), name, st.features)) }
+        NeonButton("Tambah profil dari pengaturan sekarang") {
+            if (name.isNotBlank()) up { st -> st.copy(profiles = st.profiles + LiveProfile(UUID.randomUUID().toString().take(6), name, st.features,
+                preset = BroadcastPreset(st.quality, st.enableYouTube, st.enableTikTok,
+                    st.extraPlatforms.filter { x -> x.enabled }.map { x -> x.id }, st.ytChannels.filter { x -> x.enabled }.map { x -> x.id }))) }
             name = ""
         }
     }
@@ -346,6 +364,17 @@ private fun CommentsPage(s: AppSettings, up: Up) {
     GlassCard { ListEditor("Kata tanya & pemicu pertanyaan", s.questionWords) { v -> up { it.copy(questionWords = v) } } }
     GlassCard { MapEditor("Singkatan yang dipanjangkan", s.abbreviations) { v -> up { it.copy(abbreviations = v) } } }
     GlassCard { ListEditor("Kata kasar yang disensor", s.profanity) { v -> up { it.copy(profanity = v) } } }
+    GlassCard {
+        Text("Komentar yang berisi link, kata di bawah ini, komentar beruntun lebih dari 5 dalam 10 detik, atau komentar yang diulang-ulang tidak dibacakan dan tidak tampil. Tetap tercatat di riwayat dengan tanda disaring.", color = Neon.Muted)
+        ListEditor("Kata judi & promosi yang disaring", s.blockedWords) { v -> up { it.copy(blockedWords = v) } }
+    }
+    GlassCard {
+        Text("Layar Segera Dimulai", style = MaterialTheme.typography.titleMedium)
+        Text("Muncul saat siaran mulai, dengan hitung mundur. Setelah habis otomatis pindah ke kamera. Nyalakan di Fitur: Layar Segera Dimulai.", color = Neon.Muted)
+        NumberField("Lama hitung mundur (menit)", s.startingSoon.minutes) { v -> up { it.copy(startingSoon = it.startingSoon.copy(minutes = v.coerceIn(1, 30))) } }
+        Field("Judul", s.startingSoon.title) { v -> up { it.copy(startingSoon = it.startingSoon.copy(title = v)) } }
+        Field("Keterangan", s.startingSoon.subtitle, singleLine = false) { v -> up { it.copy(startingSoon = it.startingSoon.copy(subtitle = v)) } }
+    }
     GlassCard { ListEditor("Penonton yang di-mute (nama/ID)", s.mutedViewers) { v -> up { it.copy(mutedViewers = v) } } }
     GlassCard { ListEditor("Kata pemicu permohonan doa", s.prayerTriggers) { v -> up { it.copy(prayerTriggers = v) } } }
     GlassCard {
@@ -416,6 +445,10 @@ private val actionLabels = mapOf(
     "hide_overlay" to "Tutup tampilan", "next_point" to "Poin berikutnya", "camera_front" to "Kamera depan",
     "camera_back" to "Kamera belakang", "switch_camera" to "Pindah ke kamera (diikuti nama kamera)", "mic_off" to "Matikan mikrofon",
     "mic_on" to "Nyalakan mikrofon", "poll_result" to "Hasil polling", "live_time" to "Durasi live", "music_toggle" to "Putar/hentikan musik",
+    "pause_screen" to "Jeda layar", "resume_screen" to "Buka layar", "giveaway_draw" to "Undi pemenang", "quiz_next" to "Kuis berikutnya",
+    "next_song" to "Lagu berikutnya", "rundown_next" to "Acara berikutnya", "live_status" to "Status live (durasi, penonton, sambungan, baterai, suhu)",
+    "show_last_comment" to "Tampilkan komentar terakhir di layar", "show_comment_from" to "Tampilkan komentar dari (diikuti nama penonton)",
+    "hide_comment" to "Tutup kartu komentar", "skip_countdown" to "Lewati hitung mundur Segera Dimulai", "readiness" to "Cek kesiapan live",
 )
 
 @Composable
@@ -490,7 +523,7 @@ private fun VisualPage(activity: MainActivity, s: AppSettings, up: Up) {
         var mediaShare by remember { mutableStateOf(Graph.secure.get(SecureStore.SAWERIA_MEDIASHARE)) }
         Field("Link Mediashare Saweria (rahasia)", mediaShare, secret = true) { mediaShare = it; Graph.secure.put(SecureStore.SAWERIA_MEDIASHARE, it.trim()) }
         if (mediaShare.contains("/alert", ignoreCase = true)) Text("Ini link Alert, bukan Mediashare. Di Saweria, salin link dari bagian MEDIASHARE.", color = Neon.Red)
-        Text("Untuk video atau lagu kiriman penonton saat menyawer. Tampil di siaran; suaranya ikut tersiar kalau Sertakan audio internal menyala. Bisa dimatikan saat live dari menu Alat. Kosongkan kalau tidak dipakai.", color = Neon.Muted)
+        Text("Untuk video atau lagu kiriman penonton saat menyawer. Tampil di siaran; suaranya ikut tersiar karena audio internal selalu aktif (izinkan rekam layar saat mulai live). Bisa dimatikan saat live dari menu Alat. Kosongkan kalau tidak dipakai.", color = Neon.Muted)
         Field("Tulisan di atas kode QR", s.qrStyle.title) { v -> up { it.copy(qrStyle = it.qrStyle.copy(title = v)) } }
         ColorRow("Warna latar QR", s.qrStyle.bgColor) { v -> up { it.copy(qrStyle = it.qrStyle.copy(bgColor = v)) } }
         ColorRow("Warna kode QR", s.qrStyle.fgColor) { v -> up { it.copy(qrStyle = it.qrStyle.copy(fgColor = v)) } }

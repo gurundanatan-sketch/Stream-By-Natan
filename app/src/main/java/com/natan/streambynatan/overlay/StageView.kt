@@ -55,6 +55,59 @@ class StageView(context: Context) : View(context) {
         streamComments.addLast(Triple(name, text.take(120), System.currentTimeMillis()))
         while (streamComments.size > 4) streamComments.pollFirst()
     }
+    /** Logo + nama aplikasi di kiri atas (terlihat penonton). [brandLow] = digeser ke bawah profil TikTok. */
+    @Volatile var brandOn: Boolean = false
+    @Volatile var brandLow: Boolean = false
+    /** Jam & tanggal di kanan atas. */
+    @Volatile var clockOn: Boolean = false
+    val logo: Bitmap? by lazy {
+        runCatching {
+            val d = androidx.core.content.ContextCompat.getDrawable(context, com.natan.streambynatan.R.mipmap.ic_launcher) ?: return@runCatching null
+            val b = Bitmap.createBitmap(192, 192, Bitmap.Config.ARGB_8888)
+            val cv = Canvas(b); d.setBounds(0, 0, 192, 192); d.draw(cv); b
+        }.getOrNull()
+    }
+    private val brandPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD) }
+    private val clockPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD); textAlign = Paint.Align.RIGHT }
+    private val datePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFDDE3FF.toInt(); typeface = Typeface.SANS_SERIF; textAlign = Paint.Align.RIGHT }
+    private val idLocale = java.util.Locale("id", "ID")
+    private val timeFmt = java.text.SimpleDateFormat("HH:mm", idLocale)
+    private val dateFmt = java.text.SimpleDateFormat("EEEE, d MMMM yyyy", idLocale)
+
+    private fun drawBrand(c: Canvas, w: Int, h: Int) {
+        if (!brandOn) return
+        val unit = minOf(w, h)
+        val size = unit * 0.075f
+        val left = w * 0.035f
+        // TikTok menutupi kiri atas dengan profil host → logo diletakkan di bawahnya
+        val top = if (brandLow) h * 0.115f else h * 0.025f
+        brandPaint.textSize = unit * 0.032f
+        val label = "Natara Studio Live"
+        val tw = brandPaint.measureText(label)
+        boxPaint.color = 0x66070A14
+        c.drawRoundRect(RectF(left - size * 0.12f, top - size * 0.12f, left + size + tw + size * 0.55f, top + size * 1.12f), size * 0.6f, size * 0.6f, boxPaint)
+        logo?.let { c.drawBitmap(it, null, RectF(left, top, left + size, top + size), null) }
+        brandPaint.setShadowLayer(4f, 0f, 1f, 0x99000000.toInt())
+        c.drawText(label, left + size + size * 0.25f, top + size / 2f + brandPaint.textSize * 0.36f, brandPaint)
+    }
+
+    private fun drawClock(c: Canvas, w: Int, h: Int) {
+        if (!clockOn) return
+        val unit = minOf(w, h)
+        val now = java.util.Date()
+        clockPaint.textSize = unit * 0.045f; datePaint.textSize = unit * 0.026f
+        val right = w * 0.965f
+        // di TikTok kanan atas tertutup jumlah penonton → turunkan juga
+        val top = if (brandLow) h * 0.115f else h * 0.025f
+        val time = timeFmt.format(now); val date = dateFmt.format(now)
+        val bw = maxOf(clockPaint.measureText(time), datePaint.measureText(date)) + unit * 0.04f
+        val bh = clockPaint.textSize * 1.2f + datePaint.textSize * 1.4f + unit * 0.02f
+        boxPaint.color = 0x66070A14
+        c.drawRoundRect(RectF(right - bw, top, right + unit * 0.015f, top + bh), unit * 0.02f, unit * 0.02f, boxPaint)
+        c.drawText(time, right - unit * 0.005f, top + clockPaint.textSize * 1.05f, clockPaint)
+        c.drawText(date, right - unit * 0.005f, top + clockPaint.textSize * 1.2f + datePaint.textSize * 1.1f, datePaint)
+    }
+
     private var tickerX = Float.NaN
     private var zCounter = 0
     var onChange: ((List<String>) -> Unit)? = null
@@ -97,6 +150,8 @@ class StageView(context: Context) : View(context) {
         drawTicker(canvas, w, h)
         drawNameplate(canvas, w, h)
         drawSubtitle(canvas, w, h)
+        val fullCover = entries.values.any { it.item.fullScreen && it.exitStart == 0L && it.item is StartingSoonItem }
+        if (!fullCover) { drawBrand(canvas, w, h); drawClock(canvas, w, h) }
 
         val sorted = entries.entries.sortedBy { it.value.z }
         for ((id, e) in sorted) {

@@ -41,6 +41,8 @@
 </main>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check-compat.js"></script>
+<script src="/appcheck.js"></script>
 <script src="/guest/config.js"></script>
 <script>
 (async function () {
@@ -52,7 +54,7 @@
   const show = (id) => { $('loading').hidden = true; $(id).hidden = false; };
   if (!username) return show('missing');
   try {
-    firebase.initializeApp(window.FIREBASE_CONFIG);
+    firebase.initializeApp(window.FIREBASE_CONFIG); window.initAppCheck && window.initAppCheck();
     const db = firebase.firestore();
     const u = await db.collection('usernames').doc(username).get();
     if (!u.exists) return show('missing');
