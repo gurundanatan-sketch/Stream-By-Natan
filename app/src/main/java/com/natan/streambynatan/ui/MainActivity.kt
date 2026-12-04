@@ -94,6 +94,25 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Tamu: minta izin rekam layar untuk berbagi layar ke host. */
+    private val costreamProjection = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val data = r.data
+        if (r.resultCode == Activity.RESULT_OK && data != null) {
+            GuestService.start(this, screen = true) {
+                val mp = runCatching { getSystemService(MediaProjectionManager::class.java).getMediaProjection(Activity.RESULT_OK, data) }.getOrNull()
+                Graph.guestClient.startCostream(mp)
+            }
+        } else {
+            // tanpa izin rekam layar tetap bisa, tapi suara host tidak ikut ke channel tamu
+            Graph.guestClient.startCostream(null)
+        }
+    }
+
+    /** Tamu mulai menyiarkan acara ke channel-nya sendiri (izin rekam layar dipakai untuk menangkap suara host). */
+    fun requestGuestCostream() {
+        val mpm = getSystemService(MediaProjectionManager::class.java)
+        costreamProjection.launch(mpm.createScreenCaptureIntent())
+    }
+
     fun requestGuestScreenShare() {
         val mpm = getSystemService(MediaProjectionManager::class.java)
         guestProjection.launch(mpm.createScreenCaptureIntent())

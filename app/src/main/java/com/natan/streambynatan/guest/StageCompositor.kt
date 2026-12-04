@@ -39,7 +39,7 @@ class StageCompositor(private val width: Int = 720, private val height: Int = 12
         val now = System.currentTimeMillis()
         val people = buildList {
             add(Person("host", hostName, hostFrame, now - hostSpokeAt < 700 && hostMicOn, hostMicOn, false))
-            guests.filter { it.status == "onstage" }.forEach {
+            guests.filter { it.status == "onstage" && !it.backstage }.forEach {
                 add(Person(it.id, it.name, it.frame, now - it.lastSpokeAt < 700 && it.micOn, it.micOn, it.sharingScreen))
             }
         }

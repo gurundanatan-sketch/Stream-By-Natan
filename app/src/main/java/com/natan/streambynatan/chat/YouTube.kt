@@ -243,7 +243,7 @@ class YouTubeApi(private val context: Context, private val http: OkHttpClient, p
 }
 
 /** Membaca komentar, Super Chat, member, subscriber baru, penonton & like dari YouTube. */
-class YouTubeChatClient(private val api: YouTubeApi, private val secondary: Boolean = false) {
+class YouTubeChatClient(private val api: YouTubeApi, private val secondary: Boolean = false, private val channelLabel: String = "") {
     private val scope = CoroutineScope(Dispatchers.IO)
     private var job: Job? = null
     /** ID live chat yang sedang aktif (untuk membalas komentar). */
@@ -288,7 +288,7 @@ class YouTubeChatClient(private val api: YouTubeApi, private val secondary: Bool
             val au = item.optJSONObject("authorDetails") ?: JSONObject()
             val id = au.optString("channelId"); val name = au.optString("displayName")
             val e: LiveEvent? = when (sn.optString("type")) {
-                "textMessageEvent" -> LiveEvent.Comment(Platform.YOUTUBE, id, name, sn.optString("displayMessage"))
+                "textMessageEvent" -> LiveEvent.Comment(Platform.YOUTUBE, id, name, sn.optString("displayMessage"), channelLabel)
                 "superChatEvent" -> sn.optJSONObject("superChatDetails")?.let {
                     LiveEvent.SuperChat(Platform.YOUTUBE, id, name, it.optString("amountDisplayString"), it.optString("userComment"), it.optLong("amountMicros"))
                 }

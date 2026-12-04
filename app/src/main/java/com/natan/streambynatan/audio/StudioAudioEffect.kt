@@ -29,6 +29,8 @@ class StudioAudioEffect(
     @Volatile var duckLevel: Float = 0.35f
     private var duckHold = 0
     private val changer = VoiceChanger(sampleRate, channels)
+    private val formant = FormantShifter(sampleRate)
+    private val studio = StudioVoice(sampleRate, channels)
 
     // penyeimbang volume
     private var gain = 1f
@@ -77,9 +79,11 @@ class StudioAudioEffect(
             gain += (desired - gain) * 0.05f
             for (i in 0 until count) s[i] = AudioDecoder.clip(s[i] * gain)
         }
-        // 3) gema ringan seperti di gedung gereja
-        if (f.reverb) {
-            val wet = f.reverbAmount.coerceIn(0f, 0.8f)
+        // 2b) suara studio satu tombol (radio / podcast / panggung)
+        if (f.studioPreset != "alami") studio.process(s, count, f.studioPreset)
+        // 3) gema ringan seperti di gedung gereja (preset panggung memakai gema tipis)
+        if (f.reverb || f.studioPreset == "panggung") {
+            val wet = if (f.reverb) f.reverbAmount.coerceIn(0f, 0.8f) else 0.15f
             var i = 0
             while (i < count) {
                 val dry = s[i].toFloat()
@@ -101,7 +105,10 @@ class StudioAudioEffect(
         // 4) salinan untuk pengenal suara (sebelum musik/TTS dicampur, supaya hanya suaramu yang dikenali)
         speechTap?.let { tap -> runCatching { tap(tapResampler.convert(s, sampleRate, channels, 16000, 1)) } }
         // 4b) pengubah suara (setelah pengenal suara, supaya perintah suara tetap dikenali)
-        if (f.voiceChanger != "none") changer.process(s, count, f.voiceChanger)
+        if (f.voiceChanger != "none") {
+            val fv = FormantShifter.voices[f.voiceChanger]
+            if (fv != null) formant.process(s, count, channels, fv) else changer.process(s, count, f.voiceChanger)
+        }
         // 4a) mikrofon mati: suaramu dibisukan dari siaran (musik, TTS, dan efek tetap tersiar)
         if (micMuted) java.util.Arrays.fill(s, 0, count, 0.toShort())
         // 4c) musik mengecil saat host berbicara (tidak hilang)
@@ -121,7 +128,13 @@ class StudioAudioEffect(
             l(peak / 32768f)
         }
         // 5) campur suara aplikasi untuk penonton
+        mixer.monitorFromEffect = f.monitorSelf
         mixer.mixInto(s, count)
+        // 6) dengar suara siaran lengkap (termasuk suaramu sendiri) di headset
+        if (f.monitorSelf) mixer.monitor?.let { m ->
+            val lvl = f.monitorSelfLevel.coerceIn(0f, 1f)
+            m.push(FloatArray(count) { s[it] * lvl })
+        }
 
         val out = ByteArray(pcmBuffer.size)
         ByteBuffer.wrap(out).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().put(s)

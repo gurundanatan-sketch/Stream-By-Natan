@@ -105,6 +105,7 @@ private fun GoLivePanel(activity: MainActivity, openAccount: (String) -> Unit) {
     var mode by remember { mutableStateOf(LiveMode.CAMERA) }
     var practice by remember { mutableStateOf(false) }
     var more by remember { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler(enabled = more) { more = false }
     var checking by remember { mutableStateOf(false) }
     var checkResult by remember { mutableStateOf<String?>(null) }
     var showYt by remember { mutableStateOf(false) }
@@ -273,6 +274,17 @@ private fun LiveDashboard(activity: MainActivity, openAccount: (String) -> Unit,
     var sheet by remember { mutableStateOf<String?>(null) }
     var confirmStop by remember { mutableStateOf(false) }
     var locked by remember { mutableStateOf(false) }
+    // Tombol kembali hanya menutup yang sedang terbuka, tidak pernah keluar dari aplikasi saat live
+    val backView = androidx.compose.ui.platform.LocalView.current
+    androidx.activity.compose.BackHandler(enabled = true) {
+        when {
+            locked -> backView.announceForAccessibility("Layar dikunci. Tekan lama untuk membuka kunci.")
+            sheet == "sempurnakan" && enhanceTab.isNotEmpty() -> enhanceTab = ""
+            sheet != null -> sheet = null
+            confirmStop -> confirmStop = false
+            else -> backView.announceForAccessibility("Live masih berjalan. Untuk mengakhiri, tekan Akhiri.")
+        }
+    }
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { delay(1000); now = System.currentTimeMillis() } }
     // siaran mendatar: layar ikut mendatar selama live, kembali tegak setelah selesai
@@ -363,6 +375,22 @@ private fun LiveDashboard(activity: MainActivity, openAccount: (String) -> Unit,
                 BarButton(Icons.Filled.MoreHoriz, str["more"] ?: "Lainnya") { sheet = "lainnya" }
                 BarButton(Icons.Filled.StopCircle, str["end_live"] ?: "Akhiri", tint = Neon.Pink) { confirmStop = true }
                 if (msgs.isNotEmpty()) Unit
+            }
+        }
+
+        // saran sutradara AI: tombol konfirmasi
+        val suggestion by LiveBus.directorSuggestion.collectAsState()
+        suggestion?.let { (_, label) ->
+            Column(
+                Modifier.align(Alignment.TopCenter).padding(top = 90.dp, start = 16.dp, end = 16.dp)
+                    .clip(RoundedCornerShape(18.dp)).background(Color(0xEE0B1022)).padding(12.dp)
+                    .semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
+            ) {
+                Text("Saran sutradara: $label", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    NeonButton("Pindah", Modifier.weight(1f), icon = Icons.Filled.Check) { engine?.applyDirector() }
+                    GhostButton("Abaikan", Modifier.weight(1f), Icons.Filled.Close) { engine?.dismissDirectorSuggestion() }
+                }
             }
         }
 
@@ -882,6 +910,31 @@ private fun EnhanceSheet(activity: MainActivity) {
             TileGrid(voices) { (id, label, icon), m ->
                 PickTile(label, s.micFx.voiceChanger == id, m, icon = icon, announce = "Suara $label dipilih") { mic { it.copy(voiceChanger = id) } }
             }
+            SectionTitle("Ubah jadi suara orang lain (formant)")
+            Text("Nada dan warna suara diubah terpisah, jadi terdengar seperti orang lain. Perintah suara tetap mengenali suara aslimu.", color = Neon.Muted)
+            val people = listOf(
+                Triple("female", "Perempuan", Icons.Filled.Face), Triple("male", "Laki-laki", Icons.Filled.Person),
+                Triple("child", "Anak-anak", Icons.Filled.ChildCare), Triple("grandpa", "Kakek", Icons.Filled.Elderly),
+                Triple("grandma", "Nenek", Icons.Filled.Elderly), Triple("father", "Bapak", Icons.Filled.Man),
+                Triple("mother", "Ibu", Icons.Filled.Woman), Triple("none", "Asli", Icons.Filled.RecordVoiceOver),
+            )
+            TileGrid(people) { (id, label, icon), m ->
+                PickTile(label, s.micFx.voiceChanger == id, m, icon = icon, announce = "Suara $label dipilih") { mic { it.copy(voiceChanger = id) } }
+            }
+            SectionTitle("Suara studio satu tombol")
+            val presets = listOf(
+                Triple("alami", "Alami", Icons.Filled.Mic), Triple("radio", "Radio", Icons.Filled.Radio),
+                Triple("podcast", "Podcast", Icons.Filled.Podcasts), Triple("panggung", "Panggung", Icons.Filled.TheaterComedy),
+            )
+            TileGrid(presets) { (id, label, icon), m ->
+                PickTile(label, s.micFx.studioPreset == id, m, icon = icon, announce = "Suara $label dipilih") { mic { it.copy(studioPreset = id) } }
+            }
+            Text("Radio: penuh dan hangat seperti penyiar. Podcast: jelas dan rapat. Panggung: lantang dengan gema tipis. Alami: tanpa olahan.", color = Neon.Muted)
+            SectionTitle("Dengar suara siaran")
+            SwitchRow("Dengar suara siaran lengkap di headset", s.micFx.monitorSelf,
+                "Kamu mendengar persis yang didengar penonton, termasuk suaramu sendiri, musik, efek, dan TTS. Pakai headset supaya tidak berdengung.") { v -> mic { it.copy(monitorSelf = v) } }
+            SectionTitle("Pengatur volume")
+            VolumeMixer()
         }
         // ---------------- musik latar
         else -> {
@@ -1014,4 +1067,54 @@ private fun MoreSheet(activity: MainActivity, openAccount: (String) -> Unit, ope
     NavRow("Moderator", "Tambah moderator lewat username atau link", Icons.Filled.AdminPanelSettings) { openAccount("moderators") }
     NavRow("Getaran & suara per kejadian", "Atur pola getar, efek suara, dan peringatan suara", Icons.Filled.Vibration) { openSettings("cues") }
     NavRow("Pengaturan lengkap", "Semua pengaturan aplikasi", Icons.Filled.Settings) { openSettings(null) }
+}
+
+
+/** Pengatur volume tanpa geser: ketuk kategori, lalu pilih angka persen. TalkBack menyebut hasilnya. */
+@Composable
+fun VolumeMixer() {
+    val s by Graph.settings.state.collectAsState()
+    var open by remember { mutableStateOf<String?>(null) }
+    val view = androidx.compose.ui.platform.LocalView.current
+    com.natan.streambynatan.features.Volumes.cats.forEach { c ->
+        val pct = com.natan.streambynatan.features.Volumes.percent(s, c.id)
+        GhostButton("${c.label}: $pct%", icon = Icons.Filled.VolumeUp) { open = c.id }
+    }
+    Text("Bisa juga lewat suara, misalnya: musik 50 persen, kecilkan musik, keraskan tamu.", color = Neon.Muted)
+    open?.let { id ->
+        val cat = com.natan.streambynatan.features.Volumes.cats.first { it.id == id }
+        val cur = com.natan.streambynatan.features.Volumes.percent(s, id)
+        fun pick(v: Int) {
+            com.natan.streambynatan.features.Volumes.set(id, v)
+            view.postDelayed({ view.announceForAccessibility("${cat.label} ${v.coerceIn(0, cat.max)} persen") }, 300)
+        }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { open = null },
+            title = { Text("${cat.label}: $cur%") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        GhostButton("Kurangi 10%", Modifier.weight(1f), Icons.Filled.Remove) { pick(cur - 10) }
+                        GhostButton("Tambah 10%", Modifier.weight(1f), Icons.Filled.Add) { pick(cur + 10) }
+                    }
+                    (0..cat.max step 10).toList().chunked(4).forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            row.forEach { v ->
+                                val on = v == cur
+                                Text("$v%", color = Color.White, style = MaterialTheme.typography.labelLarge,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                                        .background(if (on) Neon.Pink else Neon.Glass)
+                                        .clickable(role = Role.RadioButton, onClickLabel = "pilih $v persen") { pick(v) }
+                                        .semantics { contentDescription = "$v persen"; selected = on }
+                                        .heightIn(min = 48.dp).padding(vertical = 12.dp))
+                            }
+                            repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+                        }
+                    }
+                }
+            },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { open = null }) { Text("Selesai") } },
+        )
+    }
 }

@@ -449,6 +449,10 @@ private val actionLabels = mapOf(
     "next_song" to "Lagu berikutnya", "rundown_next" to "Acara berikutnya", "live_status" to "Status live (durasi, penonton, sambungan, baterai, suhu)",
     "show_last_comment" to "Tampilkan komentar terakhir di layar", "show_comment_from" to "Tampilkan komentar dari (diikuti nama penonton)",
     "hide_comment" to "Tutup kartu komentar", "skip_countdown" to "Lewati hitung mundur Segera Dimulai", "readiness" to "Cek kesiapan live",
+    "director_on" to "Sutradara AI otomatis", "director_off" to "Matikan sutradara AI", "director_accept" to "Terima saran sutradara",
+    "director_reject" to "Abaikan saran sutradara", "pip_on" to "Tampilkan kamera kecil (gambar dalam gambar)", "pip_off" to "Tutup kamera kecil",
+    "face_on" to "Kamera ikut wajah", "face_off" to "Berhenti ikut wajah", "voice_change" to "Ubah suara jadi (perempuan, laki-laki, anak, kakek, nenek, bapak, ibu, asli)",
+    "studio_voice" to "Pakai suara (radio, podcast, panggung, alami)", "monitor_on" to "Dengar suara siaran di headset", "monitor_off" to "Berhenti dengar suara siaran", "guest_onstage" to "Naikkan tamu dari belakang panggung",
 )
 
 @Composable

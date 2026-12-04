@@ -66,6 +66,19 @@ class GuestManager(private val context: Context) {
         @Volatile var via: String = "web",
         /** Moderator host yang ikut masuk: tidak dihitung tamu dan tidak dibuatkan potongan rekaman. */
         @Volatile var isModerator: Boolean = false,
+        /** Siaran bersama ke channel tamu: "" | request | approved | denied | off */
+        @Volatile var costream: String = "",
+        /** Suara tamu (untuk menyamakan keras suara). */
+        @Volatile var audio: AudioTrack? = null,
+        @Volatile var speechAvg: Float = 0.12f,
+        @Volatile var volume: Double = 1.0,
+        /** Tingkat suara mikrofon dari saluran data (HP kamera tambahan: hanya angka, bukan suara). */
+        @Volatile var dcLevel: Float = 0f,
+        /** Video YouTube tamu yang ikut menyiarkan (untuk membaca komentar channel tamu) & nama channelnya. */
+        @Volatile var csYt: String = "",
+        @Volatile var csChannel: String = "",
+        /** Di belakang panggung: sudah tersambung & siap, tapi belum terlihat/terdengar penonton. */
+        @Volatile var backstage: Boolean = false,
     ) {
         val viaLabel: String get() = if (via == "app") "lewat aplikasi" else "lewat browser"
     }
@@ -76,6 +89,8 @@ class GuestManager(private val context: Context) {
     val remotes = ConcurrentHashMap<String, Remote>()
     /** uid moderator milik host (dimuat saat ruang tamu dibuka). */
     @Volatile private var moderatorUids: Set<String> = emptySet()
+    /** uid moderator / tim yang diberi hak operator jarak jauh. */
+    @Volatile var operatorUids: Set<String> = emptySet(); private set
     private val _waiting = MutableStateFlow<List<Remote>>(emptyList())
     /** Ruang tunggu, urut siapa yang datang lebih dulu. */
     val waiting: StateFlow<List<Remote>> = _waiting
@@ -161,7 +176,9 @@ class GuestManager(private val context: Context) {
         if (started) return true
         if (factory == null) init()
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
-            moderatorUids = com.natan.streambynatan.core.Graph.social.myModerators().map { it.uid }.toSet()
+            val mods = com.natan.streambynatan.core.Graph.social.myModerators()
+            moderatorUids = mods.map { it.uid }.toSet()
+            operatorUids = mods.filter { it.operator }.map { it.uid }.toSet()
         }
         ensureRoom()
         val openedAt = System.currentTimeMillis()
@@ -213,6 +230,17 @@ class GuestManager(private val context: Context) {
                             }
                     }
                     r.filter = d.getString("filter") ?: "normal"
+                    r.csYt = d.getString("csYt").orEmpty().take(20)
+                    r.csChannel = GuestClient.cleanName(d.getString("csChannel").orEmpty())
+                    val cs = d.getString("costream").orEmpty()
+                    if (cs != r.costream) {
+                        val old = r.costream
+                        r.costream = cs
+                        if (cs == "request" && old != "request") {
+                            LiveBus.announce("${r.name} meminta izin menyiarkan acara ini ke channelnya sendiri. Buka menu Tamu untuk mengizinkan.")
+                            onCostreamRequest?.invoke(r)
+                        }
+                    }
                     r.via = if (d.getString("app") == "web") "web" else "app"
                     r.micOn = d.getBoolean("micOn") ?: true
                     r.sharingScreen = d.getBoolean("screen") ?: false
@@ -228,6 +256,7 @@ class GuestManager(private val context: Context) {
             }
         started = true
         main.post(statsTick)
+        main.postDelayed(programTick, 1000)
         return true
     }
 
@@ -241,6 +270,56 @@ class GuestManager(private val context: Context) {
     }
 
     var onWaiting: ((Remote) -> Unit)? = null
+    var onCostreamRequest: ((Remote) -> Unit)? = null
+
+    /** Host mengizinkan / menolak tamu menyiarkan acara ke channel tamu sendiri (internet & stream key milik tamu). */
+    fun setCostream(id: String, allow: Boolean) {
+        val r = remotes[id] ?: return
+        r.costream = if (allow) "approved" else "denied"
+        peersCol()?.document(id)?.update("costream", r.costream)
+        LiveBus.announce(if (allow) "${r.name} diizinkan menyiarkan ke channelnya." else "Siaran ${r.name} ke channelnya dihentikan.")
+        publish()
+    }
+
+    // ------------------------------------------------------------ gambar acara untuk tamu yang ikut menyiarkan
+    private var programSource: org.webrtc.VideoSource? = null
+    private var programTrack: VideoTrack? = null
+
+    private fun programTrack(): VideoTrack? {
+        programTrack?.let { return it }
+        val f = factory ?: return null
+        val src = f.createVideoSource(false)
+        src.capturerObserver.onCapturerStarted(true)
+        programSource = src
+        return f.createVideoTrack("host-acara", src).also { programTrack = it }
+    }
+
+    private val programTick = object : Runnable {
+        override fun run() {
+            if (!started) return
+            val need = remotes.values.any { it.costream == "approved" && it.status == "onstage" }
+            if (need) com.natan.streambynatan.live.LiveService.engine?.grabProgram { bmp -> runCatching { pushProgram(bmp) } }
+            main.postDelayed(this, 90)
+        }
+    }
+
+    /** Bitmap acara (dari siaran host) → bingkai video WebRTC kecil (360 lebar) untuk tamu. */
+    private fun pushProgram(bmp: Bitmap) {
+        val src = programSource ?: return
+        var w = 360; var h = (bmp.height * 360f / bmp.width).toInt()
+        if (h > 640) { h = 640; w = (bmp.width * 640f / bmp.height).toInt() }
+        w = w and 1.inv(); h = h and 1.inv()
+        if (w < 16 || h < 16) return
+        val small = Bitmap.createScaledBitmap(bmp, w, h, true)
+        val rgba = java.nio.ByteBuffer.allocateDirect(w * h * 4)
+        small.copyPixelsToBuffer(rgba); rgba.rewind()
+        val i420 = org.webrtc.JavaI420Buffer.allocate(w, h)
+        org.webrtc.YuvHelper.ABGRToI420(rgba, w * 4, i420.dataY, i420.strideY, i420.dataU, i420.strideU, i420.dataV, i420.strideV, w, h)
+        val frame = VideoFrame(i420, 0, System.nanoTime())
+        src.capturerObserver.onFrameCaptured(frame)
+        frame.release()
+        if (small != bmp) small.recycle()
+    }
     var onGuestMessage: ((Remote?, String) -> Unit)? = null
     private val messageListeners = ConcurrentHashMap<String, ListenerRegistration>()
 
@@ -297,6 +376,29 @@ class GuestManager(private val context: Context) {
 
     fun admitNext(count: Int = 1) = admit(_waiting.value.take(count).map { it.id })
 
+    /** Masukkan tamu ke BELAKANG PANGGUNG: tersambung & bisa mendengar host, tapi belum tampil di siaran. */
+    fun admitBackstage(ids: List<String>) {
+        ids.mapNotNull { remotes[it] }.forEach { r -> r.backstage = true; peersCol()?.document(r.id)?.update("stage", "back") }
+        admit(ids)
+    }
+
+    /** Pindahkan tamu ke belakang panggung (true) atau naikkan ke panggung (false). */
+    fun setBackstage(id: String, back: Boolean) {
+        val r = remotes[id] ?: return
+        r.backstage = back
+        runCatching { r.audio?.setVolume(if (back) 0.0 else r.volume) }
+        peersCol()?.document(id)?.update("stage", if (back) "back" else "on")
+        LiveBus.announce(if (back) "${r.name} di belakang panggung" else "${r.name} naik ke panggung")
+        publish()
+    }
+
+    /** Menaikkan tamu pertama yang menunggu di belakang panggung. */
+    fun bringNextOnStage(): String? {
+        val r = remotes.values.filter { it.backstage && it.mode == "guest" && it.status == "onstage" }.minByOrNull { it.joinedAt } ?: return null
+        setBackstage(r.id, false)
+        return r.name
+    }
+
     /** Membisukan mikrofon tamu. Tamu tetap bisa menyalakannya lagi sendiri. */
     fun muteGuest(id: String) {
         peersCol()?.document(id)?.update(mapOf("hostMuteAt" to System.currentTimeMillis(), "micOn" to false))
@@ -350,6 +452,7 @@ class GuestManager(private val context: Context) {
             }
             override fun onAddTrack(receiver: RtpReceiver, streams: Array<out MediaStream>) {
                 (receiver.track() as? VideoTrack)?.addSink(FrameGrabber(remote))
+                (receiver.track() as? AudioTrack)?.let { remote.audio = it; if (remote.backstage) runCatching { it.setVolume(0.0) } }
             }
             override fun onConnectionChange(newState: PeerConnection.PeerConnectionState) {
                 LiveBus.feed("${remote.name}: ${newState.name.lowercase()}")
@@ -372,13 +475,35 @@ class GuestManager(private val context: Context) {
             override fun onIceCandidatesRemoved(p0: Array<out IceCandidate>?) {}
             override fun onAddStream(p0: MediaStream?) {}
             override fun onRemoveStream(p0: MediaStream?) {}
-            override fun onDataChannel(p0: DataChannel?) {}
+            override fun onDataChannel(dc: DataChannel?) {
+                // tingkat suara mikrofon tamu / HP kamera (angka saja, untuk sutradara AI)
+                dc?.registerObserver(object : DataChannel.Observer {
+                    override fun onBufferedAmountChange(p0: Long) {}
+                    override fun onStateChange() {}
+                    override fun onMessage(buffer: DataChannel.Buffer) {
+                        val bytes = ByteArray(buffer.data.remaining()); buffer.data.get(bytes)
+                        String(bytes).toFloatOrNull()?.let { lv ->
+                            remote.dcLevel = lv
+                            if (remote.mode == "camera" && lv > 0.06f) remote.lastSpokeAt = System.currentTimeMillis()
+                        }
+                    }
+                })
+            }
             override fun onRenegotiationNeeded() {}
         }) ?: return
         peers[peerId] = pc
         if (remote.mode == "guest") localAudio?.let { pc.addTrack(it, listOf("host")) }
         pc.setRemoteDescription(object : SimpleSdp() {
             override fun onSetSuccess() {
+                // tamu lewat aplikasi bisa menerima gambar acara (untuk siaran ke channel tamu sendiri)
+                if (remote.mode == "guest" && remote.via == "app") runCatching {
+                    val t = pc.transceivers.firstOrNull { it.mediaType == org.webrtc.MediaStreamTrack.MediaType.MEDIA_TYPE_VIDEO }
+                    val track = programTrack()
+                    if (t != null && track != null) {
+                        t.setDirection(org.webrtc.RtpTransceiver.RtpTransceiverDirection.SEND_RECV)
+                        t.sender.setTrack(track, false)
+                    }
+                }
                 pc.createAnswer(object : SimpleSdp() {
                     override fun onCreateSuccess(sdp: SessionDescription) {
                         pc.setLocalDescription(SimpleSdp(), sdp)
@@ -411,7 +536,14 @@ class GuestManager(private val context: Context) {
                             }
                         }
                         r.level = lvl.toFloat()
-                        if (lvl > 0.04 && r.micOn) r.lastSpokeAt = System.currentTimeMillis()
+                        if (r.mode == "guest" && lvl > 0.04 && r.micOn) r.lastSpokeAt = System.currentTimeMillis()
+                        // menyamakan keras suara tamu: yang pelan dikeraskan, yang keras dipelankan (pelan-pelan)
+                        if (r.mode == "guest" && !r.backstage && lvl > 0.04 && com.natan.streambynatan.core.Graph.settings.current.features.guestLeveling) {
+                            r.speechAvg = r.speechAvg * 0.97f + lvl.toFloat() * 0.03f
+                            val want = (0.16 / r.speechAvg.coerceAtLeast(0.02f)).coerceIn(0.6, 2.8)
+                            r.volume += (want - r.volume) * 0.1
+                            runCatching { r.audio?.setVolume(r.volume) }
+                        }
                     }
                 }
             }
@@ -429,6 +561,7 @@ class GuestManager(private val context: Context) {
 
     fun stop() {
         started = false
+        main.removeCallbacks(programTick)
         registrations.forEach { it.remove() }
         registrations.clear()
         peers.keys.toList().forEach { drop(it) }

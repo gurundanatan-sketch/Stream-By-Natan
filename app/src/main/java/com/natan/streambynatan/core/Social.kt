@@ -299,12 +299,24 @@ class Social(private val context: Context) {
         null
     }.getOrElse { it.message ?: "Undangan tidak valid atau sudah diganti." }
 
-    data class Moderator(val uid: String, val name: String, val username: String)
+    data class Moderator(val uid: String, val name: String, val username: String, val operator: Boolean = false)
+
+    /** Host memberi / mencabut hak operator jarak jauh untuk moderator / anggota tim. */
+    suspend fun setOperator(modUid: String, on: Boolean) = runCatching {
+        val me = uid ?: return@runCatching
+        db!!.collection("profiles").document(me).collection("moderators").document(modUid).update("operator", on).await()
+    }
+
+    /** Moderator: apakah aku diberi hak operator oleh host ini? */
+    suspend fun amOperatorOf(hostUid: String): Boolean = runCatching {
+        val me = uid ?: return false
+        db!!.collection("profiles").document(hostUid).collection("moderators").document(me).get().await().getBoolean("operator") == true
+    }.getOrDefault(false)
 
     suspend fun myModerators(): List<Moderator> = runCatching {
         val me = uid ?: return emptyList()
         db!!.collection("profiles").document(me).collection("moderators").get().await().documents.map {
-            Moderator(it.id, it.getString("name").orEmpty(), it.getString("username").orEmpty())
+            Moderator(it.id, it.getString("name").orEmpty(), it.getString("username").orEmpty(), it.getBoolean("operator") == true)
         }
     }.getOrDefault(emptyList())
 
@@ -324,6 +336,7 @@ class Social(private val context: Context) {
     fun sendCommand(room: String, type: String, data: Map<String, Any?> = emptyMap()) {
         db?.collection("rooms")?.document(room)?.collection("commands")?.add(data + mapOf(
             "type" to type, "by" to (Graph.firebase.displayName ?: "Moderator"), "at" to System.currentTimeMillis(), "done" to false,
+            "uid" to (uid ?: ""),
         ))
     }
 

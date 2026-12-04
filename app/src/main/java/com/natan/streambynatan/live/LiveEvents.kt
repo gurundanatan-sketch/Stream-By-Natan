@@ -15,7 +15,8 @@ sealed class LiveEvent {
     abstract val name: String
     val time: Long = System.currentTimeMillis()
 
-    data class Comment(override val platform: Platform, override val userId: String, override val name: String, val text: String) : LiveEvent()
+    /** [channel] = nama channel tamu kalau komentar datang dari channel tamu yang ikut menyiarkan. */
+    data class Comment(override val platform: Platform, override val userId: String, override val name: String, val text: String, val channel: String = "") : LiveEvent()
     data class Gift(override val platform: Platform, override val userId: String, override val name: String, val giftName: String, val count: Int, val coinsEach: Int) : LiveEvent() {
         val totalCoins: Int get() = count * coinsEach
     }
@@ -112,6 +113,9 @@ object LiveBus {
     val guestMessages: StateFlow<List<Triple<String, String, String>>> = _guestMessages
     fun guestMessage(peerId: String, name: String, text: String) = _guestMessages.update { (it + Triple(peerId, name, text)).takeLast(100) }
     fun clearGuestMessages() { _guestMessages.value = emptyList() }
+
+    /** Saran sutradara AI yang menunggu konfirmasi host: (id kamera / "host" / "split", kalimat). */
+    val directorSuggestion = MutableStateFlow<Pair<String, String>?>(null)
 
     /** Pengumuman untuk pembaca layar (Live Region). */
     private val _announce = MutableSharedFlow<String>(extraBufferCapacity = 32)

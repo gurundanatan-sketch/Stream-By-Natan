@@ -27,6 +27,8 @@ class PcmMixer(val sampleRate: Int = 44100, val channels: Int = 2) {
     @Volatile var masterGain: Float = 1f
     @Volatile var active: Boolean = false
     var monitor: MonitorPlayer? = null
+    /** true = pemantau diisi suara siaran lengkap dari StudioAudioEffect (bukan hanya TTS/efek/musik). */
+    @Volatile var monitorFromEffect: Boolean = false
 
     /** Efek suara: boleh tumpang tindih. */
     fun playEffect(pcm: ShortArray, gain: Float = 1f) {
@@ -77,7 +79,7 @@ class PcmMixer(val sampleRate: Int = 44100, val channels: Int = 2) {
             val f = fx[i] * masterGain
             buf[i] = AudioDecoder.clip(buf[i] + f)
         }
-        monitor?.push(fx)
+        if (!monitorFromEffect) monitor?.push(fx)
     }
 }
 

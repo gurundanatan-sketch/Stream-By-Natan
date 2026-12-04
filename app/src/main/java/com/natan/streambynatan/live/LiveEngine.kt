@@ -150,7 +150,7 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
             mode == LiveMode.SCREEN && proj != null -> ScreenSource(context, proj)
             mode == LiveMode.USB -> CameraUvcSource()
             mode == LiveMode.AUDIO_ONLY || s.features.audioOnly -> CanvasVideoSource(loadImage(s.audioOnlyImage) ?: defaultCover()).also { canvasSource = it }
-            s.features.backgroundReplace || s.features.guests || frameMode -> CanvasVideoSource().also { canvasSource = it }
+            s.features.backgroundReplace || s.features.guests || s.features.faceFollow || frameMode -> CanvasVideoSource().also { canvasSource = it }
             else -> Camera2Source(context).also { camera2 = it }
         }
         // Mikrofon + audio internal (Android 10+) kalau ada izin rekam layar, selain itu mikrofon saja.
@@ -181,7 +181,7 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
         val fx = StudioAudioEffect(g.mixer, 44100, 2).also {
             it.fx = s.micFx
             it.speechTap = { pcm -> g.speech.feed(pcm) }
-            it.levelListener = { lvl -> compositor.hostLevel = lvl; levelForUi?.invoke(lvl) }
+            it.levelListener = { lvl -> compositor.hostLevel = lvl; if (lvl > 0.08f && compositor.hostMicOn) hostLoudAt = System.currentTimeMillis(); levelForUi?.invoke(lvl) }
             it.ducking = s.features.musicDucking
             it.duckLevel = s.music.duckLevel
         }
@@ -190,7 +190,7 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
             is MixAudioSource -> { audio.setAudioEffect(fx); audio.microphoneVolume = s.micFx.micVolume; audio.internalVolume = s.micFx.internalVolume }
             is MicrophoneSource -> { audio.setAudioEffect(fx); audio.microphoneVolume = s.micFx.micVolume }
         }
-        if (s.tts.monitorPublicTts) { monitor = MonitorPlayer(44100, 2); g.mixer.monitor = monitor }
+        if (s.tts.monitorPublicTts || s.micFx.monitorSelf) { monitor = MonitorPlayer(44100, 2); g.mixer.monitor = monitor }
         g.mixer.musicGain = s.music.volume
 
         // Lapisan grafis siaran
@@ -219,7 +219,7 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
             extraStates = s.extraTargets().filter { t -> t.enabled }.associate { t -> t.id to "Siaga" }) }
         // Kamera depan sebagai bawaan
         camera2?.let { cam -> main.postDelayed({ if (cam.getCameraFacing() == CameraHelper.Facing.BACK) runCatching { cam.switchCamera() } }, 600) }
-        if (mode == LiveMode.CAMERA && canvasSource != null && (s.features.backgroundReplace || s.features.guests || frameMode)) {
+        if (mode == LiveMode.CAMERA && canvasSource != null && (s.features.backgroundReplace || s.features.guests || s.features.faceFollow || frameMode)) {
             compositor.hostName = g.firebase.displayName ?: "Host"
             bgReplacer = BackgroundReplacer(context, replace = s.features.backgroundReplace) { bmp -> onHostFrame(bmp) }.also { it.start(owner, s.background) }
         }
@@ -371,6 +371,16 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
 
     fun updateMicFx() {
         effect?.fx = settings.micFx
+        // pemantau headset dinyalakan kalau dipakai (TTS penonton atau suara siaran lengkap)
+        if ((settings.micFx.monitorSelf || settings.tts.monitorPublicTts) && monitor == null && effect != null) {
+            monitor = MonitorPlayer(44100, 2); g.mixer.monitor = monitor
+        }
+        (audioSource as? MixAudioSource)?.let {
+            it.microphoneVolume = settings.micFx.micVolume
+            it.internalVolume = if (LiveBus.stats.value.shareAudioOn) settings.micFx.internalVolume else 0f
+        }
+        (audioSource as? MicrophoneSource)?.let { it.microphoneVolume = settings.micFx.micVolume }
+        g.mixer.musicGain = settings.music.volume
         effect?.ducking = settings.features.musicDucking
         effect?.duckLevel = settings.music.duckLevel
     }
@@ -491,6 +501,20 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
     fun switchTo(name: String): Boolean {
         val n = name.lowercase().trim()
         val names = settings.cameraNames
+        // mode susunan (tamu/ganti latar): kamera tambahan dipilih tanpa mengganti sumber video, supaya tamu tetap tampil
+        if (composesGuests) {
+            directorManual = true
+            LiveBus.directorSuggestion.value = null
+            when {
+                names["depan"]?.lowercase()?.contains(n) == true || n.contains("depan") || n.contains("host") -> { mainCameraId = null; switchFrontBack(true); return true }
+                names["belakang"]?.lowercase()?.contains(n) == true || n.contains("belakang") -> { mainCameraId = null; switchFrontBack(false); return true }
+            }
+            val cam = g.guests.remotes.values.firstOrNull { it.mode == "camera" && (it.name.lowercase().contains(n) || n.contains(it.name.lowercase())) } ?: return false
+            mainCameraId = cam.id
+            activeCameraName = cam.name
+            LiveBus.stats { it.copy(activeCamera = cam.name) }
+            return true
+        }
         when {
             names["depan"]?.lowercase()?.contains(n) == true || n.contains("depan") -> { toCamera2(); switchFrontBack(true); return true }
             names["belakang"]?.lowercase()?.contains(n) == true || n.contains("belakang") -> { toCamera2(); switchFrontBack(false); return true }
@@ -616,10 +640,160 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
     /** Tamu disusun bersama host (ukuran sama / pembicara penuh layar) hanya di mode kamera. */
     val composesGuests: Boolean get() = mode == LiveMode.CAMERA && bgReplacer != null
 
+    // ---------------------------------------------------------------- kamera tambahan: sutradara AI, gambar dalam gambar, ikut wajah
+    /** Gambar utama: null = kamera host, id kamera tambahan, atau [SPLIT] (dua kamera sama besar). */
+    @Volatile var mainCameraId: String? = null
+    /** Host memilih kamera sendiri: sutradara AI diam sampai diucapkan "sutradara otomatis". */
+    @Volatile var directorManual = false
+    @Volatile private var hostLoudAt = 0L
+    private var splitIds: Pair<String, String>? = null
+    private var candidate: String? = null
+    private var candidateSince = 0L
+    private var suggested: String? = null
+    private val faceFollower by lazy { com.natan.streambynatan.features.FaceFollower() }
+    private val pipBuffers = arrayOfNulls<Bitmap>(2)
+    private var pipIndex = 0
+    private val pipPaint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG or android.graphics.Paint.ANTI_ALIAS_FLAG)
+    private val pipLabel = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; typeface = android.graphics.Typeface.DEFAULT_BOLD }
+
+    /** Mengambil gambar acara saat ini (untuk tamu yang ikut menyiarkan ke channel-nya). */
+    fun grabProgram(cb: (Bitmap) -> Unit) {
+        if (!this::stream.isInitialized || stopping) return
+        runCatching { stream.getGlInterface().takePhoto(TakePhotoCallback { b -> cb(b) }) }
+    }
+
+    private fun cameraRemotes() = g.guests.remotes.values.filter { it.mode == "camera" && it.status == "onstage" && it.frame != null }
+
+    /** Sutradara AI: satu orang bicara → kameranya; dua bicara → sama besar; yang berbagi layar → diperbesar. */
+    private fun directorTick() {
+        val s = settings
+        if (!s.features.director || directorManual) { candidate = null; return }
+        val now = System.currentTimeMillis()
+        val cams = cameraRemotes()
+        if (cams.isEmpty()) { if (mainCameraId != null) mainCameraId = null; return }
+        val sharing = cams.firstOrNull { it.sharingScreen }
+        val speaking = cams.filter { now - it.lastSpokeAt < 900 }
+        val hostSpeaking = now - hostLoudAt < 900
+        val wanted: String? = when {
+            sharing != null -> sharing.id
+            speaking.size >= 2 -> { splitIds = speaking[0].id to speaking[1].id; SPLIT }
+            speaking.size == 1 -> speaking[0].id
+            hostSpeaking -> HOST
+            else -> return // tidak ada yang bicara: tetap seperti sekarang
+        }
+        val current = mainCameraId ?: HOST
+        if (wanted == current) { candidate = null; return }
+        if (wanted != candidate) { candidate = wanted; candidateSince = now; return }
+        if (now - candidateSince < (if (sharing != null) 1000 else 3000)) return
+        if (s.features.directorSuggestOnly) {
+            if (suggested != wanted) {
+                suggested = wanted
+                val label = directorLabel(wanted)
+                LiveBus.directorSuggestion.value = wanted to label
+                g.tts.whisper("Saran sutradara: $label. Tekan Pindah di layar, atau ucapkan ya pindah.")
+            }
+        } else applyDirector(wanted)
+    }
+
+    private fun directorLabel(id: String): String = when (id) {
+        HOST -> "kembali ke kamera host"
+        SPLIT -> "dua kamera berdampingan"
+        else -> "pindah ke " + (g.guests.remotes[id]?.name ?: "kamera tambahan")
+    }
+
+    /** Menjalankan pilihan sutradara (dipanggil otomatis, atau dari tombol konfirmasi / ucapan "ya pindah"). */
+    fun applyDirector(id: String? = LiveBus.directorSuggestion.value?.first) {
+        val target = id ?: return
+        mainCameraId = if (target == HOST) null else target
+        activeCameraName = if (target == HOST) "depan" else directorLabel(target).removePrefix("pindah ke ")
+        LiveBus.stats { it.copy(activeCamera = activeCameraName) }
+        LiveBus.directorSuggestion.value = null
+        suggested = null; candidate = null
+    }
+
+    fun dismissDirectorSuggestion() { LiveBus.directorSuggestion.value = null; candidate = null }
+
+    private fun splitFrame(a: Bitmap, nameA: String, b: Bitmap, nameB: String, w: Int, h: Int): Bitmap {
+        val out = nextPipBuffer(w, h)
+        val c = android.graphics.Canvas(out)
+        c.drawColor(0xFF070A14.toInt())
+        val portrait = h >= w
+        val r1 = if (portrait) android.graphics.RectF(0f, 0f, w.toFloat(), h / 2f - 3) else android.graphics.RectF(0f, 0f, w / 2f - 3, h.toFloat())
+        val r2 = if (portrait) android.graphics.RectF(0f, h / 2f + 3, w.toFloat(), h.toFloat()) else android.graphics.RectF(w / 2f + 3, 0f, w.toFloat(), h.toFloat())
+        drawFit(c, a, r1, nameA); drawFit(c, b, r2, nameB)
+        return out
+    }
+
+    private fun drawFit(c: android.graphics.Canvas, b: Bitmap, r: android.graphics.RectF, name: String) {
+        c.save(); c.clipRect(r)
+        val sc = maxOf(r.width() / b.width, r.height() / b.height)
+        val dw = b.width * sc; val dh = b.height * sc
+        c.drawBitmap(b, null, android.graphics.RectF(r.centerX() - dw / 2, r.centerY() - dh / 2, r.centerX() + dw / 2, r.centerY() + dh / 2), pipPaint)
+        if (name.isNotBlank()) {
+            pipLabel.textSize = maxOf(20f, r.width() * 0.045f)
+            val tw = pipLabel.measureText(name)
+            pipPaint.color = 0xAA000000.toInt()
+            c.drawRoundRect(android.graphics.RectF(r.left + 10, r.bottom - pipLabel.textSize * 1.8f, r.left + 30 + tw, r.bottom - 10), 12f, 12f, pipPaint)
+            c.drawText(name, r.left + 20, r.bottom - pipLabel.textSize * 0.65f - 6, pipLabel)
+        }
+        c.restore()
+    }
+
+    private fun nextPipBuffer(w: Int, h: Int): Bitmap {
+        pipIndex = 1 - pipIndex
+        val b = pipBuffers[pipIndex]
+        if (b != null && b.width == w && b.height == h) return b
+        return Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { pipBuffers[pipIndex] = it }
+    }
+
+    /** Gambar dalam gambar: sumber lain tampil kecil di pojok kanan bawah. */
+    private fun withPip(scene: Bitmap, small: List<Pair<Bitmap, String>>): Bitmap {
+        if (small.isEmpty()) return scene
+        val out = nextPipBuffer(scene.width, scene.height)
+        val c = android.graphics.Canvas(out)
+        c.drawBitmap(scene, 0f, 0f, null)
+        val w = scene.width; val h = scene.height
+        val boxW = minOf(w, h) * 0.3f
+        var bottom = h * 0.78f
+        small.take(2).forEach { (b, name) ->
+            val boxH = boxW * b.height / b.width.coerceAtLeast(1)
+            val r = android.graphics.RectF(w - boxW - w * 0.03f, bottom - boxH, w - w * 0.03f, bottom)
+            pipPaint.color = 0xFF22E5FF.toInt()
+            c.drawRoundRect(android.graphics.RectF(r.left - 4, r.top - 4, r.right + 4, r.bottom + 4), 16f, 16f, pipPaint)
+            drawFit(c, b, r, name)
+            bottom = r.top - 16
+        }
+        return out
+    }
+
     private fun onHostFrame(bmp: Bitmap) {
         val src = canvasSource ?: return
+        val s = settings
+        val host = if (s.features.faceFollow && mode == LiveMode.CAMERA) runCatching { faceFollower.process(bmp) }.getOrDefault(bmp) else bmp
+        runCatching { directorTick() }
+        val cams = cameraRemotes()
+        val hostLabel = g.firebase.displayName ?: "Host"
+        val main: Bitmap = when (val id = mainCameraId) {
+            null -> host
+            SPLIT -> {
+                val pair = splitIds
+                val a = pair?.let { g.guests.remotes[it.first] }; val b = pair?.let { g.guests.remotes[it.second] }
+                val fa = a?.frame; val fb = b?.frame
+                if (a != null && b != null && fa != null && fb != null) splitFrame(fa, a.name, fb, b.name, host.width, host.height)
+                else { mainCameraId = null; host }
+            }
+            else -> cams.firstOrNull { it.id == id }?.frame ?: run { mainCameraId = null; host }
+        }
         val onStage = g.guests.stage.value
-        val scene = if (settings.features.guests && onStage.any { it.status == "onstage" }) compositor.render(bmp, onStage) else bmp
+        var scene = if (s.features.guests && onStage.any { it.status == "onstage" }) compositor.render(main, onStage) else main
+        if (s.features.pipCameras) {
+            val small = buildList {
+                if (mainCameraId != null) add(host to hostLabel)
+                cams.filter { it.id != mainCameraId && (mainCameraId != SPLIT || splitIds?.let { p -> it.id != p.first && it.id != p.second } != false) }
+                    .forEach { r -> r.frame?.let { add(it to r.name) } }
+            }
+            scene = withPip(scene, small)
+        }
         src.submit(if (frameMode) frame.compose(scene) else scene)
     }
 
@@ -638,3 +812,6 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
     fun micLevelListener(l: ((Float) -> Unit)?) { levelForUi = l }
     fun overlayBackgroundColor(): Int = Color.TRANSPARENT
 }
+
+private const val HOST = "host"
+private const val SPLIT = "split"

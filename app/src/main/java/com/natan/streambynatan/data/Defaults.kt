@@ -93,6 +93,19 @@ object Defaults {
         "hide_comment" to listOf("tutup komentar"),
         "skip_countdown" to listOf("lewati hitung mundur", "tutup segera dimulai"),
         "readiness" to listOf("cek kesiapan", "periksa kesiapan"),
+        "director_on" to listOf("sutradara otomatis", "nyalakan sutradara"),
+        "director_off" to listOf("matikan sutradara"),
+        "director_accept" to listOf("ya pindah", "setuju pindah"),
+        "director_reject" to listOf("jangan pindah", "abaikan saran"),
+        "pip_on" to listOf("tampilkan kamera kecil", "gambar dalam gambar"),
+        "pip_off" to listOf("tutup kamera kecil"),
+        "face_on" to listOf("ikuti wajahku", "ikuti wajah"),
+        "face_off" to listOf("berhenti ikuti wajah"),
+        "voice_change" to listOf("ubah suara jadi", "ganti suara jadi"),
+        "studio_voice" to listOf("pakai suara"),
+        "monitor_on" to listOf("dengar suara siaran"),
+        "monitor_off" to listOf("berhenti dengar suara siaran"),
+        "guest_onstage" to listOf("naikkan tamu", "tamu naik panggung"),
     )
 
     /** Saringan komentar: kata judi online & promosi (bisa diubah di Pengaturan). */

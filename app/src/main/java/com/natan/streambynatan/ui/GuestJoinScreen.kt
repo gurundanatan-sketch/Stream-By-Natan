@@ -14,15 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CallEnd
-import androidx.compose.material.icons.filled.Cameraswitch
-import androidx.compose.material.icons.filled.Login
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.MicOff
-import androidx.compose.material.icons.filled.ScreenShare
-import androidx.compose.material.icons.filled.StopScreenShare
-import androidx.compose.material.icons.filled.Videocam
-import androidx.compose.material.icons.filled.VideocamOff
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -68,6 +60,54 @@ fun GuestJoinScreen(activity: MainActivity, invite: GuestInvite, onClose: () -> 
 
     LaunchedEffect(perms) {
         if (perms && !cameraReady) { runCatching { gc.startCamera(front = !isCamera) }; cameraReady = true }
+    }
+
+    var showYt by remember { mutableStateOf(false) }
+    if (showYt) YouTubeBroadcastDialog(activity) { showYt = false }
+    // panduan suara & getar untuk tamu tunanetra: setiap perubahan keadaan diumumkan
+    val view = androidx.compose.ui.platform.LocalView.current
+    LaunchedEffect(ui.phase) {
+        val (msg, pattern) = when (ui.phase) {
+            GuestClient.Phase.WAITING -> (if (isCamera) "Menyambung ke host." else "Kamu di ruang tunggu.") to longArrayOf(0, 60)
+            GuestClient.Phase.CONNECTING -> "Host memasukkanmu. Menyambung." to longArrayOf(0, 60, 80, 60)
+            GuestClient.Phase.ONSTAGE -> (if (isCamera) "Kamera tersambung." else "Kamu sudah tampil di siaran.") to longArrayOf(0, 200, 100, 200)
+            GuestClient.Phase.KICKED -> "Kamu dikeluarkan dari siaran." to longArrayOf(0, 500)
+            GuestClient.Phase.LEFT -> "Kamu sudah keluar." to longArrayOf(0, 300)
+            GuestClient.Phase.ERROR -> "Sambungan gagal." to longArrayOf(0, 500, 150, 500)
+            else -> "" to longArrayOf()
+        }
+        if (msg.isNotBlank()) {
+            view.announceForAccessibility(msg)
+            runCatching {
+                val vib = activity.getSystemService(android.os.Vibrator::class.java)
+                vib?.vibrate(android.os.VibrationEffect.createWaveform(pattern, -1))
+            }
+        }
+    }
+    // mikrofon dibisukan host / pesan baru: diumumkan & bergetar singkat
+    LaunchedEffect(ui.micOn) {
+        if (!ui.micOn && ui.phase == GuestClient.Phase.ONSTAGE && !isCamera) {
+            view.announceForAccessibility("Mikrofonmu mati.")
+            runCatching { activity.getSystemService(android.os.Vibrator::class.java)?.vibrate(android.os.VibrationEffect.createOneShot(120, 180)) }
+        }
+    }
+    LaunchedEffect(ui.messages.size) {
+        val last = ui.messages.lastOrNull() ?: return@LaunchedEffect
+        if (last.first != "Kamu") {
+            view.announceForAccessibility("Pesan dari ${last.first}: ${last.second}")
+            runCatching { activity.getSystemService(android.os.Vibrator::class.java)?.vibrate(android.os.VibrationEffect.createWaveform(longArrayOf(0, 40, 60, 40), -1)) }
+        }
+    }
+    // peringatan headset untuk HP kamera tambahan diperbarui berkala
+    LaunchedEffect(isCamera, ui.phase) {
+        while (isCamera && (ui.phase == GuestClient.Phase.ONSTAGE || ui.phase == GuestClient.Phase.WAITING)) {
+            val wasOk = !ui.noHeadset
+            if (gc.refreshHeadset() && wasOk) {
+                view.announceForAccessibility("Headset terlepas. Suara pembaca layar bisa tertangkap mikrofon host.")
+                runCatching { activity.getSystemService(android.os.Vibrator::class.java)?.vibrate(android.os.VibrationEffect.createWaveform(longArrayOf(0, 300, 150, 300, 150, 300), -1)) }
+            }
+            kotlinx.coroutines.delay(2000)
+        }
     }
 
     val active = ui.phase == GuestClient.Phase.WAITING || ui.phase == GuestClient.Phase.CONNECTING || ui.phase == GuestClient.Phase.ONSTAGE
@@ -155,12 +195,36 @@ fun GuestJoinScreen(activity: MainActivity, invite: GuestInvite, onClose: () -> 
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     GhostButton("Ganti kamera depan/belakang", Modifier.weight(1f), Icons.Filled.Cameraswitch) { gc.flipCamera() }
-                    if (!isCamera) GhostButton(if (ui.sharing) "Hentikan berbagi layar" else "Bagikan layar", Modifier.weight(1f),
+                    GhostButton(if (ui.sharing) "Hentikan berbagi layar" else "Bagikan layar", Modifier.weight(1f),
                         if (ui.sharing) Icons.Filled.StopScreenShare else Icons.Filled.ScreenShare) {
                         if (ui.sharing) gc.stopScreen() else activity.requestGuestScreenShare()
                     }
                 }
                 NeonButton("Keluar dari live", brush = Neon.live, icon = Icons.Filled.CallEnd) { gc.leave() }
+            }
+            // HP kamera tambahan tanpa headset: suara pembaca layar bisa tertangkap mikrofon host lewat udara
+            if (isCamera && ui.noHeadset) GlassCard(Modifier.semantics { liveRegion = LiveRegionMode.Assertive }) {
+                Text("Pakai headset atau earphone, atau kecilkan volume pembaca layar di HP ini.", color = Neon.Amber, style = MaterialTheme.typography.titleMedium)
+                Text("Aplikasi tidak pernah mengirim suara mikrofon HP kamera. Tapi kalau pembaca layar berbunyi keras dari speaker, suaranya bisa tertangkap mikrofon HP host di ruangan yang sama.", color = Neon.Muted)
+            }
+            if (isCamera) GlassCard {
+                Text("Saat kamu berbagi layar dan memutar video, suara videonya ikut terkirim ke host dan tersiar. Suara pembaca layar tidak pernah ikut.", color = Neon.Muted)
+            }
+            // siaran bersama ke channel tamu sendiri
+            if (!isCamera && ui.phase == GuestClient.Phase.ONSTAGE) GlassCard(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+                SectionTitle("Siarkan juga ke channelku")
+                Text("Acara ini ikut tersiar di channelmu sendiri (YouTube, TikTok, atau platform lain yang sudah kamu isi di Pengaturan, Stream key & server), memakai internetmu sendiri. Kamu dan host tampil berdampingan sama besar. Pakai headset supaya suara host tidak terdengar dobel.", color = Neon.Muted)
+                when (ui.costream) {
+                    "", "off", "denied" -> NeonButton("Minta izin host", icon = Icons.Filled.LiveTv) { gc.requestCostream() }
+                    "request" -> Text("Menunggu izin host…", color = Neon.Amber)
+                    "approved" -> NeonButton("Mulai siarkan ke channelku", icon = Icons.Filled.LiveTv) { activity.requestGuestCostream() }
+                    "live" -> {
+                        val cs by gc.costream.state.collectAsState()
+                        Text(cs, color = Neon.Lime)
+                        GhostButton("Hentikan siaran ke channelku", icon = Icons.Filled.Stop) { gc.stopCostream() }
+                    }
+                }
+                GhostButton("Atur siaran YouTube-ku (judul, thumbnail, dll.)", icon = Icons.Filled.SmartDisplay) { showYt = true }
             }
             if (!isCamera) GlassCard {
                 SectionTitle("Filter")

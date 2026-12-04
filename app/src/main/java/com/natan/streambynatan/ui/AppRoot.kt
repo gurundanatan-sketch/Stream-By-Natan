@@ -71,6 +71,8 @@ fun AppRoot(activity: MainActivity) {
     if (!permsDone) { AuroraBackground { androidx.compose.foundation.layout.Box(Modifier.statusBarsPadding()) { PermissionScreen(activity) { permsDone = true } } }; return }
     if (!loggedIn) { AuroraBackground { androidx.compose.foundation.layout.Box(Modifier.statusBarsPadding()) { LoginScreen(activity) { loggedIn = true; Graph.social.onSignedIn() } } }; return }
 
+    // Di tab selain Live, tombol kembali pindah ke tab Live dulu (bukan keluar aplikasi)
+    BackHandler(enabled = tab != 0 && settingsPage == null && accountPage == null) { tab = 0; settingsPage = null }
     BackHandler(enabled = settingsPage != null || accountPage != null) {
         if (accountPage != null) accountPage = if (accountPage == "menu") null else "menu" else settingsPage = null
     }

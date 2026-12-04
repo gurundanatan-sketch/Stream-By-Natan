@@ -201,6 +201,7 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
         runCatching { g.euler.disconnect() }
         g.ytChat.stop()
         extraYtChats.forEach { it.stop() }; extraYtChats.clear()
+        guestChats.values.forEach { it.stop() }; guestChats.clear()
         g.guests.stop()
         g.tts.stopWhisper()
         if (wentLive) { recordSummary(); speakSummary() }
@@ -360,9 +361,10 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
             if (s.cues["question_new"]?.let { it.vibrate || it.speak || it.sound.isNotBlank() } == true) extras.cue("question_new", "Pertanyaan baru dari ${e.name}")
             return
         }
-        // komentar biasa tetap dibacakan
+        // komentar biasa tetap dibacakan (komentar dari channel tamu disebut channelnya)
         if (holding || currentQuestion != null) { if (f.missedSummary) missed += e.copy(text = readText); return }
-        if (f.readComments && !g.mixer.isSpeaking) say(TextTools.fill(s.templates.comment, "nama" to e.name, "pesan" to readText))
+        val prefix = if (e.channel.isNotBlank()) "Komentar dari channel ${e.channel}. " else ""
+        if (f.readComments && !g.mixer.isSpeaking) say(prefix + TextTools.fill(s.templates.comment, "nama" to e.name, "pesan" to readText))
         else if (f.missedSummary) missed += e.copy(text = readText)
     }
 
@@ -646,6 +648,9 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
     private var lastCmd = ""
     private var lastCmdAt = 0L
 
+    /** Perintah dari operator jarak jauh (teks), dijalankan sama seperti perintah suara. */
+    fun runTextCommand(text: String): Boolean { lastCmd = ""; return handleCommand(text) }
+
     private fun handleCommand(text: String): Boolean {
         val spoken = TextTools.voiceNormalize(text)
         if (spoken.isEmpty()) return false
@@ -658,6 +663,13 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
             if (end >= 0) { bestAction = action; bestEnd = end; bestLen = words.size }
         }
         if (bestAction.isEmpty()) {
+            // pengatur volume lewat suara: "musik 50 persen", "kecilkan musik", "keraskan tamu"
+            Volumes.fromSpeech(spoken)?.let { msg ->
+                val now = System.currentTimeMillis()
+                if (lastCmd == "volume" && now - lastCmdAt < 2500) return true
+                lastCmd = "volume"; lastCmdAt = now
+                g.tts.whisper(msg); return true
+            }
             // kalimat perintah FAQ yang bisa diatur sendiri
             if (s.faqCommandPhrases.any { TextTools.voiceFind(spoken, TextTools.voiceNormalize(it)) >= 0 }) { showFaqAnswer(); return true }
             return false
@@ -711,9 +723,36 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
             "hide_comment" -> { stage.hide(COMMENT_CARD); ok("Komentar ditutup.") }
             "skip_countdown" -> if (stage.isShowing(STARTING_SOON)) { endStartingSoon(); ok("Hitung mundur dilewati.") } else ok("Tidak ada hitung mundur.")
             "readiness" -> { ok("Memeriksa kesiapan."); scope.launch { g.tts.whisper(PreLiveCheck.run(context, s, duringLive = true).spoken) } }
+            "director_on" -> { engine.directorManual = false; feature { it.copy(director = true) }; ok("Sutradara otomatis menyala.") }
+            "director_off" -> { feature { it.copy(director = false) }; engine.dismissDirectorSuggestion(); ok("Sutradara dimatikan.") }
+            "director_accept" -> if (LiveBus.directorSuggestion.value != null) { engine.applyDirector(); ok("Pindah.") } else ok("Tidak ada saran sutradara.")
+            "director_reject" -> { engine.dismissDirectorSuggestion(); ok("Saran diabaikan.") }
+            "pip_on" -> { feature { it.copy(pipCameras = true) }; ok("Kamera kecil ditampilkan.") }
+            "pip_off" -> { feature { it.copy(pipCameras = false) }; ok("Kamera kecil ditutup.") }
+            "face_on" -> { feature { it.copy(faceFollow = true) }; ok(if (engine.composesGuests) "Kamera mengikuti wajahmu." else "Kamera ikut wajah aktif mulai live berikutnya.") }
+            "face_off" -> { feature { it.copy(faceFollow = false) }; ok("Kamera berhenti mengikuti wajah.") }
+            "voice_change" -> {
+                val map = linkedMapOf("perempuan" to "female", "wanita" to "female", "cewek" to "female", "laki" to "male", "pria" to "male", "cowok" to "male",
+                    "anak" to "child", "kakek" to "grandpa", "nenek" to "grandma", "bapak" to "father", "ayah" to "father", "ibu" to "mother", "mama" to "mother",
+                    "robot" to "robot", "gema" to "echo", "telepon" to "phone", "asli" to "none", "normal" to "none")
+                val id = map.entries.firstOrNull { rest.contains(it.key) }?.value
+                if (id == null) ok("Sebutkan suaranya, misalnya ubah suara jadi perempuan.")
+                else { g.settings.update { it.copy(micFx = it.micFx.copy(voiceChanger = id)) }; engine.updateMicFx(); ok(if (id == "none") "Suara kembali asli." else "Suara diubah.") }
+            }
+            "studio_voice" -> {
+                val id = when { rest.contains("radio") -> "radio"; rest.contains("podcast") -> "podcast"; rest.contains("panggung") -> "panggung"; rest.contains("alami") || rest.contains("normal") || rest.contains("asli") -> "alami"; else -> null }
+                if (id == null) ok("Pilih: suara radio, podcast, panggung, atau alami.")
+                else { g.settings.update { it.copy(micFx = it.micFx.copy(studioPreset = id)) }; engine.updateMicFx(); ok("Suara $id.") }
+            }
+            "guest_onstage" -> g.guests.bringNextOnStage()?.let { ok("$it naik ke panggung.") } ?: ok("Tidak ada tamu di belakang panggung.")
+            "monitor_on" -> { g.settings.update { it.copy(micFx = it.micFx.copy(monitorSelf = true)) }; engine.updateMicFx(); ok("Kamu mendengar suara siaran lengkap.") }
+            "monitor_off" -> { g.settings.update { it.copy(micFx = it.micFx.copy(monitorSelf = false)) }; engine.updateMicFx(); ok("Suara siaran tidak diperdengarkan lagi.") }
             else -> ok("Perintah belum dikenal.")
         }
     }
+
+    private fun feature(block: (com.natan.streambynatan.data.FeatureToggles) -> com.natan.streambynatan.data.FeatureToggles) =
+        g.settings.update { it.copy(features = block(it.features)) }
 
     /** "Status live": durasi, penonton per platform, sambungan, baterai, suhu. */
     private fun speakLiveStatus() {
@@ -896,14 +935,31 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
             delay(5_000)
             applyStageSettings()
             g.mixer.musicGain = s.music.volume
+            syncGuestChats()
         }
+    }
+
+    /** Komentar YouTube dari channel tamu yang ikut menyiarkan acara ini juga dibaca (disebut nama channelnya). */
+    private val guestChats = HashMap<String, com.natan.streambynatan.chat.YouTubeChatClient>()
+    private fun syncGuestChats() {
+        if (engine.practice || !wentLive) return
+        val active = g.guests.remotes.values.filter { it.costream == "approved" && it.csYt.isNotBlank() }
+        active.forEach { r ->
+            if (!guestChats.containsKey(r.id)) {
+                val label = r.csChannel.ifBlank { r.name }
+                guestChats[r.id] = com.natan.streambynatan.chat.YouTubeChatClient(g.ytApi, secondary = true, channelLabel = label)
+                    .also { it.start(r.csYt, g.secure.get(SecureStore.YOUTUBE_API_KEY)) }
+                LiveBus.feed("💬 Komentar channel $label ikut dibaca")
+            }
+        }
+        guestChats.keys.filter { id -> active.none { it.id == id } }.forEach { id -> guestChats.remove(id)?.stop() }
     }
 
     /** Di mode berbagi layar, tamu tampil sebagai kotak kecil. Di mode kamera, tamu disusun oleh StageCompositor. */
     private fun refreshGuestTiles() {
         stage.guestTiles.clear()
         if (engine.composesGuests) return
-        for (r in g.guests.stage.value) if (r.status == "onstage") r.frame?.let { stage.guestTiles[r.id] = r.name to it }
+        for (r in g.guests.stage.value) if (r.status == "onstage" && !r.backstage) r.frame?.let { stage.guestTiles[r.id] = r.name to it }
     }
 
     /** Mute penonton tertentu: komentarnya tidak dibaca dan tidak diproses lagi. */

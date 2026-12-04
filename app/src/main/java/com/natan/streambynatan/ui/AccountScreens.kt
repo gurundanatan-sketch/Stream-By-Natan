@@ -515,7 +515,7 @@ private fun ModeratorsPage(activity: MainActivity, onBack: () -> Unit) {
     LaunchedEffect(Unit) { list = Graph.social.myModerators() }
     ScreenColumn {
         BackRow("Moderator", onBack)
-        Text("Moderator bisa memasukkan, membisukan, mengeluarkan, dan membalas tamu, membisukan penonton, serta mengatur antrean pertanyaan saat kamu live.", color = Neon.Muted)
+        Text("Moderator bisa memasukkan, membisukan, mengeluarkan, dan membalas tamu, membisukan penonton, mengatur antrean pertanyaan, dan mengirim bisikan ke headset-mu saat kamu live. Moderator yang diberi hak operator juga bisa mengendalikan tampilan siaran dari jauh.", color = Neon.Muted)
         GlassCard {
             SectionTitle("Tambah lewat username")
             Field("Username moderator", username) { username = it }
@@ -542,6 +542,10 @@ private fun ModeratorsPage(activity: MainActivity, onBack: () -> Unit) {
         list.forEach { m ->
             GlassCard {
                 Text(m.name.ifBlank { "Moderator" } + if (m.username.isNotBlank()) " · @${m.username}" else "")
+                SwitchRow("Hak operator jarak jauh", m.operator,
+                    "Bisa mengendalikan siaranmu dari HP-nya: tampilkan komentar, kode QR, jeda layar, musik, pindah kamera, dan perintah lain seperti perintah suara") { on ->
+                    scope.launch { Graph.social.setOperator(m.uid, on); list = Graph.social.myModerators() }
+                }
                 GhostButton("Cabut status moderator", icon = Icons.Filled.PersonRemove) {
                     scope.launch { Graph.social.removeModerator(m.uid); list = Graph.social.myModerators() }
                 }
@@ -595,6 +599,40 @@ fun ModeratorPanel(activity: MainActivity, hostUid: String, onBack: () -> Unit) 
         GlassCard(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
             Text(if (room["live"] == true) "Host sedang live · ${room["viewers"] ?: 0} penonton" else "Host belum live", style = MaterialTheme.typography.titleMedium)
             (room["currentQuestion"] as? String)?.takeIf { it.isNotBlank() }?.let { Text("Sedang dijawab: $it") }
+        }
+        // bisikan ke headset host (penonton tidak mendengar)
+        var whisper by remember { mutableStateOf("") }
+        GlassCard {
+            SectionTitle("Bisikan untuk host")
+            Text("Pesanmu dibacakan pelan di headset host. Penonton tidak mendengar.", color = Neon.Muted)
+            Field("Contoh: suaranya agak pelan", whisper) { whisper = it.take(200) }
+            GhostButton("Kirim bisikan", icon = Icons.Filled.Send) {
+                if (whisper.isNotBlank()) { Graph.social.sendCommand(roomId, "whisper", mapOf("text" to whisper)); whisper = ""; activity.message.value = "Bisikan terkirim." }
+            }
+        }
+        // operator jarak jauh
+        var isOperator by remember { mutableStateOf(false) }
+        LaunchedEffect(hostUid) { isOperator = Graph.social.amOperatorOf(hostUid) }
+        if (isOperator) GlassCard {
+            SectionTitle("Operator jarak jauh")
+            Text("Tombol di bawah menjalankan perintah di HP host, sama seperti perintah suara.", color = Neon.Muted)
+            fun op(t: String) { Graph.social.sendCommand(roomId, "op", mapOf("text" to t)); activity.message.value = "Perintah terkirim: $t" }
+            listOf(
+                "tampilkan komentar terakhir" to "Tampilkan komentar terakhir", "tutup komentar" to "Tutup komentar",
+                "tampilkan kode qr" to "Tampilkan kode QR", "sembunyikan kode qr" to "Tutup kode QR",
+                "jeda layar" to "Jeda layar", "buka layar" to "Buka layar",
+                "putar musik" to "Putar / hentikan musik", "tutup tampilan" to "Tutup semua tampilan",
+                "tampilkan kamera kecil" to "Kamera kecil di pojok", "tutup kamera kecil" to "Tutup kamera kecil",
+                "lewati hitung mundur" to "Lewati hitung mundur",
+            ).chunked(2).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    row.forEach { (cmd, label) -> GhostButton(label, Modifier.weight(1f)) { op(cmd) } }
+                    if (row.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
+            var cmd by remember { mutableStateOf("") }
+            Field("Perintah lain (contoh: pindah ke kamera panggung, musik 30 persen)", cmd) { cmd = it.take(200) }
+            GhostButton("Jalankan perintah", icon = Icons.Filled.PlayArrow) { if (cmd.isNotBlank()) { op(cmd); cmd = "" } }
         }
         SectionTitle("Antrean pertanyaan")
         @Suppress("UNCHECKED_CAST") val qs = (room["questions"] as? List<String>).orEmpty()

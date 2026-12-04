@@ -57,6 +57,11 @@ class GuestClient(private val context: Context) {
         val filter: String = "normal",
         /** Percakapan dengan host: (dari, isi). */
         val messages: List<Pair<String, String>> = emptyList(),
+        /** Siaran bersama ke channel tamu sendiri: "" | request | approved | denied | live */
+        val costream: String = "",
+        val costreamStatus: String = "",
+        /** Tidak memakai headset: peringatan untuk HP kamera tambahan (suara pembaca layar bisa tertangkap mikrofon host). */
+        val noHeadset: Boolean = false,
     )
     enum class Phase { IDLE, WAITING, CONNECTING, ONSTAGE, KICKED, LEFT, ERROR }
 
@@ -83,9 +88,64 @@ class GuestClient(private val context: Context) {
     private var peerRef: DocumentReference? = null
     private val regs = ArrayList<ListenerRegistration>()
     private var lastHostMute = 0L
+    private var lastStage = ""
     private var mode = "guest"
     private var preview: VideoSink? = null
     private val addedHostCandidates = HashSet<String>()
+
+    /** Siaran tamu ke channel-nya sendiri. */
+    val costream = GuestCostream(context)
+    /** Tingkat suara mikrofon (dikirim ke host lewat saluran data, bukan suaranya). */
+    @Volatile private var micLevel = 0f
+    private var levelChannel: DataChannel? = null
+    /** Suara dari layar yang dibagikan (video, musik), tanpa suara pembaca layar. */
+    @Volatile private var screenTap: PlaybackTap? = null
+    private val tapBuf = ShortArray(4800)
+    private var hostSink: VideoSink? = null
+    private var mySink: VideoSink? = null
+
+    /**
+     * Dipanggil WebRTC untuk setiap potongan suara mikrofon SEBELUM dikirim ke host.
+     * - Mengukur keras suara (untuk sutradara AI di HP host).
+     * - Menyalin suara mikrofon untuk siaran tamu ke channel-nya sendiri.
+     * - Berbagi layar: suara video/musik dari layar ikut dicampur.
+     * - Mode kamera tambahan: suara mikrofon TIDAK dikirim sama sekali (diganti suara layar saja / diam),
+     *   jadi suara pembaca layar dan obrolan di dekat HP kamera tidak pernah bocor ke siaran.
+     */
+    private fun onRecorded(format: Int, channels: Int, rate: Int, buf: java.nio.ByteBuffer) {
+        if (format != android.media.AudioFormat.ENCODING_PCM_16BIT) return
+        val sb = buf.duplicate().order(java.nio.ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+        val n = sb.remaining()
+        if (n <= 0) return
+        val pcm = ShortArray(n); sb.get(pcm)
+        var peak = 0
+        for (v in pcm) { val a = kotlin.math.abs(v.toInt()); if (a > peak) peak = a }
+        micLevel = micLevel * 0.6f + (peak / 32768f) * 0.4f
+        if (costream.running && channels == 1) costream.micQueue.push(pcm, n)
+        val tap = screenTap
+        val replace = mode == "camera"
+        if (tap == null && !replace) return
+        val frames = n / channels.coerceAtLeast(1)
+        if (tap != null && rate == tap.rate && frames <= tapBuf.size) tap.read(tapBuf, frames)
+        else java.util.Arrays.fill(tapBuf, 0, minOf(frames, tapBuf.size), 0.toShort())
+        for (i in 0 until n) {
+            val t = tapBuf[(i / channels.coerceAtLeast(1)).coerceAtMost(tapBuf.size - 1)].toInt()
+            pcm[i] = if (replace) t.toShort() else (pcm[i] + t).coerceIn(-32768, 32767).toShort()
+        }
+        val out = buf.duplicate().order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        out.asShortBuffer().put(pcm)
+    }
+
+    private val levelTick = object : Runnable {
+        override fun run() {
+            val dc = levelChannel ?: return
+            if (dc.state() == DataChannel.State.OPEN) {
+                val b = java.nio.ByteBuffer.wrap(String.format(java.util.Locale.US, "%.3f", micLevel).toByteArray())
+                runCatching { dc.send(DataChannel.Buffer(b, false)) }
+            }
+            main.postDelayed(this, 200)
+        }
+    }
 
     private val db: FirebaseFirestore? get() = runCatching { FirebaseFirestore.getInstance() }.getOrNull()
 
@@ -95,8 +155,15 @@ class GuestClient(private val context: Context) {
         if (factory != null) return
         PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(context).createInitializationOptions())
         val e = EglBase.create(); egl = e
+        // Suara host diputar sebagai "media" (bisa ditangkap untuk siaran tamu sendiri);
+        // setiap potongan suara mikrofon lewat onRecorded dulu sebelum dikirim.
+        val adm = JavaAudioDeviceModule.builder(context)
+            .setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build())
+            .setAudioRecordDataCallback { f, ch, rate, b -> runCatching { onRecorded(f, ch, rate, b) } }
+            .createAudioDeviceModule()
         factory = PeerConnectionFactory.builder()
-            .setAudioDeviceModule(JavaAudioDeviceModule.builder(context).createAudioDeviceModule())
+            .setAudioDeviceModule(adm)
             .setVideoDecoderFactory(DefaultVideoDecoderFactory(e.eglBaseContext))
             .setVideoEncoderFactory(DefaultVideoEncoderFactory(e.eglBaseContext, true, true))
             .createPeerConnectionFactory()
@@ -134,10 +201,13 @@ class GuestClient(private val context: Context) {
         mode = if (joinMode == "camera") "camera" else "guest"
         startCamera(front = mode != "camera")
         val f = factory ?: return
-        if (mode == "guest" && audioTrack == null) {
+        // Kamera tambahan juga punya jalur suara, tapi isinya hanya suara layar (video yang dibagikan), tidak pernah mikrofon.
+        if (audioTrack == null) {
             val c = MediaConstraints().apply {
                 mandatory.add(MediaConstraints.KeyValuePair("googEchoCancellation", "true"))
                 mandatory.add(MediaConstraints.KeyValuePair("googNoiseSuppression", "true"))
+                mandatory.add(MediaConstraints.KeyValuePair("googAutoGainControl", "true"))
+                mandatory.add(MediaConstraints.KeyValuePair("googHighpassFilter", "true"))
             }
             audioTrack = f.createAudioTrack("tamu-audio", f.createAudioSource(c))
         }
@@ -152,7 +222,7 @@ class GuestClient(private val context: Context) {
             // uid akun (kalau login) supaya host tahu kalau yang masuk adalah moderatornya
             "uid" to (runCatching { com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid }.getOrNull() ?: ""),
         ))
-        set { it.copy(phase = Phase.WAITING, status = if (mode == "camera") "Menyambung ke host…" else "Kamu di ruang tunggu. Tunggu host memasukkanmu.", micOn = mode == "guest") }
+        set { it.copy(phase = Phase.WAITING, status = if (mode == "camera") "Menyambung ke host…" else "Kamu di ruang tunggu. Tunggu host memasukkanmu.", micOn = mode == "guest", noHeadset = mode == "camera" && !headsetConnected()) }
         GuestService.start(context, screen = false)
         if (mode == "guest") {
             regs += col.whereEqualTo("status", "waiting").addSnapshotListener { snap, _ ->
@@ -198,6 +268,26 @@ class GuestClient(private val context: Context) {
                 set { it.copy(status = "Mikrofonmu dibisukan host. Kamu bisa menyalakannya lagi dengan tombol Nyalakan mikrofon.") }
             }
         }
+        // belakang panggung / panggung
+        val stg = d.getString("stage").orEmpty()
+        if (stg != lastStage) {
+            lastStage = stg
+            when (stg) {
+                "back" -> set { it.copy(status = "Kamu di belakang panggung. Host bisa menaikkanmu kapan saja. Penonton belum melihat dan mendengarmu.") }
+                "on" -> set { it.copy(status = "Kamu naik ke panggung! Penonton sekarang melihat dan mendengarmu.") }
+            }
+        }
+        // siaran bersama ke channel tamu sendiri
+        val cs = d.getString("costream").orEmpty()
+        val cur = _ui.value.costream
+        when {
+            cs == "approved" && cur != "approved" && cur != "live" ->
+                set { it.copy(costream = "approved", status = "Host mengizinkan kamu menyiarkan acara ini ke channelmu. Tekan Mulai siarkan ke channelku.") }
+            cs == "denied" && cur != "denied" -> {
+                stopCostream()
+                set { it.copy(costream = "denied", status = "Host belum mengizinkan atau menghentikan siaran ke channelmu.") }
+            }
+        }
         @Suppress("UNCHECKED_CAST")
         val answer = d.get("answer") as? Map<String, Any?>
         val p = pc
@@ -222,13 +312,29 @@ class GuestClient(private val context: Context) {
             override fun onConnectionChange(newState: PeerConnection.PeerConnectionState) {
                 when (newState) {
                     PeerConnection.PeerConnectionState.CONNECTED -> set {
-                        it.copy(phase = Phase.ONSTAGE, status = if (mode == "camera") "Tersambung sebagai kamera tambahan." else "Kamu sudah tampil di siaran!")
+                        it.copy(phase = Phase.ONSTAGE, status = if (mode == "camera") "Tersambung sebagai kamera tambahan." else if (lastStage == "back") "Kamu di belakang panggung. Penonton belum melihat dan mendengarmu." else "Kamu sudah tampil di siaran!")
                     }
                     PeerConnection.PeerConnectionState.FAILED -> set { it.copy(phase = Phase.ERROR, status = "Sambungan gagal. Keluar lalu gabung lagi.") }
                     else -> Unit
                 }
             }
-            override fun onAddTrack(receiver: RtpReceiver, streams: Array<out MediaStream>) { /* suara host diputar otomatis */ }
+            override fun onAddTrack(receiver: RtpReceiver, streams: Array<out MediaStream>) {
+                // suara host diputar otomatis; gambar acara dari host dipakai untuk siaran ke channel tamu sendiri
+                (receiver.track() as? VideoTrack)?.let { vt ->
+                    val sink = object : VideoSink {
+                        private var last = 0L
+                        override fun onFrame(frame: org.webrtc.VideoFrame) {
+                            if (!costream.running) return
+                            val now = System.currentTimeMillis()
+                            if (now - last < 66) return
+                            last = now
+                            videoFrameToBitmap(frame, 540)?.let { costream.hostFrame = it }
+                        }
+                    }
+                    hostSink = sink
+                    vt.addSink(sink)
+                }
+            }
             override fun onSignalingChange(p0: PeerConnection.SignalingState?) {}
             override fun onIceConnectionChange(p0: PeerConnection.IceConnectionState?) {}
             override fun onIceConnectionReceivingChange(p0: Boolean) {}
@@ -240,6 +346,9 @@ class GuestClient(private val context: Context) {
             override fun onRenegotiationNeeded() {}
         }) ?: return
         pc = p
+        // saluran data kecil untuk tingkat suara (sutradara AI di HP host)
+        levelChannel = runCatching { p.createDataChannel("lvl", DataChannel.Init().apply { ordered = false; maxRetransmits = 0 }) }.getOrNull()
+        main.postDelayed(levelTick, 500)
         audioTrack?.let { p.addTrack(it, listOf("tamu")) }
         val v = if (_ui.value.sharing) screenTrack else camTrack
         v?.let { videoSender = p.addTrack(it, listOf("tamu")) }
@@ -308,17 +417,24 @@ class GuestClient(private val context: Context) {
         screenCapturer = cap; screenHelper = helper; screenSource = src; screenTrack = track
         preview?.let { camTrack?.removeSink(it); track.addSink(it) }
         videoSender?.setTrack(track, false)
+        // suara video/musik dari layar ikut terkirim (tanpa suara pembaca layar)
+        (cap as? ScreenCapturerAndroid)?.mediaProjection?.let { mp ->
+            screenTap?.stop(); screenTap = PlaybackTap(mp, ownAppOnly = false).takeIf { it.ok }
+        }
+        mySink?.let { s -> camTrack?.removeSink(s); track.addSink(s) }
         peerRef?.update("screen", true)
         set { it.copy(sharing = true, status = "Kamu sedang berbagi layar.") }
     }
 
     fun stopScreen() {
         if (screenTrack == null) return
+        screenTap?.stop(); screenTap = null
+        mySink?.let { s -> screenTrack?.removeSink(s); camTrack?.addSink(s) }
         videoSender?.setTrack(camTrack, false)
         preview?.let { screenTrack?.removeSink(it); camTrack?.addSink(it) }
         stopScreenInternal()
         peerRef?.update("screen", false)
-        GuestService.start(context, screen = false)
+        GuestService.start(context, screen = costream.running)
         set { it.copy(sharing = false, status = "Berbagi layar dihentikan.") }
     }
 
@@ -340,7 +456,76 @@ class GuestClient(private val context: Context) {
     /** Kembali ke keadaan awal (setelah keluar / dikeluarkan). */
     fun reset() { cleanup(); _ui.value = Ui() }
 
+    // ------------------------------------------------------------ siaran bersama ke channel tamu
+    /** Tamu meminta izin host untuk menyiarkan acara ini ke channel-nya sendiri. */
+    fun requestCostream() {
+        if (costream.plannedTargets().isEmpty()) {
+            set { it.copy(status = "Isi dulu stream key channelmu di Pengaturan, Stream key & server, lalu minta izin lagi.") }
+            return
+        }
+        peerRef?.update("costream", "request")
+        set { it.copy(costream = "request", status = "Permintaan terkirim. Tunggu host mengizinkan.") }
+    }
+
+    /** Mulai menyiarkan ke channel sendiri (setelah diizinkan host). [projection] untuk menangkap suara host. */
+    fun startCostream(projection: android.media.projection.MediaProjection?) {
+        if (_ui.value.costream != "approved") return
+        costream.myName = _ui.value.myName
+        val sink = object : VideoSink {
+            private var last = 0L
+            override fun onFrame(frame: org.webrtc.VideoFrame) {
+                val now = System.currentTimeMillis()
+                if (now - last < 66) return
+                last = now
+                videoFrameToBitmap(frame, 540)?.let { costream.myFrame = it }
+            }
+        }
+        mySink = sink
+        (if (_ui.value.sharing) screenTrack else camTrack)?.addSink(sink)
+        val err = costream.start(projection)
+        if (err != null) { set { it.copy(status = err) }; return }
+        set { it.copy(costream = "live", status = "Kamu sedang menyiarkan acara ini ke channelmu sendiri.") }
+        // video YouTube milik tamu (kalau dibuat lewat Siaran YouTube) supaya host bisa membaca komentar dari channel tamu
+        val st = com.natan.streambynatan.core.Graph.settings.current
+        if (st.enableYouTube && st.youtubeVideoId.isNotBlank())
+            peerRef?.update(mapOf("csYt" to st.youtubeVideoId.take(20), "csChannel" to _ui.value.myName))
+    }
+
+    fun stopCostream() {
+        mySink?.let { s -> camTrack?.removeSink(s); screenTrack?.removeSink(s) }
+        mySink = null
+        if (costream.running) {
+            costream.stop()
+            peerRef?.update("costream", "off")
+            set { it.copy(costream = "", status = "Siaran ke channelmu dihentikan.") }
+        }
+    }
+
+    /** Apakah headset / earphone (kabel atau Bluetooth) sedang tersambung. */
+    fun headsetConnected(): Boolean = runCatching {
+        val am = context.getSystemService(android.media.AudioManager::class.java)
+        am.getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS).any {
+            it.type in setOf(
+                android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET, android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+                android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
+                android.media.AudioDeviceInfo.TYPE_USB_HEADSET, android.media.AudioDeviceInfo.TYPE_BLE_HEADSET,
+            )
+        }
+    }.getOrDefault(false)
+
+    /** Dipanggil layar tamu berkala: memperbarui peringatan headset untuk HP kamera tambahan. */
+    fun refreshHeadset(): Boolean {
+        val none = mode == "camera" && !headsetConnected()
+        if (none != _ui.value.noHeadset) set { it.copy(noHeadset = none) }
+        return none
+    }
+
     private fun cleanup() {
+        main.removeCallbacks(levelTick)
+        stopCostream()
+        screenTap?.stop(); screenTap = null
+        runCatching { levelChannel?.close() }; levelChannel = null
+        hostSink = null
         regs.forEach { it.remove() }; regs.clear()
         addedHostCandidates.clear()
         runCatching { pc?.close() }; pc = null; videoSender = null
@@ -353,7 +538,7 @@ class GuestClient(private val context: Context) {
         runCatching { camHelper?.dispose() }
         runCatching { audioTrack?.dispose() }
         camCapturer = null; camTrack = null; camSource = null; camHelper = null; audioTrack = null
-        peerRef = null; lastHostMute = 0L
+        peerRef = null; lastHostMute = 0L; lastStage = ""
         GuestService.stop(context)
     }
 

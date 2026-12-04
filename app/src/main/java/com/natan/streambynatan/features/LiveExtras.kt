@@ -306,6 +306,22 @@ class LiveExtras(private val context: Context, private val engine: LiveEngine, p
             "hold_question" -> brain.toggleHold()
             "admit_next" -> g.guests.admitNext(1)
             "note" -> (data["text"] as? String)?.let { cue("moderator", "Pesan $by: $it") }
+            // bisikan dari tim / moderator: hanya terdengar di headset host
+            "whisper" -> (data["text"] as? String)?.take(200)?.let { t ->
+                LiveBus.hostNote("Pesan dari $by: $t")
+                LiveBus.feed("🎧 $by: $t")
+                g.tts.whisper("Pesan dari $by: $t")
+            }
+            // operator jarak jauh: menjalankan perintah seperti perintah suara host
+            "op" -> {
+                val uid = data["uid"] as? String ?: ""
+                val text = (data["text"] as? String).orEmpty().take(200)
+                if (uid.isBlank() || uid !in g.guests.operatorUids) { LiveBus.feed("⛔ $by mencoba perintah operator tanpa izin"); return }
+                if (text.isBlank()) return
+                val ok = brain.runTextCommand(text)
+                LiveBus.feed(if (ok) "🎛 Operator $by: $text" else "🎛 Operator $by: perintah tidak dikenal ($text)")
+                if (ok) cue("moderator", "Operator $by: $text")
+            }
         }
     }
 

@@ -6,14 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.GroupAdd
-import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.MicOff
-import androidx.compose.material.icons.filled.PersonAdd
-import androidx.compose.material.icons.filled.PersonRemove
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Reply
-import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -74,6 +67,10 @@ fun GuestPanel(activity: MainActivity) {
                 }
             }
             GhostButton("Masukkan semua") { gm.admit(waiting.map { it.id }); selected = emptySet() }
+            GhostButton("Masukkan ke belakang panggung${if (selected.isNotEmpty()) " (${selected.size})" else " (berikutnya)"}", icon = Icons.Filled.MeetingRoom) {
+                gm.admitBackstage(if (selected.isNotEmpty()) selected.toList() else waiting.take(1).map { it.id }); selected = emptySet()
+            }
+            Text("Belakang panggung: tamu sudah tersambung dan mendengarmu, tapi belum terlihat dan terdengar penonton. Naikkan ke panggung kapan saja, atau ucapkan naikkan tamu.", color = Neon.Muted)
             if (selected.isNotEmpty()) GhostButton("Tolak terpilih", icon = Icons.Filled.PersonRemove) {
                 selected.forEach { gm.kick(it) }; selected = emptySet()
             }
@@ -85,6 +82,7 @@ fun GuestPanel(activity: MainActivity) {
         onStage.forEach { r ->
             val state = when {
                 r.status != "onstage" -> "menyambung…"
+                r.backstage -> "di belakang panggung"
                 r.sharingScreen -> "berbagi layar"
                 else -> "kamera"
             }
@@ -94,9 +92,24 @@ fun GuestPanel(activity: MainActivity) {
                 GhostButton("Bisukan mic", Modifier.weight(1f), Icons.Filled.MicOff) { gm.muteGuest(r.id) }
                 GhostButton("Keluarkan", Modifier.weight(1f), Icons.Filled.PersonRemove) { gm.kick(r.id) }
             }
+            GhostButton(if (r.backstage) "Naikkan ${r.name} ke panggung" else "Pindahkan ${r.name} ke belakang panggung",
+                icon = if (r.backstage) Icons.Filled.Upload else Icons.Filled.MeetingRoom) { gm.setBackstage(r.id, !r.backstage) }
+            // tamu ingin menyiarkan acara ke channel-nya sendiri (internet & stream key milik tamu)
+            when (r.costream) {
+                "request" -> {
+                    Text("${r.name} meminta izin menyiarkan acara ini ke channelnya sendiri, memakai internet dan stream key miliknya.", color = Neon.Amber)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        GhostButton("Izinkan", Modifier.weight(1f), Icons.Filled.Check) { gm.setCostream(r.id, true) }
+                        GhostButton("Tolak", Modifier.weight(1f), Icons.Filled.Close) { gm.setCostream(r.id, false) }
+                    }
+                }
+                "approved" -> GhostButton("Hentikan siaran ${r.name} ke channelnya", icon = Icons.Filled.Stop) { gm.setCostream(r.id, false) }
+            }
         }
         Text("Saat hanya satu orang berbicara, layarnya otomatis penuh. Kalau tidak ada atau beberapa orang bicara bersamaan, ukuran layar sama.", color = Neon.Muted)
     }
+
+    CameraDirectorCard()
 
     // Pesan dari tamu (ruang tunggu maupun yang sedang tampil), bisa dibalas
     val messages by com.natan.streambynatan.live.LiveBus.guestMessages.collectAsState()
@@ -159,5 +172,37 @@ fun GuestInviteCard(activity: MainActivity) {
                 GhostButton("Batal", Modifier.weight(1f)) { confirmRenew = false }
             }
         }
+    }
+}
+
+
+/** Kamera tambahan: daftar kamera, sutradara AI, gambar dalam gambar, kamera ikut wajah. */
+@Composable
+private fun CameraDirectorCard() {
+    val gm = Graph.guests
+    val s by Graph.settings.state.collectAsState()
+    val engine = com.natan.streambynatan.live.LiveService.engine
+    val cams by androidx.compose.runtime.produceState(initialValue = emptyList<com.natan.streambynatan.guest.GuestManager.Remote>()) {
+        while (true) { value = gm.remotes.values.filter { it.mode == "camera" }.sortedBy { it.joinedAt }; kotlinx.coroutines.delay(1500) }
+    }
+    fun feat(block: (com.natan.streambynatan.data.FeatureToggles) -> com.natan.streambynatan.data.FeatureToggles) =
+        Graph.settings.update { it.copy(features = block(it.features)) }
+    GlassCard {
+        Text("Kamera tambahan: ${cams.size}", style = MaterialTheme.typography.titleMedium)
+        if (cams.isEmpty()) Text("Belum ada HP yang tersambung sebagai kamera tambahan. Bagikan link kamera tambahan dari HP lain.", color = Neon.Muted)
+        if (engine != null) GhostButton("Tampilkan kamera host", icon = Icons.Filled.Person) { engine.switchTo("depan") }
+        cams.forEach { r ->
+            GhostButton("Tampilkan ${r.name}" + if (r.sharingScreen) " (berbagi layar)" else "", icon = Icons.Filled.Videocam) { engine?.switchTo(r.name) }
+        }
+        SwitchRow("Sutradara AI", s.features.director,
+            "Memilih kamera sesuai siapa yang bicara: satu orang bicara tampil besar, dua orang bicara tampil sama besar, kamera yang berbagi layar diperbesar. Pindah kamera hanya setelah orangnya bicara 3 detik.") { v ->
+            feat { it.copy(director = v) }; engine?.directorManual = false
+        }
+        if (s.features.director) SwitchRow("Hanya saran (minta konfirmasi)", s.features.directorSuggestOnly,
+            "Sutradara berbisik dulu dan menampilkan tombol Pindah. Kamu yang memutuskan.") { v -> feat { it.copy(directorSuggestOnly = v) } }
+        SwitchRow("Gambar dalam gambar", s.features.pipCameras, "Kamera lain tampil kecil di pojok kanan bawah siaran") { v -> feat { it.copy(pipCameras = v) } }
+        SwitchRow("Kamera ikut wajah", s.features.faceFollow, "Gambarmu digeser dan diperbesar halus supaya wajahmu selalu di tengah. Kalau live dimulai tanpa fitur ini, aktif di live berikutnya.") { v -> feat { it.copy(faceFollow = v) } }
+        SwitchRow("Samakan keras suara tamu", s.features.guestLeveling, "Tamu yang suaranya pelan dikeraskan, yang keras dipelankan") { v -> feat { it.copy(guestLeveling = v) } }
+        Text("HP kamera tambahan tidak pernah mengirim suara mikrofonnya. Yang terkirim hanya suara video dari layar yang dibagikan. Suara pembaca layar tidak pernah ikut.", color = Neon.Muted)
     }
 }

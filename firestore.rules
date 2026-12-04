@@ -110,8 +110,10 @@ service cloud.firestore {
               || (request.auth != null && request.resource.data.uid == request.auth.uid));
         // host & moderator mengatur tamu; tamu hanya boleh mengubah perangkatnya sendiri atau keluar
         allow update: if isHostOrMod()
-          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['filter', 'micOn', 'screen', 'offer', 'status'])
-              && request.resource.data.status in [resource.data.status, 'left']);
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['filter', 'micOn', 'screen', 'offer', 'status', 'costream', 'csYt', 'csChannel'])
+              && request.resource.data.status in [resource.data.status, 'left']
+              && request.resource.data.get('costream', '') in ['', 'request', 'off', resource.data.get('costream', '')]
+              && request.resource.data.get('csYt', '').size() <= 20 && request.resource.data.get('csChannel', '').size() <= 40);
         allow delete: if isHost();
 
         // Chat ruang tunggu (pesan pendek)
@@ -139,7 +141,10 @@ service cloud.firestore {
 
       // Perintah moderator ke HP host: hanya host dan moderatornya yang bisa membaca & mengirim
       match /commands/{cmd} {
-        allow read, create: if isHostOrMod();
+        allow read: if isHostOrMod();
+        // pengirim wajib mencantumkan uid-nya sendiri (host memeriksa hak operator dari uid ini)
+        allow create: if isHostOrMod() && request.resource.data.get('uid', '') == request.auth.uid
+          && request.resource.data.get('text', '') is string && request.resource.data.get('text', '').size() <= 300;
         allow update, delete: if isHost();
       }
     }

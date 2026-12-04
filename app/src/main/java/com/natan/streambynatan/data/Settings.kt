@@ -365,6 +365,19 @@ data class FeatureToggles(
     val heatSaver: Boolean = true,
     /** Cek kesiapan dibacakan TTS sebelum live. */
     val readinessVoice: Boolean = true,
+    // ---------------- Update 2A
+    /** Kamera ikut wajah: gambar host otomatis digeser & diperbesar supaya wajah selalu di tengah. */
+    val faceFollow: Boolean = false,
+    /** Sutradara AI: memilih kamera tambahan yang tayang sesuai siapa yang berbicara. */
+    val director: Boolean = false,
+    /** Sutradara AI hanya memberi saran (host menekan tombol konfirmasi), tidak mengganti sendiri. */
+    val directorSuggestOnly: Boolean = true,
+    /** Kamera tambahan lain tampil kecil di pojok (gambar dalam gambar). */
+    val pipCameras: Boolean = false,
+    /** Suara tiap tamu disamakan kerasnya otomatis. */
+    val guestLeveling: Boolean = true,
+    /** Tamu boleh meminta izin menyiarkan acara ke channel mereka sendiri. */
+    val guestCostream: Boolean = true,
 )
 
 @Serializable
@@ -550,8 +563,14 @@ data class MicFx(
     val volumeBalancer: Boolean = true,
     val micVolume: Float = 1.0f,
     val internalVolume: Float = 1.0f,
-    /** Pengubah suara: none | robot | high | deep | chipmunk | giant | echo | phone */
+    /** Pengubah suara: none | robot | high | deep | chipmunk | giant | echo | phone
+     *  | female | male | child | grandpa | grandma | father | mother (formant) */
     val voiceChanger: String = "none",
+    /** Suara studio satu tombol: alami | radio | podcast | panggung */
+    val studioPreset: String = "alami",
+    /** Dengar suara siaran lengkap (termasuk suaramu sendiri) lewat headset. */
+    val monitorSelf: Boolean = false,
+    val monitorSelfLevel: Float = 0.7f,
 )
 
 @Serializable

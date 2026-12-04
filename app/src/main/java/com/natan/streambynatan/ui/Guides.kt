@@ -133,6 +133,20 @@ object Guides {
             "Lewat link" to "1. Menu Akun, Moderator.\n2. Tekan Bagikan link undangan moderator, lalu kirim lewat WhatsApp atau aplikasi lain.\n3. Orang yang menerima membuka link itu, login di aplikasi, lalu menekan Terima.",
             "Cara moderator bekerja" to "Saat kamu live dan ruang tamu terbuka, moderator membuka menu Akun, Panel moderator, lalu memilih namamu. Panel moderator berisi Antrean pertanyaan, daftar Tamu, dan Penonton.",
             "Mencabut" to "Menu Akun, Moderator, lalu tekan Cabut status moderator di samping namanya.",
+            "Bisikan untuk host" to "Di panel moderator ada kolom Bisikan untuk host. Pesan yang dikirim dibacakan pelan di headset host, misalnya suaranya agak pelan. Penonton tidak mendengar.",
+            "Hak operator jarak jauh" to "Menu Akun, Moderator, lalu nyalakan Hak operator jarak jauh di samping nama moderator atau anggota tim. Orang itu bisa mengendalikan siaranmu dari HP-nya: tampilkan atau tutup komentar, kode QR, jeda layar, musik, kamera kecil, lewati hitung mundur, dan perintah lain yang diketik seperti perintah suara, misalnya pindah ke kamera panggung atau musik 30 persen. Kamu tetap bisa mengambil alih kapan saja.",
+        )),
+        Guide("guest_costream", "Tamu ikut menyiarkan ke channelnya", "Moderator", listOf(
+            "Fungsi" to "Tamu yang bergabung lewat aplikasi bisa ikut menyiarkan acara ini ke channel mereka sendiri (YouTube, TikTok, atau platform lain), memakai internet dan stream key milik tamu. Internetmu tidak terbebani.",
+            "Di HP tamu" to "Tamu mengisi stream key channelnya di aplikasinya sendiri (Pengaturan, Stream key & server), atau membuat siaran lewat tombol Atur siaran YouTube-ku. Setelah tampil, tamu menekan Minta izin host.",
+            "Di HP host" to "Muncul pemberitahuan. Buka Tamu, lalu tekan Izinkan atau Tolak di bawah nama tamu. Siaran tamu bisa dihentikan kapan saja dengan tombol Hentikan siaran.",
+            "Tampilan di channel tamu" to "Host dan tamu tampil berdampingan sama besar. Suaranya suara host dan tamu. Teks, kartu, dan logo dari HP host tidak ikut.",
+            "Komentar dari channel tamu" to "Kalau tamu membuat siaran YouTube lewat aplikasi, komentar dari channel tamu ikut dibacakan di HP host, diawali Komentar dari channel lalu nama tamu.",
+        )),
+        Guide("backstage", "Belakang panggung untuk tamu", "Moderator", listOf(
+            "Fungsi" to "Tamu bisa dimasukkan ke belakang panggung dulu: sudah tersambung dan mendengar suara host, tapi belum terlihat dan terdengar penonton. Cocok untuk tamu berikutnya supaya siap tanpa menunggu menyambung.",
+            "Caranya" to "Buka Tamu, lalu tekan Masukkan ke belakang panggung. Untuk menaikkan, tekan Naikkan ke panggung di bawah nama tamu, atau ucapkan naikkan tamu.",
+            "Tamu tunanetra" to "Di HP tamu, setiap perubahan diumumkan pembaca layar dan diberi getar: masuk ruang tunggu, menyambung, tampil di siaran, di belakang panggung, mikrofon dibisukan host, dan pesan baru dari host.",
         )),
 
         // ---------------------------------------------------------------- Komentar
@@ -211,6 +225,10 @@ object Guides {
         Guide("mic", "Efek mikrofon dan pengubah suara", "Sempurnakan", listOf(
             "Efek mikrofon" to "Sempurnakan, Efek mikrofon: Peredam bising AI (RNNoise), Peredam bising kuat, Penyeimbang volume, dan Gema ruangan.",
             "Pengubah suara" to "Sempurnakan, Pengubah suara: Robot, Tinggi, Cempreng, Berat, Raksasa, Gema, atau Telepon. Pilih Normal untuk kembali. Bekerja tanpa internet.",
+            "Suara orang lain (formant)" to "Sempurnakan, Mikrofon, bagian Ubah jadi suara orang lain: Perempuan, Laki-laki, Anak-anak, Kakek, Nenek, Bapak, Ibu, atau Asli. Nada dan warna suara diubah terpisah sehingga terdengar seperti orang lain. Bisa juga diucapkan: ubah suara jadi perempuan, atau ubah suara jadi asli. Perintah suara tetap mengenali suara aslimu.",
+            "Suara studio" to "Bagian Suara studio satu tombol: Radio (penuh dan hangat), Podcast (jelas dan rapat), Panggung (lantang dengan gema tipis), Alami (tanpa olahan). Bisa diucapkan: pakai suara radio.",
+            "Dengar suara siaran" to "Nyalakan Dengar suara siaran lengkap di headset untuk mendengar persis yang didengar penonton, termasuk suaramu sendiri. Ucapkan dengar suara siaran atau berhenti dengar suara siaran.",
+            "Pengatur volume" to "Bagian Pengatur volume: ketuk kategorinya (Mikrofon, Tamu & audio internal, Musik latar, Efek suara, Suara TTS), lalu pilih angka persen, atau Tambah 10% dan Kurangi 10%. Tidak perlu menggeser. Bisa juga diucapkan: musik 50 persen, kecilkan musik, keraskan tamu.",
         )),
         Guide("music", "Musik latar", "Sempurnakan", listOf(
             "Memilih musik" to "Sempurnakan, Musik latar. Pilih dari musik bawaan, atau Impor dari galeri untuk memakai lagu sendiri. Tekan Pakai musik bawaan lagi untuk kembali.",
@@ -225,6 +243,12 @@ object Guides {
             "Kamera tambahan dari HP lain" to "Alat, Tambah kamera dari HP lain. Bagikan linknya ke HP lain. HP itu membuka link, memberi nama kamera (misalnya kamera mimbar), lalu menjadi kamera tambahan.",
             "Dengan suara" to "Ucapkan kamera depan, kamera belakang, atau pindah ke diikuti nama kamera, misalnya pindah ke kamera mimbar.",
             "Webcam USB" to "Colok webcam lewat kabel OTG dan izinkan akses USB. Pilih sumber Webcam USB sebelum live, atau pilih dari Alat, Kamera saat live.",
+            "Banyak kamera tambahan" to "Kamera tambahan dari HP lain tidak dibatasi jumlahnya. Setiap HP diberi nama sendiri. Daftarnya ada di menu Tamu, bagian Kamera tambahan, dengan tombol Tampilkan untuk tiap kamera.",
+            "Gambar dalam gambar" to "Menu Tamu, bagian Kamera tambahan, nyalakan Gambar dalam gambar. Kamera lain tampil kecil di pojok kanan bawah siaran. Ucapkan tampilkan kamera kecil atau tutup kamera kecil.",
+            "Sutradara AI" to "Nyalakan Sutradara AI di bagian yang sama. Satu orang bicara di dekat sebuah kamera, kamera itu tampil besar. Dua orang bicara bersamaan, keduanya tampil sama besar. Kamera yang sedang berbagi layar diperbesar. Kamera baru berpindah setelah orangnya bicara sekitar 3 detik.\nKalau Hanya saran menyala, sutradara berbisik dulu dan menampilkan tombol Pindah dan Abaikan. Bisa juga diucapkan ya pindah atau jangan pindah.\nKalau kamu memilih kamera sendiri, sutradara diam. Ucapkan sutradara otomatis untuk menyalakannya lagi.",
+            "Suara HP kamera tambahan" to "HP kamera tambahan tidak pernah mengirim suara mikrofonnya, hanya angka tingkat suara untuk sutradara AI. Saat HP kamera berbagi layar dan memutar video, suara videonya ikut tersiar. Suara pembaca layar tidak pernah ikut. HP kamera memberi peringatan suara dan getar kalau headset tidak tersambung atau terlepas.",
+            "Kamera ikut wajah" to "Nyalakan Kamera ikut wajah. Gambarmu digeser dan diperbesar halus supaya wajahmu selalu di tengah walaupun HP diam di tripod. Kalau wajah tidak terlihat lebih dari 2 detik, gambar kembali utuh. Ucapkan ikuti wajah atau berhenti ikuti wajah.",
+            "Suara tamu disamakan" to "Samakan keras suara tamu (menyala bawaan): tamu yang suaranya pelan dikeraskan, yang keras dipelankan, pelan-pelan tanpa terasa.",
         )),
         Guide("giveaway", "Giveaway", "Alat", listOf(
             "Menyiapkan" to "Pengaturan, Alat live, bagian Giveaway: nyalakan, isi kata ikut (bawaannya !ikut), lama pendaftaran, dan hadiah.",
