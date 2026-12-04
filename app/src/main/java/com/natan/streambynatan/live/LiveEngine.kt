@@ -674,7 +674,7 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
         val sharing = cams.firstOrNull { it.sharingScreen }
         val speaking = cams.filter { now - it.lastSpokeAt < 900 }
         val hostSpeaking = now - hostLoudAt < 900
-        val wanted: String? = when {
+        val wanted: String = when {
             sharing != null -> sharing.id
             speaking.size >= 2 -> { splitIds = speaking[0].id to speaking[1].id; SPLIT }
             speaking.size == 1 -> speaking[0].id
