@@ -243,13 +243,6 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         }
     }
 
-    companion object {
-        const val ACTION_START_LIVE = "com.natan.streambynatan.START_LIVE"
-        const val ACTION_PRACTICE = "com.natan.streambynatan.PRACTICE"
-        const val ACTION_GUIDES = "com.natan.streambynatan.GUIDES"
-        const val ACTION_SETTINGS = "com.natan.streambynatan.SETTINGS"
-    }
-
     private fun handleInvite(i: Intent?) {
         val uri = i?.data ?: return
         if (uri.scheme == "streambynatan" && uri.host == "profile") {
@@ -468,6 +461,11 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     companion object {
+        const val ACTION_START_LIVE = "com.natan.streambynatan.START_LIVE"
+        const val ACTION_PRACTICE = "com.natan.streambynatan.PRACTICE"
+        const val ACTION_GUIDES = "com.natan.streambynatan.GUIDES"
+        const val ACTION_SETTINGS = "com.natan.streambynatan.SETTINGS"
+
         /** Membaca link undangan (https://…/join/?room=…, streambynatan://join?room=…, …/guest/?room=…) atau kode ruang saja. */
         fun parseInvite(text: String): GuestInvite? {
             val t = text.trim()
