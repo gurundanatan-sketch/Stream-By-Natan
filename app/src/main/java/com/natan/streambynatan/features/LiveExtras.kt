@@ -208,6 +208,7 @@ class LiveExtras(private val context: Context, private val engine: LiveEngine, p
         val item = list[rundownIndex]
         g.tts.whisper("Acara: ${item.title}, ${item.minutes} menit.")
         LiveBus.hostNote("Acara sekarang: ${item.title} (${item.minutes} menit)")
+        runCatching { brain.showcase.onRundown(rundownIndex) }
     }
 
     // ================================================================ overlay galeri

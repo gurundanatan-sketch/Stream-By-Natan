@@ -47,6 +47,8 @@ private val pages = listOf(
     Page("faq", "Jawaban otomatis (FAQ)", "Pertanyaan yang sering ditanyakan", Icons.Filled.LiveHelp),
     Page("voice", "Perintah suara", "Kalimat pemicu yang bisa diatur", Icons.Filled.KeyboardVoice),
     Page("notes", "Catatan live & lirik", "Catatan poin, ayat, lirik Live music", Icons.Filled.MenuBook),
+    Page("brand", "Paket brand & layar pembuka", "Logo, warna, hitung mundur suaramu, thumbnail otomatis, sponsor, tema musiman", Icons.Filled.Palette),
+    Page("media", "Adegan, video & presentasi", "Adegan siap pakai, daftar video, jadwal video, file PDF", Icons.Filled.Slideshow),
     Page("visual", "Tampilan & transisi", "Kartu ayat, kode QR, persembahan, Saweria, pembuka/penutup", Icons.Filled.AutoAwesome),
     Page("sound", "Mikrofon, musik & efek suara", "Peredam bising, gema, musik latar, suara gift", Icons.Filled.Equalizer),
     Page("camera", "Kamera & tamu", "Ganti latar, suara saja, nama kamera, tamu lewat link", Icons.Filled.Groups),
@@ -87,6 +89,8 @@ fun SettingsPage(activity: MainActivity, id: String, back: () -> Unit) {
             "faq" -> FaqPage(activity, s, up)
             "voice" -> VoicePage(s, up)
             "notes" -> NotesPage(s, up)
+            "brand" -> BrandPage(activity, s, up)
+            "media" -> MediaPage(activity, s, up)
             "visual" -> VisualPage(activity, s, up)
             "sound" -> SoundPage(activity, s, up)
             "camera" -> CameraPage(activity, s, up)
@@ -262,12 +266,24 @@ private val featureLabels: List<Triple<String, String, (FeatureToggles) -> Boole
     Triple("guestClips", "Potong rekaman per tamu", { it.guestClips }),
     Triple("commentCard", "Kartu komentar di layar (perintah suara)", { it.commentCard }),
     Triple("donationCard", "Donasi Saweria: kartu, bunyi notifikasi & dibacakan", { it.donationCard }),
-    Triple("brandMark", "Logo & nama Natara Studio Live di kiri atas", { it.brandMark }),
+    Triple("brandMark", "Logo & nama brand di kiri atas", { it.brandMark }),
     Triple("clock", "Jam & tanggal di layar siaran", { it.clock }),
     Triple("startingSoon", "Layar Segera Dimulai dengan hitung mundur", { it.startingSoon }),
     Triple("spamFilter", "Saringan spam & link judi", { it.spamFilter }),
     Triple("heatSaver", "Hemat panas otomatis", { it.heatSaver }),
     Triple("readinessVoice", "Cek kesiapan dibacakan saat siaga", { it.readinessVoice }),
+    Triple("faceFollow", "Kamera ikut wajah", { it.faceFollow }),
+    Triple("director", "Sutradara AI untuk kamera tambahan", { it.director }),
+    Triple("directorSuggestOnly", "Sutradara AI hanya memberi saran (konfirmasi dulu)", { it.directorSuggestOnly }),
+    Triple("pipCameras", "Kamera tambahan kecil di pojok", { it.pipCameras }),
+    Triple("guestLeveling", "Samakan kerasnya suara tamu", { it.guestLeveling }),
+    Triple("guestCostream", "Tamu boleh ikut menyiarkan ke channelnya", { it.guestCostream }),
+    Triple("brandKit", "Paket brand (logo, warna, huruf)", { it.brandKit }),
+    Triple("stinger", "Transisi berefek", { it.stinger }),
+    Triple("autoThumbnail", "Thumbnail YouTube otomatis", { it.autoThumbnail }),
+    Triple("sponsorLogos", "Logo sponsor bergantian", { it.sponsorLogos }),
+    Triple("viewerCount", "Jumlah penonton di layar", { it.viewerCount }),
+    Triple("waveform", "Gelombang suara di mode suara saja", { it.waveform }),
 )
 
 /** Mengubah satu saklar berdasarkan nama (lewat JSON supaya ringkas). */
@@ -453,6 +469,12 @@ private val actionLabels = mapOf(
     "director_reject" to "Abaikan saran sutradara", "pip_on" to "Tampilkan kamera kecil (gambar dalam gambar)", "pip_off" to "Tutup kamera kecil",
     "face_on" to "Kamera ikut wajah", "face_off" to "Berhenti ikut wajah", "voice_change" to "Ubah suara jadi (perempuan, laki-laki, anak, kakek, nenek, bapak, ibu, asli)",
     "studio_voice" to "Pakai suara (radio, podcast, panggung, alami)", "monitor_on" to "Dengar suara siaran di headset", "monitor_off" to "Berhenti dengar suara siaran", "guest_onstage" to "Naikkan tamu dari belakang panggung",
+    "scene" to "Pakai adegan (sebutkan namanya)", "scene_save" to "Simpan keadaan sekarang jadi adegan", "sponsor_break" to "Jeda sponsor",
+    "video_play" to "Putar video (sebutkan nama, acak, atau semua)", "video_stop" to "Hentikan video",
+    "pres_next" to "Presentasi: halaman berikutnya", "pres_prev" to "Presentasi: halaman sebelumnya", "pres_goto" to "Presentasi: ke halaman (nomor)",
+    "pres_first" to "Presentasi: halaman pertama", "pres_last" to "Presentasi: halaman terakhir", "pres_down" to "Presentasi: geser ke bawah",
+    "pres_up" to "Presentasi: geser ke atas", "pres_where" to "Presentasi: halaman berapa", "pres_close" to "Tutup presentasi",
+    "thumbnail_now" to "Buat thumbnail baru dari kamera",
 )
 
 @Composable

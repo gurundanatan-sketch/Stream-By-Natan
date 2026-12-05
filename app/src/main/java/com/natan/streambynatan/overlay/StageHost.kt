@@ -98,6 +98,21 @@ class StageHost(context: Context) : FrameLayout(context) {
         }
     }
 
+    // ---------------------------------------------------------------- video layar penuh
+    private var videoLayer: VideoLayer? = null
+    val videoPlaying: Boolean get() = videoLayer?.playing == true
+
+    /** Lapisan video di bawah grafis siaran (logo, transisi tetap di atasnya). */
+    fun video(): VideoLayer = videoLayer ?: VideoLayer(context).also {
+        addView(it, 0, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        videoLayer = it
+    }
+
+    fun removeVideo() {
+        videoLayer?.let { it.stopPlayer(); removeView(it) }
+        videoLayer = null
+    }
+
     companion object {
         private const val OBSERVER_JS = """
             (function(){

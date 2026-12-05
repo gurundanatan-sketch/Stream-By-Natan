@@ -534,6 +534,8 @@ private fun ToolsSheet(activity: MainActivity) {
     }
     Text("Perintah suara tetap bisa dipakai, misalnya: pindah ke kamera belakang.", color = Neon.Muted)
 
+    ShowcaseLiveTools(activity, engine)
+
     SectionTitle("Pertanyaan (${brain?.questions?.size ?: 0})")
     brain?.currentQuestion?.let { q -> Text("Sedang dijawab: ${q.name}: ${q.text}") }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -149,6 +149,42 @@ object Guides {
             "Tamu tunanetra" to "Di HP tamu, setiap perubahan diumumkan pembaca layar dan diberi getar: masuk ruang tunggu, menyambung, tampil di siaran, di belakang panggung, mikrofon dibisukan host, dan pesan baru dari host.",
         )),
 
+        // ---------------------------------------------------------------- Tampilan & brand (Update 2B)
+        Guide("brand_kit", "Paket brand: logo, warna, huruf", "Tampilan siaran", listOf(
+            "Letak" to "Pengaturan, Paket brand & layar pembuka. Pilih logo, warna, gaya huruf, dan nama yang tampil di kiri atas siaran.",
+            "Logo" to "Pilihannya: logo aplikasi, atau logo sendiri dari galeri. Logo emas Natara Studio hanya muncul untuk akun pemilik aplikasi.",
+            "Berlaku di mana" to "Nama dan logo di kiri atas, layar pembuka emas, layar Segera Dimulai, transisi berefek, thumbnail otomatis, dan hitung mundur acara.",
+        )),
+        Guide("epic_opening", "Layar pembuka emas & suara hitung mundur", "Tampilan siaran", listOf(
+            "Menyalakan" to "Pengaturan, Paket brand & layar pembuka, nyalakan Pakai layar pembuka emas. Muncul saat siaran dimulai: logo berkilau, partikel emas, lalu hitungan 10 sampai 1, kilatan cahaya, dan masuk ke kamera.",
+            "Merekam suara" to "1. Di kartu Suara hitung mundur, isi nama suaranya.\n2. Tekan Mulai rekam, tunggu bunyi bip.\n3. Ucapkan sepuluh, sembilan, sampai satu, dengan jeda kira-kira satu detik.\n4. Tekan Selesai rekam. Aplikasi memberi tahu kalau 10 hitungan terdengar rapi.",
+            "Suara teman" to "Tekan Ambil dari file suara untuk memakai pesan suara WhatsApp dari teman. Simpan sebanyak yang kamu mau, lalu pilih satu suara atau Acak setiap live.",
+            "Dentuman" to "Setiap angka diberi dentuman yang makin kuat, desir angin sebelum angka terakhir, dan dentuman besar saat siaran masuk. Volumenya mengikuti volume efek suara.",
+        )),
+        Guide("scenes", "Adegan: ganti tampilan sekaligus", "Alat", listOf(
+            "Fungsi" to "Satu adegan menyimpan kamera, mikrofon, musik, teks layar, papan nama, teks berjalan, kamera kecil, dan kartu komentar. Dipanggil sekaligus dengan transisi berefek.",
+            "Membuat" to "Saat live, atur tampilan seperti yang kamu mau, lalu buka Alat, isi nama adegan, dan tekan Simpan keadaan sekarang jadi adegan. Bisa juga lewat suara: simpan adegan ngobrol.",
+            "Memakai" to "Ucapkan adegan lalu namanya, misalnya adegan ngobrol. Atau buka Alat, lalu tekan Pakai adegan.",
+            "Ikut susunan acara" to "Di Pengaturan, Adegan, video & presentasi, pilih adegan untuk setiap acara di susunan acara. Saat kamu berkata acara berikutnya, adegannya ikut berganti.",
+        )),
+        Guide("videos", "Memutar video saat live", "Alat", listOf(
+            "Daftar video" to "Pengaturan, Adegan, video & presentasi, lalu Tambah video dari galeri. Beri nama yang mudah diucapkan.",
+            "Perintah suara" to "Putar video lalu namanya, putar video acak, putar video semua, atau hentikan video. Video tampil layar penuh dengan suara, lalu kembali ke kamera.",
+            "Dari galeri saat live" to "Buka Alat, Pilih video dari galeri dan putar sekarang.",
+            "Jadwal" to "Video bisa diputar otomatis setiap beberapa menit, atau satu video saat live dimulai.",
+        )),
+        Guide("presentation", "Mode presentasi PDF", "Alat", listOf(
+            "Membuka" to "Saat live, buka Alat, Pilih file PDF dan tampilkan. File boleh dari mana saja di HP.",
+            "Perintah suara" to "Halaman berikutnya, halaman sebelumnya, ke halaman 5, halaman pertama, halaman terakhir, geser ke bawah, geser ke atas, halaman berapa, dan tutup presentasi. Posisi halaman dibisikkan ke headset.",
+            "Lainnya" to "Halaman bisa berganti otomatis, digerakkan dengan tombol, atau oleh operator jarak jauh. Wajahmu tampil kecil di pojok kalau ganti latar, ikut wajah, atau tamu menyala.",
+        )),
+        Guide("sponsor_thumb", "Sponsor, thumbnail otomatis, hitung mundur acara", "Tampilan siaran", listOf(
+            "Sponsor" to "Tambahkan logo sponsor di Paket brand. Logo bisa tampil bergantian di kanan bawah. Ucapkan jeda sponsor untuk memutar video sponsor atau logo besar.",
+            "Thumbnail otomatis" to "Setelah live di YouTube dimulai, aplikasi memilih wajah terbaikmu dari kamera, memisahkan latar, memberi cahaya keemasan, judul besar, logo, dan tanda LIVE, lalu memasangnya ke YouTube. Gaya warnanya mengikuti judul. Ucapkan buat thumbnail untuk membuat ulang. Thumbnail pilihanmu sendiri tetap diutamakan.",
+            "Hitung mundur acara" to "Pasang jam acara di Paket brand. Kotak hitung mundur tampil di atas layar. 10 detik terakhir, angka besar muncul dengan suara hitunganmu dan dentuman.",
+            "Tema musiman" to "Pilihan Tahun Baru, Imlek, Ramadan & Lebaran, Nyepi, Paskah, Waisak, Kemerdekaan, Natal, dan Ulang tahun. Semuanya opsional.",
+        )),
+
         // ---------------------------------------------------------------- Komentar
         Guide("comments", "Komentar TikTok dan YouTube", "Komentar", listOf(
             "TikTok" to "Isi Username TikTok (tanpa @) di Pengaturan, Stream key & server, bagian Komentar & kejadian. Komentar, hadiah, follow, share, dan jumlah penonton dibaca langsung dari halaman live TikTok tanpa API key.",

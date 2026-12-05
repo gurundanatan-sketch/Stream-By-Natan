@@ -106,6 +106,22 @@ object Defaults {
         "monitor_on" to listOf("dengar suara siaran"),
         "monitor_off" to listOf("berhenti dengar suara siaran"),
         "guest_onstage" to listOf("naikkan tamu", "tamu naik panggung"),
+        // ---------------- Update 2B
+        "scene" to listOf("adegan", "pakai adegan", "ganti adegan"),
+        "scene_save" to listOf("simpan adegan"),
+        "sponsor_break" to listOf("jeda sponsor"),
+        "video_play" to listOf("putar video"),
+        "video_stop" to listOf("hentikan video", "stop video"),
+        "pres_next" to listOf("halaman berikutnya", "halaman selanjutnya", "slide berikutnya"),
+        "pres_prev" to listOf("halaman sebelumnya", "slide sebelumnya"),
+        "pres_goto" to listOf("ke halaman", "buka halaman"),
+        "pres_first" to listOf("halaman pertama"),
+        "pres_last" to listOf("halaman terakhir"),
+        "pres_down" to listOf("geser ke bawah"),
+        "pres_up" to listOf("geser ke atas"),
+        "pres_where" to listOf("halaman berapa", "posisi halaman"),
+        "pres_close" to listOf("tutup presentasi"),
+        "thumbnail_now" to listOf("buat thumbnail", "ganti thumbnail"),
     )
 
     /** Saringan komentar: kata judi online & promosi (bisa diubah di Pengaturan). */

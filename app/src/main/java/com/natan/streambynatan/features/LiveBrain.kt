@@ -99,6 +99,9 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
     private var lyricIndex = 0
     private var startedAt = 0L
 
+    /** Tampilan & brand (Update 2B): adegan, video, presentasi, sponsor, thumbnail otomatis. */
+    val showcase: Showcase by lazy { Showcase(context, engine, this, host) }
+
     /** Fitur tambahan versi 2 (giveaway, kuis, TEMA, penanda, moderator, dll). */
     val extras: LiveExtras by lazy { LiveExtras(context, engine, this) }
 
@@ -139,6 +142,7 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
         val needSpeech = f.subtitles || f.voiceCommands || f.notesWhisper || f.verseFromScript || f.verseFromVoice || f.lyrics || f.transcript || f.themes || f.voiceReply
         if (needSpeech) { g.speech.addListener(speechListener); g.speech.start() }
         loadScript()
+        showcase.start()
         scope.launch { housekeepingLoop() }
         if (!standby) goLive()
         else if (f.readinessVoice && !engine.practice) scope.launch {
@@ -155,6 +159,7 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
         val f = s.features
         if (f.notesWhisper && script != null) main.postDelayed({ whisperNextSentence() }, if (f.intro) s.intro.durationSec * 1000L + 1500 else 2000)
         connectChats()
+        showcase.goLive()
         if (f.startingSoon && !engine.practice) startStartingSoon()
         scope.launch { timerLoop() }
         scope.launch { announcementLoop() }
@@ -203,6 +208,7 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
         extraYtChats.forEach { it.stop() }; extraYtChats.clear()
         guestChats.values.forEach { it.stop() }; guestChats.clear()
         g.guests.stop()
+        runCatching { showcase.stop() }
         g.tts.stopWhisper()
         if (wentLive) { recordSummary(); speakSummary() }
         g.local.saveLoyal(loyal)
@@ -221,6 +227,7 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
         stage.brandOn = f.brandMark
         stage.brandLow = s.enableTikTok && !engine.practice
         stage.clockOn = f.clock
+        runCatching { showcase.applyStage() }
         engine.updateMicFx()
         g.mixer.musicGain = s.music.volume
     }
@@ -629,7 +636,7 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
     fun startStartingSoon() {
         val cfg = s.startingSoon
         val ms = cfg.minutes.coerceIn(1, 30) * 60_000L
-        stage.show(STARTING_SOON, com.natan.streambynatan.overlay.StartingSoonItem(cfg.title, cfg.subtitle, System.currentTimeMillis() + ms, stage.logo))
+        stage.show(STARTING_SOON, com.natan.streambynatan.overlay.StartingSoonItem(cfg.title, cfg.subtitle, System.currentTimeMillis() + ms, com.natan.streambynatan.overlay.Brand.current().logo ?: stage.logo))
         main.removeCallbacks(startingSoonEnd)
         main.postDelayed(startingSoonEnd, ms)
         g.tts.whisper("Layar Segera Dimulai tampil ${cfg.minutes} menit. Ucapkan lewati hitung mundur kalau mau langsung mulai.")
@@ -747,6 +754,25 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
             "guest_onstage" -> g.guests.bringNextOnStage()?.let { ok("$it naik ke panggung.") } ?: ok("Tidak ada tamu di belakang panggung.")
             "monitor_on" -> { g.settings.update { it.copy(micFx = it.micFx.copy(monitorSelf = true)) }; engine.updateMicFx(); ok("Kamu mendengar suara siaran lengkap.") }
             "monitor_off" -> { g.settings.update { it.copy(micFx = it.micFx.copy(monitorSelf = false)) }; engine.updateMicFx(); ok("Suara siaran tidak diperdengarkan lagi.") }
+            "scene" -> showcase.sceneFromSpeech(rest)
+            "scene_save" -> showcase.saveSceneNow(rest)
+            "sponsor_break" -> showcase.sponsorBreak()
+            "video_play" -> showcase.playVideoByName(rest)
+            "video_stop" -> showcase.stopVideo()
+            "pres_next" -> showcase.presentation.next()
+            "pres_prev" -> showcase.presentation.prev()
+            "pres_goto" -> when {
+                rest.contains("pertama") -> showcase.presentation.first()
+                rest.contains("terakhir") -> showcase.presentation.last()
+                else -> Presentation.pageFromSpeech(rest)?.let { showcase.presentation.goTo(it) } ?: ok("Sebutkan nomor halamannya.")
+            }
+            "pres_first" -> showcase.presentation.first()
+            "pres_last" -> showcase.presentation.last()
+            "pres_down" -> showcase.presentation.scroll(true)
+            "pres_up" -> showcase.presentation.scroll(false)
+            "pres_where" -> showcase.presentation.whereAmI()
+            "pres_close" -> showcase.closePresentation()
+            "thumbnail_now" -> showcase.thumbnailNow()
             else -> ok("Perintah belum dikenal.")
         }
     }

@@ -181,7 +181,7 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
         val fx = StudioAudioEffect(g.mixer, 44100, 2).also {
             it.fx = s.micFx
             it.speechTap = { pcm -> g.speech.feed(pcm) }
-            it.levelListener = { lvl -> compositor.hostLevel = lvl; if (lvl > 0.08f && compositor.hostMicOn) hostLoudAt = System.currentTimeMillis(); levelForUi?.invoke(lvl) }
+            it.levelListener = { lvl -> compositor.hostLevel = lvl; stageHost.stage.audioLevel = lvl; if (lvl > 0.08f && compositor.hostMicOn) hostLoudAt = System.currentTimeMillis(); levelForUi?.invoke(lvl) }
             it.ducking = s.features.musicDucking
             it.duckLevel = s.music.duckLevel
         }
@@ -303,12 +303,31 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
 
     fun playCinematic(intro: Boolean, done: () -> Unit) {
         val c = settings.intro
+        val template = if (intro) c.introTemplate else c.outroTemplate
+        val hadMusic = g.sounds.musicPlaying
+        if (template == "emas_epik") {
+            // Layar pembuka emas: hitung mundur 10 detik dengan suara rekaman sendiri + dentuman
+            val ms = maxOf(c.durationSec, 10) * 1000L
+            val style = com.natan.streambynatan.overlay.Brand.current()
+            stageHost.stage.show("full_cinematic", com.natan.streambynatan.overlay.EpicOpeningItem(
+                if (intro) c.title else c.outroTitle, if (intro) c.subtitle else c.outroSubtitle, ms, style, countdown = intro && c.countdown), ms)
+            if (c.musicId.isNotBlank() && !hadMusic) g.sounds.startMusic(c.musicId, "", loop = true)
+            if (intro && c.countdown) main.postDelayed({ if (!stopping) com.natan.streambynatan.audio.CountdownSound.play() }, ms - 10_000L)
+            main.postDelayed({
+                if (!hadMusic) g.sounds.stopMusic()
+                // transisi berefek dari layar pembuka ke kamera
+                if (intro && settings.features.stinger) {
+                    val kind = com.natan.streambynatan.features.Plugins.byId(com.natan.streambynatan.features.Plugins.Kind.STINGER, settings.stingerStyle)?.str("style", "sweep") ?: "sweep"
+                    stageHost.stage.show("full_stinger", com.natan.streambynatan.overlay.StingerItem(style, kind), 1100)
+                }
+                done()
+            }, ms + 100)
+            return
+        }
         val ms = c.durationSec * 1000L
-        stageHost.stage.show("full_cinematic", CinematicItem(
-            if (intro) c.introTemplate else c.outroTemplate,
+        stageHost.stage.show("full_cinematic", CinematicItem(template,
             if (intro) c.title else c.outroTitle,
             if (intro) c.subtitle else c.outroSubtitle, ms, intro && c.countdown), ms)
-        val hadMusic = g.sounds.musicPlaying
         if (c.musicId.isNotBlank() && !hadMusic) g.sounds.startMusic(c.musicId, "", loop = true)
         main.postDelayed({ if (!hadMusic) g.sounds.stopMusic(); done() }, ms + 300)
     }
@@ -766,10 +785,33 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
         return out
     }
 
+    @Volatile private var lastHostFrame: Bitmap? = null
+    private var lastHostFrameAt = 0L
+    @Volatile private var hostPreviewAt = 0L
+    @Volatile private var fullFrameRequest: ((Bitmap) -> Unit)? = null
+
+    /** Gambar kamera host kecil (tanpa grafis) untuk pojok presentasi. Null kalau mode kamera biasa. */
+    fun hostPreview(): Bitmap? { hostPreviewAt = System.currentTimeMillis(); return lastHostFrame }
+
+    /** Mengambil satu gambar kamera (untuk thumbnail). Tanpa grafis bila memungkinkan. */
+    suspend fun snapshot(): Bitmap? = kotlinx.coroutines.withTimeoutOrNull(3000) {
+        kotlinx.coroutines.suspendCancellableCoroutine<Bitmap?> { cont ->
+            val done: (Bitmap?) -> Unit = { b -> if (cont.isActive) cont.resumeWith(Result.success(b)) }
+            if (composesGuests) fullFrameRequest = done
+            else runCatching { stream.getGlInterface().takePhoto(TakePhotoCallback { b -> done(b) }) }.onFailure { done(null) }
+        }
+    }
+
     private fun onHostFrame(bmp: Bitmap) {
         val src = canvasSource ?: return
         val s = settings
         val host = if (s.features.faceFollow && mode == LiveMode.CAMERA) runCatching { faceFollower.process(bmp) }.getOrDefault(bmp) else bmp
+        fullFrameRequest?.let { r -> fullFrameRequest = null; runCatching { r(host.copy(Bitmap.Config.ARGB_8888, false)) } }
+        val nowMs = System.currentTimeMillis()
+        if (nowMs - hostPreviewAt < 1500 && nowMs - lastHostFrameAt > 200) {
+            lastHostFrameAt = nowMs
+            runCatching { val sc = 360f / host.width; lastHostFrame = Bitmap.createScaledBitmap(host, 360, (host.height * sc).toInt().coerceAtLeast(2), true) }
+        }
         runCatching { directorTick() }
         val cams = cameraRemotes()
         val hostLabel = g.firebase.displayName ?: "Host"

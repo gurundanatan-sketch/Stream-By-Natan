@@ -36,6 +36,9 @@ class PcmMixer(val sampleRate: Int = 44100, val channels: Int = 2) {
         effects.add(Voice(pcm, gain))
     }
 
+    /** Menghentikan semua efek yang sedang berbunyi (misalnya suara video yang dihentikan). */
+    fun clearEffects() { effects.clear() }
+
     /** Ucapan TTS: diputar bergantian, tidak bertumpuk. */
     fun queueSpeech(pcm: ShortArray, gain: Float = 1f) {
         if (!speechQueue.offer(pcm to gain)) { speechQueue.poll(); speechQueue.offer(pcm to gain) }

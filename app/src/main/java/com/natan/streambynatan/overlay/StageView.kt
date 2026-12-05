@@ -74,21 +74,152 @@ class StageView(context: Context) : View(context) {
     private val timeFmt = java.text.SimpleDateFormat("HH:mm", idLocale)
     private val dateFmt = java.text.SimpleDateFormat("EEEE, d MMMM yyyy", idLocale)
 
+    /** Paket brand (nama, logo, warna) — diperbarui oleh mesin siaran. */
+    @Volatile var brand: Brand.Style? = null
+    /** Hiasan tema musiman (null = mati). */
+    @Volatile var decor: ThemeDecor? = null
+    /** Logo sponsor bergantian di kanan bawah. */
+    @Volatile var sponsorLogos: List<Bitmap> = emptyList()
+    @Volatile var sponsorLabel: String = "Didukung oleh"
+    @Volatile var sponsorEveryMs: Long = 20_000
+    /** Jumlah penonton di layar (-1 = sembunyi). */
+    @Volatile var viewerCount: Int = -1
+    /** Hitung mundur acara besar: judul & waktu target (0 = mati). */
+    @Volatile var eventTitle: String = ""
+    @Volatile var eventTarget: Long = 0L
+    /** Gelombang suara saat mode hanya suara. */
+    @Volatile var waveformOn: Boolean = false
+    @Volatile var audioLevel: Float = 0f
+    private val waveHistory = FloatArray(48)
+    private var waveIndex = 0
+    private var lastWave = 0L
+
     private fun drawBrand(c: Canvas, w: Int, h: Int) {
         if (!brandOn) return
+        val b = brand
         val unit = minOf(w, h)
         val size = unit * 0.075f
         val left = w * 0.035f
         // TikTok menutupi kiri atas dengan profil host → logo diletakkan di bawahnya
         val top = if (brandLow) h * 0.115f else h * 0.025f
         brandPaint.textSize = unit * 0.032f
-        val label = "Natara Studio Live"
+        b?.let { brandPaint.typeface = it.title }
+        val label = b?.name ?: "Natara Studio Live"
         val tw = brandPaint.measureText(label)
         boxPaint.color = 0x66070A14
-        c.drawRoundRect(RectF(left - size * 0.12f, top - size * 0.12f, left + size + tw + size * 0.55f, top + size * 1.12f), size * 0.6f, size * 0.6f, boxPaint)
-        logo?.let { c.drawBitmap(it, null, RectF(left, top, left + size, top + size), null) }
+        val box = RectF(left - size * 0.12f, top - size * 0.12f, left + size + tw + size * 0.55f, top + size * 1.12f)
+        c.drawRoundRect(box, size * 0.6f, size * 0.6f, boxPaint)
+        if (b != null) {
+            boxPaint.style = Paint.Style.STROKE; boxPaint.strokeWidth = unit * 0.003f; boxPaint.color = (b.primary and 0x00FFFFFF) or 0xAA000000.toInt()
+            c.drawRoundRect(box, size * 0.6f, size * 0.6f, boxPaint); boxPaint.style = Paint.Style.FILL
+        }
+        (b?.logo ?: logo)?.let { c.drawBitmap(it, null, RectF(left, top, left + size, top + size), null) }
+        brandPaint.color = if (b?.gold == true) 0xFFF4D27A.toInt() else Color.WHITE
         brandPaint.setShadowLayer(4f, 0f, 1f, 0x99000000.toInt())
         c.drawText(label, left + size + size * 0.25f, top + size / 2f + brandPaint.textSize * 0.36f, brandPaint)
+    }
+
+    private val extraPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD) }
+
+    /** Logo sponsor bergantian (kanan bawah, di atas teks berjalan). */
+    private fun drawSponsors(c: Canvas, w: Int, h: Int) {
+        val list = sponsorLogos
+        if (list.isEmpty()) return
+        val unit = minOf(w, h)
+        val idx = ((System.currentTimeMillis() / sponsorEveryMs.coerceAtLeast(3000)) % list.size).toInt()
+        val bmp = list[idx]
+        val boxH = unit * 0.11f
+        val logoW = boxH * bmp.width / max(1, bmp.height)
+        extraPaint.textSize = unit * 0.022f
+        val right = w * 0.965f; val bottom = h * 0.86f
+        val bw = max(logoW, extraPaint.measureText(sponsorLabel)) + unit * 0.03f
+        boxPaint.color = 0xAAFFFFFF.toInt()
+        val r = RectF(right - bw, bottom - boxH - extraPaint.textSize * 1.6f, right, bottom)
+        c.drawRoundRect(r, unit * 0.015f, unit * 0.015f, boxPaint)
+        extraPaint.color = 0xFF222222.toInt()
+        c.drawText(sponsorLabel, r.left + unit * 0.015f, r.top + extraPaint.textSize * 1.2f, extraPaint)
+        c.drawBitmap(bmp, null, RectF(r.centerX() - logoW / 2, r.bottom - boxH - unit * 0.005f, r.centerX() + logoW / 2, r.bottom - unit * 0.01f), null)
+        extraPaint.color = Color.WHITE
+    }
+
+    /** Jumlah penonton (kanan atas, di bawah jam). */
+    private fun drawViewerCount(c: Canvas, w: Int, h: Int) {
+        val n = viewerCount
+        if (n < 0) return
+        val unit = minOf(w, h)
+        extraPaint.textSize = unit * 0.03f
+        val text = "\u25CF $n menonton"
+        val tw = extraPaint.measureText(text)
+        val right = w * 0.965f
+        val top = (if (brandLow) h * 0.115f else h * 0.025f) + (if (clockOn) unit * 0.12f else 0f)
+        boxPaint.color = 0x99B91C1C.toInt()
+        c.drawRoundRect(RectF(right - tw - unit * 0.03f, top, right, top + extraPaint.textSize * 1.6f), unit * 0.02f, unit * 0.02f, boxPaint)
+        c.drawText(text, right - tw - unit * 0.015f, top + extraPaint.textSize * 1.12f, extraPaint)
+    }
+
+    /** Hitung mundur acara besar di bagian atas. 10 detik terakhir angkanya besar di tengah. */
+    private fun drawEventCountdown(c: Canvas, w: Int, h: Int) {
+        val target = eventTarget
+        if (target <= 0L) return
+        val left = target - System.currentTimeMillis()
+        if (left < -3000) return
+        val unit = minOf(w, h)
+        val gold = brand?.primary ?: 0xFFD4AF37.toInt()
+        if (left in 1..10_000) {
+            val n = ((left + 999) / 1000).toInt()
+            extraPaint.textSize = unit * 0.32f
+            extraPaint.color = gold
+            extraPaint.setShadowLayer(unit * 0.03f, 0f, 0f, 0xCC000000.toInt())
+            val tw = extraPaint.measureText(n.toString())
+            c.drawText(n.toString(), w / 2f - tw / 2, h / 2f + extraPaint.textSize * 0.35f, extraPaint)
+            extraPaint.clearShadowLayer(); extraPaint.color = Color.WHITE
+            return
+        }
+        if (left <= 0) {
+            extraPaint.textSize = unit * 0.07f; extraPaint.color = gold
+            val t = eventTitle.ifBlank { "Saatnya!" }
+            c.drawText(t, w / 2f - extraPaint.measureText(t) / 2, h * 0.5f, extraPaint)
+            extraPaint.color = Color.WHITE
+            return
+        }
+        val sec = left / 1000
+        val hh = sec / 3600; val mm = (sec % 3600) / 60; val ss = sec % 60
+        val time = if (hh > 0) String.format(idLocale, "%d:%02d:%02d", hh, mm, ss) else String.format(idLocale, "%02d:%02d", mm, ss)
+        extraPaint.textSize = unit * 0.026f
+        val title = eventTitle.ifBlank { "Menuju acara" }
+        val big = unit * 0.05f
+        val bw = max(extraPaint.measureText(title), big * 0.6f * time.length) + unit * 0.05f
+        val top = if (brandLow) h * 0.2f else h * 0.12f
+        boxPaint.color = 0xCC070A14.toInt()
+        val r = RectF(w / 2f - bw / 2, top, w / 2f + bw / 2, top + extraPaint.textSize * 1.5f + big * 1.2f)
+        c.drawRoundRect(r, unit * 0.02f, unit * 0.02f, boxPaint)
+        boxPaint.style = Paint.Style.STROKE; boxPaint.strokeWidth = unit * 0.003f; boxPaint.color = gold
+        c.drawRoundRect(r, unit * 0.02f, unit * 0.02f, boxPaint); boxPaint.style = Paint.Style.FILL
+        c.drawText(title, w / 2f - extraPaint.measureText(title) / 2, top + extraPaint.textSize * 1.25f, extraPaint)
+        extraPaint.textSize = big; extraPaint.color = gold
+        c.drawText(time, w / 2f - extraPaint.measureText(time) / 2, r.bottom - big * 0.3f, extraPaint)
+        extraPaint.color = Color.WHITE
+    }
+
+    /** Gelombang suara bergerak di tengah bawah (mode hanya suara). */
+    private fun drawWaveform(c: Canvas, w: Int, h: Int) {
+        if (!waveformOn) return
+        val now = System.currentTimeMillis()
+        if (now - lastWave > 60) { waveHistory[waveIndex] = audioLevel.coerceIn(0f, 1f); waveIndex = (waveIndex + 1) % waveHistory.size; lastWave = now }
+        val unit = minOf(w, h)
+        val n = waveHistory.size
+        val totalW = w * 0.8f
+        val barW = totalW / n
+        val cy = h * 0.62f
+        val maxH = unit * 0.22f
+        val col = brand?.primary ?: 0xFF22E5FF.toInt()
+        for (i in 0 until n) {
+            val v = waveHistory[(waveIndex + i) % n]
+            val bh = maxH * (0.04f + v)
+            boxPaint.color = col
+            val x = w * 0.1f + i * barW
+            c.drawRoundRect(RectF(x + barW * 0.2f, cy - bh / 2, x + barW * 0.8f, cy + bh / 2), barW * 0.3f, barW * 0.3f, boxPaint)
+        }
     }
 
     private fun drawClock(c: Canvas, w: Int, h: Int) {
@@ -150,8 +281,13 @@ class StageView(context: Context) : View(context) {
         drawTicker(canvas, w, h)
         drawNameplate(canvas, w, h)
         drawSubtitle(canvas, w, h)
-        val fullCover = entries.values.any { it.item.fullScreen && it.exitStart == 0L && it.item is StartingSoonItem }
-        if (!fullCover) { drawBrand(canvas, w, h); drawClock(canvas, w, h) }
+        val fullCover = entries.values.any { it.item.fullScreen && it.exitStart == 0L && (it.item is StartingSoonItem || it.item is EpicOpeningItem) }
+        if (!fullCover) {
+            runCatching { decor?.draw(canvas, w, h) }
+            drawWaveform(canvas, w, h)
+            drawBrand(canvas, w, h); drawClock(canvas, w, h)
+            drawViewerCount(canvas, w, h); drawSponsors(canvas, w, h); drawEventCountdown(canvas, w, h)
+        }
 
         val sorted = entries.entries.sortedBy { it.value.z }
         for ((id, e) in sorted) {

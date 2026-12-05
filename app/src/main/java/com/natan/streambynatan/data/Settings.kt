@@ -22,6 +22,23 @@ data class AppSettings(
     val abbreviations: Map<String, String> = Defaults.abbreviations,
     val questionWords: List<String> = Defaults.questionWords,
     val profanity: List<String> = Defaults.profanity,
+    val brand: BrandKit = BrandKit(),
+    val countdownVoices: List<CountdownVoice> = emptyList(),
+    /** id suara hitung mundur yang dipakai: "" = tanpa suara, "random" = acak. */
+    val countdownVoiceId: String = "random",
+    val scenes: List<SceneConfig> = emptyList(),
+    val sponsor: SponsorConfig = SponsorConfig(),
+    val videos: List<PlayVideo> = emptyList(),
+    val videoSchedule: VideoSchedule = VideoSchedule(),
+    val eventCountdown: EventCountdown = EventCountdown(),
+    /** id tema musiman yang dipakai ("" = tidak ada). */
+    val seasonalTheme: String = "",
+    /** id gaya thumbnail ("" = otomatis sesuai judul). */
+    val thumbnailStyle: String = "",
+    val viewerCountMin: Int = 10,
+    /** id transisi berefek (plugin STINGER). */
+    val stingerStyle: String = "sapuan_emas",
+    val presentation: PresentationConfig = PresentationConfig(),
     /** Kata/link yang membuat komentar disaring (judi online, promosi). Bisa diubah sendiri. */
     val blockedWords: List<String> = Defaults.blockedWords,
     val startingSoon: StartingSoonConfig = StartingSoonConfig(),
@@ -245,7 +262,7 @@ data class GiveawayConfig(
 data class QuizItem(val question: String, val answer: String)
 
 @Serializable
-data class RundownItem(val title: String, val minutes: Int)
+data class RundownItem(val title: String, val minutes: Int, /** Adegan yang otomatis dipakai saat acara ini dimulai ("" = tidak ada). */ val sceneId: String = "")
 
 @Serializable
 data class ThemeImage(val id: String, val title: String, val imagePath: String)
@@ -378,7 +395,90 @@ data class FeatureToggles(
     val guestLeveling: Boolean = true,
     /** Tamu boleh meminta izin menyiarkan acara ke channel mereka sendiri. */
     val guestCostream: Boolean = true,
+    // ---------------- Update 2B
+    /** Paket brand dipakai di semua tampilan siaran. */
+    val brandKit: Boolean = true,
+    /** Logo sponsor bergilir di pojok layar. */
+    val sponsorLogos: Boolean = false,
+    /** Jumlah penonton tampil di layar siaran. */
+    val viewerCount: Boolean = false,
+    /** Thumbnail YouTube dibuat otomatis (kalau tidak memilih thumbnail sendiri). */
+    val autoThumbnail: Boolean = true,
+    /** Transisi berefek saat berganti adegan / jeda sponsor / layar pembuka. */
+    val stinger: Boolean = true,
+    /** Gelombang suara di mode suara saja. */
+    val waveform: Boolean = true,
 )
+
+/** Paket brand: warna, logo, gaya huruf. Dipakai semua tampilan siaran supaya seragam seperti stasiun TV. */
+@Serializable
+data class BrandKit(
+    val name: String = "",
+    /** "natara_gold" (khusus pemilik), "app" (logo aplikasi), atau alamat gambar dari galeri. */
+    val logo: String = "app",
+    val primary: Int = 0xFFD4AF37.toInt(),
+    val secondary: Int = 0xFF8B5CFF.toInt(),
+    /** klasik | modern | elegan */
+    val font: String = "klasik",
+)
+
+/** Satu rekaman suara hitung mundur 10 sampai 1 (dipotong otomatis per angka). */
+@Serializable
+data class CountdownVoice(val id: String, val name: String, val path: String)
+
+/** Adegan: satu paket tampilan siaran yang bisa dipanggil sekaligus ("adegan ngobrol"). */
+@Serializable
+data class SceneConfig(
+    val id: String,
+    val name: String,
+    /** "" = tidak diubah, "host", atau nama kamera tambahan. */
+    val camera: String = "",
+    /** "" = tidak diubah, "on", "off" */
+    val mic: String = "",
+    val music: String = "",
+    val screenText: ScreenTextConfig? = null,
+    val nameplate: Boolean? = null,
+    val ticker: Boolean? = null,
+    val pip: Boolean? = null,
+    val commentCard: Boolean? = null,
+    /** "" | starting_soon | pause | qr | offering | presentation */
+    val full: String = "",
+    /** id overlay tersimpan yang ditampilkan. */
+    val overlayId: String = "",
+)
+
+@Serializable
+data class SponsorConfig(
+    val logos: List<String> = emptyList(),
+    val everySeconds: Int = 20,
+    val label: String = "Didukung oleh",
+    /** Video sponsor untuk "jeda sponsor" (id dari daftar video). */
+    val videoId: String = "",
+)
+
+/** Video siap putar. */
+@Serializable
+data class PlayVideo(val id: String, val name: String, val uri: String, val sponsor: Boolean = false)
+
+/** Jadwal video otomatis: setiap [everyMinutes] menit memutar video [videoId] ("" = acak). */
+@Serializable
+data class VideoSchedule(val videoId: String = "", val everyMinutes: Int = 0, val atStart: Boolean = false)
+
+/** Mode presentasi (PDF). */
+@Serializable
+data class PresentationConfig(
+    /** File PDF terakhir yang dipakai. */
+    val uri: String = "",
+    val name: String = "",
+    /** Ganti halaman otomatis tiap N detik (0 = tidak). */
+    val autoSeconds: Int = 0,
+    /** Wajah host tampil kecil di pojok saat presentasi (bila kamera mendukung). */
+    val hostPip: Boolean = true,
+)
+
+/** Hitung mundur acara besar di layar. */
+@Serializable
+data class EventCountdown(val title: String = "Menuju acara", val targetMillis: Long = 0L, val enabled: Boolean = false)
 
 @Serializable
 data class StartingSoonConfig(
