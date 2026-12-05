@@ -65,6 +65,7 @@ class VideoLayer(context: Context) : FrameLayout(context) {
                 mp.prepareAsync()
                 player = mp
             }.onFailure { onEnd("Video tidak bisa dibuka: ${it.message}") }
+            Unit
         }
         if (surface != null) start() else pending = start
     }

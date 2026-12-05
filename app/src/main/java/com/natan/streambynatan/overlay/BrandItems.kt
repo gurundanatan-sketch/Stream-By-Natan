@@ -42,9 +42,9 @@ class EpicOpeningItem(
 ) : StageView.Item(fullScreen = true) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val glow = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val big = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; typeface = style.title }
-    private val titleP = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = style.title; letterSpacing = 0.12f; color = Color.WHITE }
-    private val subP = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = style.body; color = 0xFFE7E2D1.toInt() }
+    private val big = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; typeface = this@EpicOpeningItem.style.title }
+    private val titleP = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = this@EpicOpeningItem.style.title; letterSpacing = 0.12f; color = Color.WHITE }
+    private val subP = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = this@EpicOpeningItem.style.body; color = 0xFFE7E2D1.toInt() }
     private data class Spark(val x: Float, val y: Float, val r: Float, val speed: Float, val phase: Float)
     private val sparks = List(70) { Spark(Random.nextFloat(), Random.nextFloat(), 0.6f + Random.nextFloat() * 2.4f, 0.02f + Random.nextFloat() * 0.06f, Random.nextFloat() * 6.28f) }
 

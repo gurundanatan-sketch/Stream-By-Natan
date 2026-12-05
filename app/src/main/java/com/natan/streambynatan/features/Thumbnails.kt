@@ -177,7 +177,7 @@ object Thumbnails {
         val ly = H * 0.28f
         // outline gelap
         c.save(); c.translate(textLeft, ly)
-        val stroke = TextPaint(tp).apply { style = Paint.Style.STROKE; strokeWidth = tp.textSize * 0.12f; color = withAlpha(Color.BLACK, 200); strokeJoin = Paint.Join.ROUND }
+        val stroke = TextPaint(tp).apply { setStyle(Paint.Style.STROKE); strokeWidth = tp.textSize * 0.12f; color = withAlpha(Color.BLACK, 200); strokeJoin = Paint.Join.ROUND }
         android.text.StaticLayout.Builder.obtain(text, 0, text.length, stroke, tw).setAlignment(Layout.Alignment.ALIGN_NORMAL).setLineSpacing(0f, 1.0f).build().draw(c)
         tp.shader = LinearGradient(0f, 0f, 0f, layout.height.toFloat(), intArrayOf(Color.WHITE, 0xFFFFF3C4.toInt(), if (brand.gold) 0xFFD4AF37.toInt() else shade(accent, 1.2f)), null, Shader.TileMode.CLAMP)
         val main = android.text.StaticLayout.Builder.obtain(text, 0, text.length, tp, tw).setAlignment(Layout.Alignment.ALIGN_NORMAL).setLineSpacing(0f, 1.0f).build()
