@@ -1,9 +1,12 @@
 package com.natan.streambynatan.features
 
+import android.graphics.Bitmap
+import android.graphics.Rect
 import android.os.Handler
 import android.os.Looper
 import com.google.android.gms.tasks.Tasks
 import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.Text
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import com.natan.streambynatan.core.Graph
@@ -14,66 +17,22 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/**
- * PEMBACA PDF ke headset host (penonton tidak mendengar).
- * Tulisan di halaman dibaca oleh pengenal teks di HP (bisa juga PDF hasil scan), dipotong per kalimat,
- * lalu dibacakan PELAN. Host bisa menyuruh ulang kalimat ini, mundur beberapa kalimat, ulang paragraf,
- * atau ulang dari kata tertentu, tanpa harus mengulang dari awal halaman.
- *
- * Mode "ikuti aku": setelah satu kalimat dibacakan, aplikasi menunggu kamu selesai mengucapkannya,
- * baru membacakan kalimat berikutnya. Mode "terus": kalimat dibacakan berurutan dengan jeda.
- */
-class PdfReader(private val presentation: Presentation) {
-    private val g = Graph
-    private val main = Handler(Looper.getMainLooper())
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+/** Pengenal tulisan (offline) bersama untuk pembaca PDF, pembaca layar, dan review komentar. */
+object TextReader {
     private val recognizer by lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
 
-    /** Satu kalimat beserta nomor paragrafnya. */
-    data class Sentence(val text: String, val paragraph: Int)
+    /** Membaca tulisan dari gambar. Harus dipanggil di luar utas utama. */
+    fun read(bmp: Bitmap): Text? = runCatching { Tasks.await(recognizer.process(InputImage.fromBitmap(bmp, 0))) }.getOrNull()
 
-    private val cache = HashMap<Int, List<Sentence>>()
-    @Volatile private var sentences: List<Sentence> = emptyList()
-    @Volatile var index = 0; private set
-    @Volatile var active = false; private set
-    @Volatile var paused = false; private set
-    @Volatile private var speaking = false
-    @Volatile private var waitingForHost = false
-    @Volatile private var hostSpokeSince = false
-    private var readPage = -1
-    private var token = 0
+    /** Satu blok tulisan: isi yang sudah dirapikan + letaknya di gambar. */
+    data class Block(val text: String, val box: Rect?)
 
-    val total: Int get() = sentences.size
+    fun blocks(t: Text?): List<Block> = t?.textBlocks?.map { b ->
+        Block(b.lines.joinToString(" ") { it.text.trim() }.replace(Regex("(\\w)- (\\w)"), "$1$2").replace(Regex("\\s+"), " ").trim(), b.boundingBox)
+    }?.filter { it.text.isNotBlank() } ?: emptyList()
 
-    init {
-        // halaman berganti saat sedang membaca → langsung baca halaman baru dari awal
-        presentation.onPageChanged = { p -> if (active && p != readPage) main.postDelayed({ startPage(announceStart = false) }, 300) }
-    }
-
-    private val rate: Float get() = g.settings.current.presentation.readRate.coerceIn(0.4f, 1.5f)
-
-    // ================================================================ membaca tulisan halaman
-    private suspend fun loadPage(p: Int): List<Sentence> {
-        cache[p]?.let { return it }
-        val list = withContext(Dispatchers.Default) {
-            val bmp = presentation.renderForReading(p) ?: return@withContext emptyList<Sentence>()
-            val result = runCatching { Tasks.await(recognizer.process(InputImage.fromBitmap(bmp, 0))) }.getOrNull()
-            bmp.recycle()
-            val out = ArrayList<Sentence>()
-            result?.textBlocks?.forEachIndexed { para, block ->
-                // baris dalam satu blok disambung; kata yang terpotong tanda hubung di akhir baris digabung
-                val text = block.lines.joinToString(" ") { it.text.trim() }.replace(Regex("(\\w)- (\\w)"), "$1$2").replace(Regex("\\s+"), " ").trim()
-                splitSentences(text).forEach { s -> out += Sentence(s, para) }
-            }
-            out
-        }
-        cache[p] = list
-        return list
-    }
-
-    private fun splitSentences(text: String): List<String> {
+    fun splitSentences(text: String): List<String> {
         if (text.isBlank()) return emptyList()
-        // potong setelah . ! ? ; : (bukan singkatan umum / angka desimal)
         val parts = Regex("(?<=[.!?;:])\\s+(?=[\\p{Lu}0-9\"“(])").split(text)
         val out = ArrayList<String>()
         for (p in parts) {
@@ -91,35 +50,58 @@ class PdfReader(private val presentation: Presentation) {
         }
         return out
     }
+}
 
-    // ================================================================ kendali
-    /** Mulai membacakan halaman yang sedang tampil, dari kalimat pertama. */
-    fun startPage(announceStart: Boolean = true) {
-        if (!presentation.active) { g.tts.whisper("Belum ada presentasi yang dibuka."); return }
-        val my = ++token
+/**
+ * Pembaca kalimat ke headset host (penonton tidak mendengar), dipakai untuk PDF dan layar yang dibagikan.
+ * Dibacakan PELAN per kalimat. Bisa diulang dari bagian mana pun: kalimat ini, mundur beberapa kalimat,
+ * awal paragraf, dari kata tertentu, atau dari awal.
+ *
+ * Mode "ikuti aku": setelah satu kalimat dibacakan, aplikasi menunggu kamu selesai mengucapkannya,
+ * baru membacakan kalimat berikutnya. Mode "terus": kalimat dibacakan berurutan dengan jeda.
+ */
+abstract class SentenceReader {
+    protected val g = Graph
+    protected val main = Handler(Looper.getMainLooper())
+    protected val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    /** Satu kalimat beserta nomor paragrafnya. */
+    data class Sentence(val text: String, val paragraph: Int)
+
+    @Volatile protected var sentences: List<Sentence> = emptyList()
+    @Volatile var index = 0; protected set
+    @Volatile var active = false; protected set
+    @Volatile var paused = false; protected set
+    @Volatile private var speaking = false
+    @Volatile private var waitingForHost = false
+    protected var token = 0
+
+    val total: Int get() = sentences.size
+
+    protected val rate: Float get() = g.settings.current.presentation.readRate.coerceIn(0.4f, 1.5f)
+
+    /** Kalimat yang dibacakan saat semua kalimat sudah habis. */
+    protected abstract fun endMessage(): String
+
+    protected fun sentencesFrom(blocks: List<TextReader.Block>): List<Sentence> {
+        val out = ArrayList<Sentence>()
+        blocks.forEachIndexed { para, b -> TextReader.splitSentences(b.text).forEach { out += Sentence(it, para) } }
+        return out
+    }
+
+    /** Mulai membaca daftar kalimat baru dari kalimat pertama. */
+    protected fun begin(list: List<Sentence>, emptyMessage: String) {
+        sentences = list
+        index = 0
         active = true; paused = false
-        g.tts.stopWhisper()
-        if (announceStart) g.tts.whisper("Membaca halaman ${presentation.page + 1}.", rate)
-        scope.launch {
-            val p = presentation.page
-            val list = loadPage(p)
-            if (my != token) return@launch
-            readPage = p
-            sentences = list
-            index = 0
-            if (list.isEmpty()) {
-                g.tts.whisper("Tidak ada tulisan yang terbaca di halaman ini.", rate)
-                return@launch
-            }
-            LiveBus.feed("📖 Membaca halaman ${p + 1}: ${list.size} kalimat")
-            speakCurrent()
-        }
+        if (list.isEmpty()) { g.tts.whisper(emptyMessage, rate); return }
+        speakCurrent()
     }
 
     private fun speakCurrent() {
-        val s = sentences.getOrNull(index) ?: run { endOfPage(); return }
+        val s = sentences.getOrNull(index) ?: run { endOfText(); return }
         val my = token
-        speaking = true; waitingForHost = false; hostSpokeSince = false
+        speaking = true; waitingForHost = false
         LiveBus.hostNote(s.text)
         g.tts.whisper(s.text, rate) {
             main.post {
@@ -136,36 +118,28 @@ class PdfReader(private val presentation: Presentation) {
         if (cfg.readMode == "continuous") {
             val my = token
             main.postDelayed({ if (my == token && active && !paused) { index++; speakCurrent() } }, (cfg.readGapSec * 1000).toLong().coerceIn(300, 6000))
-        } else {
-            // ikuti aku: tunggu host mengucapkan kalimatnya dulu
-            waitingForHost = true
-        }
+        } else waitingForHost = true // ikuti aku: tunggu host mengucapkan kalimatnya dulu
     }
 
     /** Dari pengenal suara: host berbicara. [final] = host berhenti sebentar (kalimat selesai diucapkan). */
     fun onHostSpeech(final: Boolean) {
-        if (!active || paused || !waitingForHost) return
-        hostSpokeSince = true
-        if (final) {
-            waitingForHost = false
-            val my = token
-            main.postDelayed({ if (my == token && active && !paused && !speaking) { index++; speakCurrent() } }, 500)
-        }
+        if (!active || paused || !waitingForHost || !final) return
+        waitingForHost = false
+        val my = token
+        main.postDelayed({ if (my == token && active && !paused && !speaking) { index++; speakCurrent() } }, 500)
     }
 
-    private fun endOfPage() {
+    private fun endOfText() {
         speaking = false; waitingForHost = false
-        val last = presentation.page >= presentation.pageCount - 1
-        g.tts.whisper(if (last) "Akhir halaman terakhir." else "Akhir halaman. Ucapkan halaman berikutnya untuk lanjut membaca.", rate)
+        g.tts.whisper(endMessage(), rate)
     }
 
-    private fun restartAt(i: Int, say: String? = null) {
-        if (!active || sentences.isEmpty()) { startPage(); return }
+    protected fun restartAt(i: Int) {
+        if (!active || sentences.isEmpty()) return
         ++token
         g.tts.stopWhisper()
         paused = false
         index = i.coerceIn(0, sentences.size - 1)
-        say?.let { g.tts.whisper(it, rate) }
         speakCurrent()
     }
 
@@ -176,9 +150,9 @@ class PdfReader(private val presentation: Presentation) {
     fun back(n: Int = 1) = restartAt(index - n.coerceAtLeast(1))
 
     /** Kalimat berikutnya (tanpa menunggu). */
-    fun next() {
-        if (!active) { startPage(); return }
-        if (index >= sentences.size - 1) { ++token; g.tts.stopWhisper(); endOfPage(); return }
+    open fun next() {
+        if (!active) return
+        if (index >= sentences.size - 1) { ++token; g.tts.stopWhisper(); index = sentences.size; endOfText(); return }
         restartAt(index + 1)
     }
 
@@ -192,16 +166,12 @@ class PdfReader(private val presentation: Presentation) {
     fun repeatFrom(words: String) {
         val q = TextTools.normalize(words.removePrefix("dari").trim())
         if (q.isBlank() || sentences.isEmpty()) return repeat()
-        // cari kalimat yang paling cocok, utamakan yang sebelum posisi sekarang
-        val best = sentences.indices.maxByOrNull { i ->
-            val score = TextTools.overlap(q, sentences[i].text)
-            score + if (i <= index) 0.05f else 0f
-        } ?: return repeat()
-        if (TextTools.overlap(q, sentences[best].text) <= 0f) { g.tts.whisper("Kata itu tidak ditemukan di halaman ini. Mengulang kalimat ini.", rate); restartAt(index); return }
+        val best = sentences.indices.maxByOrNull { i -> TextTools.overlap(q, sentences[i].text) + if (i <= index) 0.05f else 0f } ?: return repeat()
+        if (TextTools.overlap(q, sentences[best].text) <= 0f) { g.tts.whisper("Kata itu tidak ditemukan. Mengulang kalimat ini.", rate); restartAt(index); return }
         restartAt(best)
     }
 
-    /** Dari awal halaman. */
+    /** Dari kalimat pertama. */
     fun fromTop() = restartAt(0)
 
     fun pause() {
@@ -211,13 +181,13 @@ class PdfReader(private val presentation: Presentation) {
         g.tts.whisper("Membaca dijeda. Ucapkan lanjut baca untuk melanjutkan.", rate)
     }
 
-    fun resume() {
-        if (!active) { startPage(); return }
+    open fun resume() {
+        if (!active) return
         paused = false
         restartAt(index)
     }
 
-    fun stop(silent: Boolean = false) {
+    open fun stop(silent: Boolean = false) {
         if (!active) return
         active = false; paused = false; waitingForHost = false; ++token
         g.tts.stopWhisper()
@@ -227,13 +197,66 @@ class PdfReader(private val presentation: Presentation) {
     /** Lebih pelan / lebih cepat (disimpan di pengaturan). */
     fun changeRate(delta: Float) {
         g.settings.update { it.copy(presentation = it.presentation.copy(readRate = (it.presentation.readRate + delta).coerceIn(0.4f, 1.5f))) }
-        val pct = (g.settings.current.presentation.readRate * 100).toInt()
-        g.tts.whisper("Kecepatan baca $pct persen.", g.settings.current.presentation.readRate)
+        val r = g.settings.current.presentation.readRate
+        g.tts.whisper("Kecepatan baca ${(r * 100).toInt()} persen.", r)
     }
 
-    fun where() {
+    open fun where() {
         if (!active || sentences.isEmpty()) { g.tts.whisper("Belum membaca."); return }
-        g.tts.whisper("Kalimat ${index + 1} dari ${sentences.size}, halaman ${presentation.page + 1}.")
+        g.tts.whisper("Kalimat ${index + 1} dari ${sentences.size}.")
+    }
+}
+
+/**
+ * PEMBACA PDF ke headset host. Tulisan halaman dibaca oleh pengenal teks di HP (bisa juga PDF hasil scan).
+ * Saat halaman berganti sambil membaca, pembacaan pindah ke halaman baru.
+ */
+class PdfReader(private val presentation: Presentation) : SentenceReader() {
+    private val cache = HashMap<Int, List<Sentence>>()
+    private var readPage = -1
+
+    init {
+        presentation.onPageChanged = { p -> if (active && p != readPage) main.postDelayed({ startPage(announceStart = false) }, 300) }
+    }
+
+    override fun endMessage(): String =
+        if (presentation.page >= presentation.pageCount - 1) "Akhir halaman terakhir." else "Akhir halaman. Ucapkan halaman berikutnya untuk lanjut membaca."
+
+    private suspend fun loadPage(p: Int): List<Sentence> {
+        cache[p]?.let { return it }
+        val list = withContext(Dispatchers.Default) {
+            val bmp = presentation.renderForReading(p) ?: return@withContext emptyList<Sentence>()
+            val blocks = TextReader.blocks(TextReader.read(bmp))
+            bmp.recycle()
+            sentencesFrom(blocks)
+        }
+        cache[p] = list
+        return list
+    }
+
+    /** Mulai membacakan halaman yang sedang tampil, dari kalimat pertama. */
+    fun startPage(announceStart: Boolean = true) {
+        if (!presentation.active) { g.tts.whisper("Belum ada presentasi yang dibuka."); return }
+        val my = ++token
+        g.tts.stopWhisper()
+        if (announceStart) g.tts.whisper("Membaca halaman ${presentation.page + 1}.", rate)
+        active = true
+        scope.launch {
+            val p = presentation.page
+            val list = loadPage(p)
+            if (my != token) return@launch
+            readPage = p
+            if (list.isNotEmpty()) LiveBus.feed("📖 Membaca halaman ${p + 1}: ${list.size} kalimat")
+            begin(list, "Tidak ada tulisan yang terbaca di halaman ini.")
+        }
+    }
+
+    override fun next() { if (!active) startPage() else super.next() }
+    override fun resume() { if (!active) startPage() else super.resume() }
+
+    override fun where() {
+        if (!active || total == 0) { g.tts.whisper("Belum membaca."); return }
+        g.tts.whisper("Kalimat ${index + 1} dari $total, halaman ${presentation.page + 1}.")
     }
 
     fun clear() { stop(silent = true); cache.clear() }

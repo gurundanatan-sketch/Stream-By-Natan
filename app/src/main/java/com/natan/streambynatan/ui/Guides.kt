@@ -178,6 +178,20 @@ object Guides {
             "Mengulang dari bagian yang kamu mau" to "Ulangi atau ulangi kalimat: kalimat ini lagi. Kalimat sebelumnya, mundur dua kalimat, mundur tiga kalimat. Ulangi paragraf: dari awal paragraf ini. Ulangi dari lalu beberapa kata, misalnya ulangi dari kasih itu sabar: mulai dari kalimat yang memuat kata itu. Ulangi dari awal: dari awal halaman.",
             "Lainnya" to "Kalimat berikutnya, jeda baca, lanjut baca, baca lebih pelan, baca lebih cepat, kalimat berapa, berhenti baca. Saat halaman berganti, pembacaan otomatis pindah ke halaman baru.",
         )),
+        Guide("review_comments", "Review komentar dari media sosial lain", "Alat", listOf(
+            "Menyiapkan" to "Sebelum live, buka Pengaturan, Review komentar, lalu tekan Tambah screenshot komentar. Bisa pilih banyak gambar sekaligus. Nama akun dan isi komentar dibaca otomatis dari gambarnya. Periksa dan perbaiki kalau ada yang keliru, lalu atur urutannya dengan Naik dan Turun.",
+            "Saat live" to "Ucapkan tampilkan review komentar. Gambar komentar muncul di tengah bawah dengan animasi, lalu nama akun dan isinya dibacakan pelan ke headsetmu. Bisa juga lewat Alat, bagian Review komentar.",
+            "Perintah suara" to "Review komentar berikutnya, review komentar sebelumnya, ulangi atau bacakan lagi review, dan tutup review komentar.",
+            "Potongan video" to "Setiap komentar jadi satu potongan video, dari saat ditampilkan sampai kamu bilang review komentar berikutnya atau tutup review komentar. Potongannya ada di tab Rekaman setelah live selesai. Rekam live harus menyala.",
+            "Sesudahnya" to "Komentar yang sudah tampil diberi tanda. Di Pengaturan, Review komentar, tekan Hapus yang sudah tampil atau Tandai semua belum tampil.",
+        )),
+        Guide("screen_reader", "Layar yang dibagikan dibacakan ke headset", "Alat", listOf(
+            "Fungsi" to "Saat berbagi layar, tulisan yang terlihat di layar dibacakan pelan ke headsetmu, penonton tidak mendengar. Logo brand dan subtitle tidak ikut dibaca.",
+            "Membaca bagian yang kamu mau" to "Baca layar: semua tulisan dari atas. Baca bagian atas atau baca bagian bawah: setengah layar saja. Baca layar dari lalu beberapa kata: mulai dari kalimat yang memuat kata itu.",
+            "Sambil menggeser" to "Setelah menggeser layar ke atas atau ke bawah, ucapkan lanjut baca layar. Hanya tulisan baru yang belum dibacakan.",
+            "Mengulang" to "Sama seperti pembaca PDF: ulangi, kalimat sebelumnya, ulangi paragraf, ulangi dari lalu kata-katanya, ulangi dari awal, jeda baca, lanjut baca, baca lebih pelan, berhenti baca.",
+            "Kembali ke aplikasi" to "Ucapkan hentikan berbagi layar atau tutup berbagi layar. Berbagi layar berhenti, kamera kembali, dan aplikasi Natara terbuka lagi. Supaya aplikasi bisa terbuka sendiri, izinkan sekali Tampilkan di atas aplikasi lain lewat tombol di Alat, bagian Bacakan layar.",
+        )),
         Guide("videos", "Memutar video saat live", "Alat", listOf(
             "Daftar video" to "Pengaturan, Adegan, video & presentasi, lalu Tambah video dari galeri. Beri nama yang mudah diucapkan.",
             "Perintah suara" to "Putar video lalu namanya, putar video acak, putar video semua, atau hentikan video. Video tampil layar penuh dengan suara, lalu kembali ke kamera.",

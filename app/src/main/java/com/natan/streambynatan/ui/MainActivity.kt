@@ -315,6 +315,19 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 
     fun stopLive() = LiveService.stop(this)
 
+    private var pendingPickMany: ((List<Uri>) -> Unit)? = null
+    private val pickerMany = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        uris.forEach { u -> runCatching { contentResolver.takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION) } }
+        pendingPickMany?.invoke(uris); pendingPickMany = null
+    }
+
+    /** Memilih beberapa file sekaligus (misalnya banyak screenshot komentar). */
+    fun pickMany(mime: Array<String>, onPicked: (List<Uri>) -> Unit) {
+        externalUntil = System.currentTimeMillis() + 5 * 60_000L
+        pendingPickMany = onPicked
+        pickerMany.launch(mime)
+    }
+
     fun pick(mime: Array<String>, onPicked: (Uri) -> Unit) {
         externalUntil = System.currentTimeMillis() + 5 * 60_000L
         pendingPick = onPicked

@@ -522,6 +522,7 @@ private fun ToolsSheet(activity: MainActivity) {
         Text("Tampilkan layar HP ke penonton tanpa memutus live. Tutup notifikasi pribadi dulu.", color = Neon.Muted)
         NeonButton("Bagikan layar", icon = Icons.Filled.ScreenShare) { activity.shareScreenDuringLive() }
     }
+    ReviewScreenLiveTools(activity, engine)
 
     SectionTitle("Kamera")
     val names = remember { engine?.cameraNames().orEmpty() }

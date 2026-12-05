@@ -55,6 +55,8 @@ data class AppSettings(
     /** Batas data seluler selama live (MB); 0 = tanpa batas. */
     val mobileDataLimitMB: Int = 1500,
     val appLock: AppLockConfig = AppLockConfig(),
+    /** Review komentar dari media sosial lain, disiapkan sebelum live. */
+    val reviewComments: List<ReviewComment> = emptyList(),
     /** Saran tema musiman yang sudah ditolak (contoh "natal-2026"). */
     val dismissedThemeSuggest: String = "",
     val presentation: PresentationConfig = PresentationConfig(),
@@ -464,6 +466,8 @@ data class FeatureToggles(
     val moderatorNoZoom: Boolean = true,
     /** Halaman PDF dibacakan ke headset host. */
     val pdfReader: Boolean = true,
+    /** Review komentar: nama akun & isi dibacakan ke headset. */
+    val reviewReadAloud: Boolean = true,
 )
 
 /** Paket brand: warna, logo, gaya huruf. Dipakai semua tampilan siaran supaya seragam seperti stasiun TV. */
@@ -519,6 +523,17 @@ data class PlayVideo(val id: String, val name: String, val uri: String, val spon
 /** Jadwal video otomatis: setiap [everyMinutes] menit memutar video [videoId] ("" = acak). */
 @Serializable
 data class VideoSchedule(val videoId: String = "", val everyMinutes: Int = 0, val atStart: Boolean = false)
+
+/** Satu review komentar: gambar screenshot komentar + nama akun + isi (dibaca otomatis, bisa diperbaiki). */
+@Serializable
+data class ReviewComment(
+    val id: String,
+    val image: String,
+    val account: String = "",
+    val text: String = "",
+    val source: String = "",
+    val done: Boolean = false,
+)
 
 /** Perintah bot di komentar. */
 @Serializable

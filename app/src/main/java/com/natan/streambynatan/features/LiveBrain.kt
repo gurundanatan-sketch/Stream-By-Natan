@@ -104,6 +104,34 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
     /** Kecerdasan (Update 2C): suasana, ingatan penonton, sorotan, bab, pelatih bicara. */
     val insight: Insight by lazy { Insight(context, engine, this) }
 
+    /** Review komentar dari media sosial lain. */
+    val review: ReviewShow by lazy { ReviewShow(context, engine, this) }
+    /** Pembaca layar saat berbagi layar. */
+    val screenReader: ScreenReader by lazy { ScreenReader(engine) }
+
+    /** Pembaca yang sedang aktif: layar (saat berbagi layar) atau PDF. */
+    fun activeReader(): SentenceReader? = when {
+        screenReader.active -> screenReader
+        runCatching { showcase.pdfReader.active }.getOrDefault(false) -> showcase.pdfReader
+        else -> null
+    }
+
+    /** Untuk perintah baca: yang aktif, atau pembaca layar saat berbagi layar, atau PDF. */
+    private fun reader(): SentenceReader = activeReader() ?: if (engine.mode == LiveMode.SCREEN) screenReader else showcase.pdfReader
+
+    /** "hentikan berbagi layar": kembali ke kamera, lalu aplikasi Natara dibuka lagi di depan. */
+    fun stopScreenShareAndReturn() {
+        if (engine.mode != LiveMode.SCREEN) { ok("Kamu sedang tidak berbagi layar."); return }
+        runCatching { screenReader.clear() }
+        engine.stopScreenShare()
+        val canReturn = android.provider.Settings.canDrawOverlays(context)
+        if (canReturn) runCatching {
+            context.startActivity(android.content.Intent(context, com.natan.streambynatan.ui.MainActivity::class.java)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP))
+        }
+        g.tts.whisper(if (canReturn) "Berbagi layar dihentikan. Kembali ke aplikasi Natara." else "Berbagi layar dihentikan. Buka aplikasi Natara sendiri. Supaya bisa kembali otomatis, izinkan Tampilkan di atas aplikasi lain.")
+    }
+
     /** Tampilan & brand (Update 2B): adegan, video, presentasi, sponsor, thumbnail otomatis. */
     val showcase: Showcase by lazy { Showcase(context, engine, this, host) }
 
@@ -218,6 +246,8 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
         guestChats.values.forEach { it.stop() }; guestChats.clear()
         g.guests.stop()
         runCatching { showcase.stop() }
+        runCatching { review.stop() }
+        runCatching { screenReader.clear() }
         g.tts.stopWhisper()
         if (wentLive) { recordSummary(); speakSummary() }
         g.local.saveLoyal(loyal)
@@ -586,7 +616,7 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
         }
         if (final && extras.onSpeech(text, final)) return
         if (final && f.voiceCommands && handleCommand(text)) return
-        if (wentLive && f.pdfReader) runCatching { showcase.pdfReader.onHostSpeech(final) }
+        if (wentLive && f.pdfReader) runCatching { activeReader()?.onHostSpeech(final) }
         if (f.notesWhisper) followScript(text, final)
         if (muted) return
         if (f.verseFromScript) verseFromScript(text)
@@ -757,28 +787,45 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
         when (action) {
             "next_question" -> nextQuestion()
             "repeat_question" -> {
-                // sedang membaca PDF: "ulangi" mengulang kalimat PDF, "ulangi dari …" dari kata itu
-                val reader = runCatching { showcase.pdfReader }.getOrNull()
-                if (reader != null && reader.active && currentQuestion == null) { if (rest.startsWith("dari ")) reader.repeatFrom(rest) else reader.repeat() }
-                else repeatQuestion()
+                // sedang membaca layar/PDF: "ulangi" mengulang kalimat, "ulangi dari …" dari kata itu;
+                // sedang review komentar: komentar dibacakan lagi
+                val reader = activeReader()
+                when {
+                    reader != null && currentQuestion == null -> if (rest.startsWith("dari ")) reader.repeatFrom(rest) else reader.repeat()
+                    review.active && currentQuestion == null -> review.read()
+                    else -> repeatQuestion()
+                }
             }
+            // ---------------- review komentar
+            "review_show" -> review.showNextUnseen()
+            "review_next" -> review.next()
+            "review_prev" -> review.previous()
+            "review_close" -> review.close()
+            "review_repeat" -> review.read()
+            // ---------------- pembaca layar & berbagi layar
+            "screen_read" -> screenReader.readScreen("all")
+            "screen_read_top" -> screenReader.readScreen("top")
+            "screen_read_bottom" -> screenReader.readScreen("bottom")
+            "screen_read_more" -> screenReader.readMore()
+            "screen_read_from" -> screenReader.readFrom(rest)
+            "screen_stop" -> main.post { stopScreenShareAndReturn() }
             // ---------------- pembaca PDF
             "pdf_read" -> showcase.pdfReader.startPage()
-            "pdf_repeat" -> showcase.pdfReader.repeat()
-            "pdf_back" -> showcase.pdfReader.back(1)
-            "pdf_back2" -> showcase.pdfReader.back(2)
-            "pdf_back3" -> showcase.pdfReader.back(3)
-            "pdf_back5" -> showcase.pdfReader.back(5)
-            "pdf_next" -> showcase.pdfReader.next()
-            "pdf_paragraph" -> showcase.pdfReader.repeatParagraph()
-            "pdf_from" -> showcase.pdfReader.repeatFrom(rest)
-            "pdf_top" -> showcase.pdfReader.fromTop()
-            "pdf_pause" -> showcase.pdfReader.pause()
-            "pdf_resume" -> showcase.pdfReader.resume()
-            "pdf_stop" -> showcase.pdfReader.stop()
-            "pdf_slower" -> showcase.pdfReader.changeRate(-0.1f)
-            "pdf_faster" -> showcase.pdfReader.changeRate(0.1f)
-            "pdf_where" -> showcase.pdfReader.where()
+            "pdf_repeat" -> reader().repeat()
+            "pdf_back" -> reader().back(1)
+            "pdf_back2" -> reader().back(2)
+            "pdf_back3" -> reader().back(3)
+            "pdf_back5" -> reader().back(5)
+            "pdf_next" -> reader().next()
+            "pdf_paragraph" -> reader().repeatParagraph()
+            "pdf_from" -> reader().repeatFrom(rest)
+            "pdf_top" -> reader().fromTop()
+            "pdf_pause" -> reader().pause()
+            "pdf_resume" -> reader().resume()
+            "pdf_stop" -> reader().stop()
+            "pdf_slower" -> reader().changeRate(-0.1f)
+            "pdf_faster" -> reader().changeRate(0.1f)
+            "pdf_where" -> reader().where()
             "hold_question" -> toggleHold()
             "skip_question" -> skipQuestion()
             "finish_question" -> finishQuestion()

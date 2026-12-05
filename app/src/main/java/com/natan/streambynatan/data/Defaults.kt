@@ -152,6 +152,19 @@ object Defaults {
         "pdf_slower" to listOf("baca lebih pelan"),
         "pdf_faster" to listOf("baca lebih cepat"),
         "pdf_where" to listOf("kalimat berapa"),
+        // ---------------- review komentar (beda dengan komentar biasa saat live)
+        "review_show" to listOf("tampilkan review komentar", "review komentar", "buka review komentar"),
+        "review_next" to listOf("review komentar berikutnya", "tampilkan review komentar berikutnya", "review berikutnya"),
+        "review_prev" to listOf("review komentar sebelumnya", "review sebelumnya"),
+        "review_close" to listOf("tutup review komentar", "selesai review komentar", "tutup review"),
+        "review_repeat" to listOf("bacakan lagi review", "ulangi review komentar"),
+        // ---------------- pembaca layar & berbagi layar
+        "screen_read" to listOf("baca layar", "bacakan layar"),
+        "screen_read_top" to listOf("baca bagian atas", "baca layar bagian atas"),
+        "screen_read_bottom" to listOf("baca bagian bawah", "baca layar bagian bawah"),
+        "screen_read_more" to listOf("lanjut baca layar", "baca lanjutan layar", "baca layar berikutnya"),
+        "screen_read_from" to listOf("baca layar dari"),
+        "screen_stop" to listOf("hentikan berbagi layar", "tutup berbagi layar", "berhenti berbagi layar", "stop berbagi layar"),
     )
 
     /** Saringan komentar: kata judi online & promosi (bisa diubah di Pengaturan). */

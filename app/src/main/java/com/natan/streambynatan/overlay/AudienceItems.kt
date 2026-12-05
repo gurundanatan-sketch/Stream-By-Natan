@@ -7,6 +7,7 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import android.graphics.RadialGradient
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.text.Layout
@@ -254,5 +255,76 @@ class FlyingHearts {
             path.cubicTo(x + s * 0.6f, y - s * 1.1f, x + s * 1.4f, y - s * 0.1f, x, y + s * 0.9f)
             c.drawPath(path, p)
         }
+    }
+}
+
+/**
+ * REVIEW KOMENTAR di tengah bawah layar: gambar komentar naik perlahan dengan bingkai emas berkilau,
+ * cahaya lembut di belakang, kilau menyapu sekali, dan label nama akun di atasnya.
+ */
+class ReviewCardItem(private val image: Bitmap, private val account: String, private val source: String, private val brand: Brand.Style?) : StageView.Item() {
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val label = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; typeface = Typeface.DEFAULT_BOLD; letterSpacing = 0.08f }
+    private val small = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFF3C4.toInt(); letterSpacing = 0.18f }
+    private val sparks = List(18) { Triple(Random.nextFloat(), Random.nextFloat(), Random.nextFloat() * 6.28f) }
+
+    override fun draw(c: Canvas, w: Int, h: Int, elapsedMs: Long) {
+        if (image.isRecycled) return
+        val unit = min(w, h).toFloat()
+        val t = elapsedMs / 1000f
+        val gold = brand?.primary ?: 0xFFD4AF37.toInt()
+        // naik pelan dengan perlambatan (ease-out) dan sedikit membesar
+        val k = (elapsedMs / 750f).coerceIn(0f, 1f)
+        val ease = 1f - (1f - k) * (1f - k) * (1f - k)
+        val scale = 0.9f + 0.1f * ease
+        val maxW = w * 0.84f; val maxH = h * (if (w > h) 0.36f else 0.3f)
+        val s = min(maxW / image.width, maxH / image.height) * scale
+        val iw = image.width * s; val ih = image.height * s
+        val bottom = h * 0.93f + (1f - ease) * unit * 0.25f
+        val r = RectF(w / 2f - iw / 2, bottom - ih, w / 2f + iw / 2, bottom)
+        val corner = unit * 0.025f
+        val a = (255 * ease).toInt()
+        // cahaya lembut di belakang kartu
+        p.shader = RadialGradient(r.centerX(), r.centerY(), max(iw, ih) * 0.75f, alpha(gold, (90 * ease).toInt()), Color.TRANSPARENT, Shader.TileMode.CLAMP)
+        c.drawCircle(r.centerX(), r.centerY(), max(iw, ih) * 0.75f, p); p.shader = null
+        // bayangan & gambar dengan sudut membulat
+        p.color = alpha(Color.BLACK, (140 * ease).toInt())
+        c.drawRoundRect(RectF(r.left + 8, r.top + 12, r.right + 8, r.bottom + 12), corner, corner, p)
+        c.save(); c.clipPath(Path().apply { addRoundRect(r, corner, corner, Path.Direction.CW) })
+        p.alpha = a; c.drawBitmap(image, null, r, p); p.alpha = 255
+        // kilau menyapu sekali
+        if (t in 0.7f..1.9f) {
+            val sx = r.left + (t - 0.7f) / 1.2f * (r.width() + unit * 0.3f) - unit * 0.15f
+            p.shader = LinearGradient(sx - unit * 0.12f, 0f, sx + unit * 0.12f, 0f, intArrayOf(Color.TRANSPARENT, 0x66FFFFFF, Color.TRANSPARENT), null, Shader.TileMode.CLAMP)
+            c.drawRect(r, p); p.shader = null
+        }
+        c.restore()
+        // bingkai emas berdenyut
+        p.style = Paint.Style.STROKE; p.strokeWidth = unit * 0.006f
+        p.color = alpha(gold, ((200 + 55 * sin(t * 2.5f)) * ease).toInt())
+        c.drawRoundRect(r, corner, corner, p)
+        p.strokeWidth = unit * 0.002f; p.color = alpha(0xFFFFF3C4.toInt(), (160 * ease).toInt())
+        c.drawRoundRect(RectF(r.left - unit * 0.012f, r.top - unit * 0.012f, r.right + unit * 0.012f, r.bottom + unit * 0.012f), corner * 1.4f, corner * 1.4f, p)
+        p.style = Paint.Style.FILL
+        // percikan emas di sekitar bingkai
+        for ((fx, fy, ph) in sparks) {
+            val px = r.left + fx * r.width(); val py = if (fy < 0.5f) r.top - unit * 0.02f else r.bottom + unit * 0.02f
+            p.color = alpha(0xFFFFE9A8.toInt(), ((120 + 120 * sin(t * 3 + ph)) * ease).toInt())
+            c.drawCircle(px, py, unit * 0.004f, p)
+        }
+        // label: "REVIEW KOMENTAR" + nama akun
+        label.textSize = unit * 0.034f; small.textSize = unit * 0.022f
+        val head = "REVIEW KOMENTAR" + if (source.isNotBlank()) " · ${source.uppercase()}" else ""
+        val name = account.take(32)
+        val lw = max(label.measureText(name), small.measureText(head)) + unit * 0.06f
+        val lh = unit * 0.085f
+        val lr = RectF(w / 2f - lw / 2, r.top - lh - unit * 0.02f, w / 2f + lw / 2, r.top - unit * 0.02f)
+        p.shader = LinearGradient(lr.left, lr.top, lr.right, lr.bottom, alpha(brand?.secondary ?: 0xFF3B2A0A.toInt(), (235 * ease).toInt()), alpha(0xFF0B0F1E.toInt(), (235 * ease).toInt()), Shader.TileMode.CLAMP)
+        c.drawRoundRect(lr, lh / 2, lh / 2, p); p.shader = null
+        p.style = Paint.Style.STROKE; p.strokeWidth = unit * 0.003f; p.color = alpha(gold, a)
+        c.drawRoundRect(lr, lh / 2, lh / 2, p); p.style = Paint.Style.FILL
+        small.alpha = a; label.alpha = a
+        c.drawText(head, w / 2f - small.measureText(head) / 2, lr.top + lh * 0.38f, small)
+        c.drawText(name, w / 2f - label.measureText(name) / 2, lr.top + lh * 0.82f, label)
     }
 }

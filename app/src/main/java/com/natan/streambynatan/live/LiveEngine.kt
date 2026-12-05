@@ -609,6 +609,7 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
     /** Hentikan berbagi layar: kembali ke sumber sebelumnya (biasanya kamera), live tetap jalan. */
     fun stopScreenShare() {
         if (mode != LiveMode.SCREEN) return
+        if (this::brain.isInitialized) runCatching { brain.screenReader.clear() }
         val prev = sourceBeforeShare
         val prevMode = if (prev != null) modeBeforeShare else LiveMode.CAMERA
         sourceBeforeShare = null

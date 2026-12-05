@@ -27,6 +27,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.graphics.asImageBitmap
+import kotlinx.coroutines.launch
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -366,4 +369,132 @@ fun AudienceLiveTools(activity: MainActivity, engine: LiveEngine?) {
         }
         brain.audience.orders.takeLast(5).forEach { o -> Text("🛒 ${o.name}: ${o.product}" + if (o.note.isNotBlank()) " (${o.note})" else "", color = Neon.Muted) }
     }
+}
+
+// =========================================================================== Pengaturan: Review komentar
+@Composable
+fun ReviewPage(activity: MainActivity, s: AppSettings, up: Upd) {
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var busy by remember { mutableStateOf("") }
+    val list = s.reviewComments
+    GlassCard {
+        SectionTitle("Review komentar (${list.size})")
+        Text("Siapkan screenshot komentar dari Facebook, Instagram, TikTok, WhatsApp, dan lainnya. Nama akun dan isi komentar dibaca otomatis dari gambarnya, lalu bisa kamu perbaiki. Saat live: ucapkan tampilkan review komentar, review komentar berikutnya, atau tutup review komentar.", color = Neon.Muted)
+        SwitchRow("Bacakan ke headsetku", s.features.reviewReadAloud, "Nama akun dan isi komentar dibacakan pelan, penonton tidak mendengar") { v -> up { it.copy(features = it.features.copy(reviewReadAloud = v)) } }
+        if (busy.isNotBlank()) Text(busy, color = Neon.Cyan, modifier = Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite })
+        NeonButton("Tambah screenshot komentar (bisa banyak)", Modifier.heightIn(min = 56.dp), icon = Icons.Filled.AddPhotoAlternate) {
+            if (busy.isNotBlank()) return@NeonButton
+            activity.pickMany(arrayOf("image/*")) { uris ->
+                if (uris.isEmpty()) return@pickMany
+                scope.launch {
+                    var added = 0
+                    uris.forEachIndexed { i, u ->
+                        busy = "Membaca komentar ${i + 1} dari ${uris.size}…"
+                        com.natan.streambynatan.features.ReviewImport.import(activity, u)?.let { item ->
+                            Graph.settings.update { it.copy(reviewComments = it.reviewComments + item) }; added++
+                        }
+                    }
+                    busy = ""
+                    activity.message.value = "$added komentar ditambahkan. Periksa nama akun dan isinya."
+                }
+            }
+        }
+        if (list.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            GhostButton("Tandai semua belum tampil", Modifier.weight(1f), Icons.Filled.Replay) { up { st -> st.copy(reviewComments = st.reviewComments.map { it.copy(done = false) }) } }
+            GhostButton("Hapus yang sudah tampil", Modifier.weight(1f), Icons.Filled.DeleteSweep) {
+                list.filter { it.done }.forEach { com.natan.streambynatan.features.ReviewImport.delete(it) }
+                up { st -> st.copy(reviewComments = st.reviewComments.filterNot { it.done }) }
+            }
+        }
+    }
+    list.forEachIndexed { i, item ->
+        fun set(f: (com.natan.streambynatan.data.ReviewComment) -> com.natan.streambynatan.data.ReviewComment) = up { st -> st.copy(reviewComments = st.reviewComments.map { if (it.id == item.id) f(it) else it }) }
+        GlassCard {
+            Text("Komentar ${i + 1}" + if (item.done) " (sudah tampil)" else "", style = MaterialTheme.typography.titleMedium)
+            val bmp = remember(item.image) { runCatching { android.graphics.BitmapFactory.decodeFile(item.image) }.getOrNull() }
+            bmp?.let { androidx.compose.foundation.Image(it.asImageBitmap(), contentDescription = "Screenshot komentar dari ${item.account}: ${item.text}", modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp)) }
+            Field("Nama akun", item.account) { v -> set { it.copy(account = v) } }
+            Field("Isi komentar", item.text, singleLine = false) { v -> set { it.copy(text = v) } }
+            Field("Asal (opsional, contoh Facebook)", item.source) { v -> set { it.copy(source = v) } }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GhostButton("Naik", Modifier.weight(1f), Icons.Filled.KeyboardArrowUp) {
+                    if (i > 0) up { st -> st.copy(reviewComments = st.reviewComments.toMutableList().also { l -> val x = l.removeAt(i); l.add(i - 1, x) }) }
+                }
+                GhostButton("Turun", Modifier.weight(1f), Icons.Filled.KeyboardArrowDown) {
+                    if (i < list.size - 1) up { st -> st.copy(reviewComments = st.reviewComments.toMutableList().also { l -> val x = l.removeAt(i); l.add(i + 1, x) }) }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GhostButton("Baca ulang dari gambar", Modifier.weight(1f), Icons.Filled.DocumentScanner) {
+                    scope.launch {
+                        val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                            runCatching { android.graphics.BitmapFactory.decodeFile(item.image)?.let { com.natan.streambynatan.features.ReviewImport.parse(it) } }.getOrNull()
+                        }
+                        if (r != null) { set { it.copy(account = r.first, text = r.second) }; activity.message.value = "Dibaca ulang: ${r.first}. ${r.second}" }
+                    }
+                }
+                GhostButton("Hapus", Modifier.weight(1f), Icons.Filled.Delete) {
+                    com.natan.streambynatan.features.ReviewImport.delete(item)
+                    up { st -> st.copy(reviewComments = st.reviewComments.filterNot { it.id == item.id }) }
+                }
+            }
+        }
+    }
+}
+
+// =========================================================================== saat live: review komentar & pembaca layar
+@Composable
+fun ReviewScreenLiveTools(activity: MainActivity, engine: LiveEngine?) {
+    val brain = runCatching { engine?.brain }.getOrNull() ?: return
+    val s by Graph.settings.state.collectAsState()
+    val stats by LiveBus.stats.collectAsState()
+    var showing by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) { while (true) { showing = brain.review.current?.account; kotlinx.coroutines.delay(700) } }
+
+    // ---------------- pembaca layar (hanya saat berbagi layar)
+    if (stats.screenSharing) {
+        SectionTitle("Bacakan layar ke headsetku")
+        Text("Tulisan di layar yang dibagikan dibacakan pelan. Setelah menggeser layar, tekan Lanjut baca layar: hanya tulisan baru yang dibacakan.", color = Neon.Muted)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ActionTile("Baca layar", Icons.Filled.RecordVoiceOver, Modifier.weight(1f)) { brain.screenReader.readScreen("all") }
+            ActionTile("Bagian atas", Icons.Filled.VerticalAlignTop, Modifier.weight(1f)) { brain.screenReader.readScreen("top") }
+            ActionTile("Bagian bawah", Icons.Filled.VerticalAlignBottom, Modifier.weight(1f)) { brain.screenReader.readScreen("bottom") }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ActionTile("Lanjut baca layar", Icons.Filled.SkipNext, Modifier.weight(1f)) { brain.screenReader.readMore() }
+            ActionTile("Ulangi kalimat", Icons.Filled.Replay, Modifier.weight(1f)) { brain.screenReader.repeat() }
+            ActionTile("Kalimat sebelumnya", Icons.Filled.SkipPrevious, Modifier.weight(1f)) { brain.screenReader.back(1) }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            GhostButton("Berhenti membaca", Modifier.weight(1f), Icons.Filled.Stop) { brain.screenReader.stop() }
+            GhostButton("Hentikan berbagi layar", Modifier.weight(1f), Icons.Filled.StopScreenShare) { brain.stopScreenShareAndReturn() }
+        }
+        if (!android.provider.Settings.canDrawOverlays(activity)) {
+            Text("Supaya perintah hentikan berbagi layar bisa langsung membuka aplikasi ini lagi, izinkan Tampilkan di atas aplikasi lain.", color = Neon.Amber)
+            GhostButton("Izinkan kembali otomatis ke aplikasi", icon = Icons.Filled.OpenInNew) {
+                runCatching { activity.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + activity.packageName))) }
+            }
+        }
+        Text("Perintah suara: baca layar, baca bagian atas, baca bagian bawah, lanjut baca layar, baca layar dari lalu kata-katanya, ulangi, kalimat sebelumnya, jeda baca, berhenti baca, hentikan berbagi layar.", color = Neon.Muted)
+    }
+
+    // ---------------- review komentar
+    val list = s.reviewComments
+    val left = list.count { !it.done }
+    SectionTitle("Review komentar ($left belum tampil dari ${list.size})")
+    if (list.isEmpty()) {
+        Text("Belum ada. Siapkan screenshot komentar di Pengaturan, Review komentar.", color = Neon.Muted)
+        return
+    }
+    if (showing != null) Text("Sedang tampil: $showing", color = Neon.Cyan)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ActionTile(if (showing == null) "Tampilkan review" else "Berikutnya", Icons.Filled.ChatBubble, Modifier.weight(1f)) { if (showing == null) brain.review.showNextUnseen() else brain.review.next() }
+        ActionTile("Sebelumnya", Icons.Filled.SkipPrevious, Modifier.weight(1f)) { brain.review.previous() }
+        ActionTile("Bacakan lagi", Icons.Filled.Replay, Modifier.weight(1f)) { brain.review.read() }
+    }
+    if (showing != null) GhostButton("Tutup review komentar", icon = Icons.Filled.Close) { brain.review.close() }
+    list.forEach { item ->
+        GhostButton((if (item.done) "✓ " else "") + "Tampilkan ${item.account.ifBlank { "komentar" }}: ${item.text.take(40)}", icon = Icons.Filled.Comment) { brain.review.show(item) }
+    }
+    Text("Perintah suara: tampilkan review komentar, review komentar berikutnya, review komentar sebelumnya, ulangi, tutup review komentar. Setiap komentar jadi satu potongan video di tab Rekaman.", color = Neon.Muted)
 }

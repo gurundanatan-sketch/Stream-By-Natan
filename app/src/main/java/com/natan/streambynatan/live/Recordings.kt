@@ -104,12 +104,14 @@ class RecordingManager(private val context: Context, private val store: LocalSto
         val parent = RecordingEntry(sessionId, "Live " + SimpleDateFormat("d MMM yyyy HH:mm", Locale("id")).format(Date(f.lastModified())),
             f.absolutePath, System.currentTimeMillis(), durationOf(f))
         val entries = mutableListOf(parent)
-        if (clipsEnabled && moments.isNotEmpty()) {
+        // review komentar selalu dipotong (satu komentar = satu klip); momen lain mengikuti pengaturan
+        val toClip = if (clipsEnabled) moments.toList() else moments.filter { it.kind == "review" }
+        if (toClip.isNotEmpty()) {
             val dir = File(f.parentFile, "clips_$sessionId").apply { mkdirs() }
-            moments.forEachIndexed { i, m ->
+            toClip.forEachIndexed { i, m ->
                 val name = safeTitle(m.title).ifBlank { "Momen ${i + 1}" }
                 val out = File(dir, "${i + 1}. $name.mp4")
-                onProgress("Memotong ${i + 1} dari ${moments.size}: $name")
+                onProgress("Memotong ${i + 1} dari ${toClip.size}: $name")
                 // FFmpeg dulu; kalau gagal, cadangan MediaMuxer bawaan Android
                 if (FFmpeg.clip(f, out, m.startMs, m.endMs) || Clipper.clip(f, out, m.startMs, m.endMs)) {
                     entries += RecordingEntry(UUID.randomUUID().toString(), name, out.absolutePath, System.currentTimeMillis(), m.endMs - m.startMs, sessionId, "clip")
