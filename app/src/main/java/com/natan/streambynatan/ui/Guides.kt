@@ -185,7 +185,7 @@ object Guides {
             "Potongan video" to "Setiap komentar jadi satu potongan video, dari saat ditampilkan sampai kamu bilang review komentar berikutnya atau tutup review komentar. Potongannya ada di tab Rekaman setelah live selesai. Rekam live harus menyala.",
             "Sesudahnya" to "Komentar yang sudah tampil diberi tanda. Di Pengaturan, Review komentar, tekan Hapus yang sudah tampil atau Tandai semua belum tampil.",
         )),
-        Guide("screen_reader", "Layar yang dibagikan dibacakan ke headset", "Alat", listOf(
+        Guide("screen_read_aloud", "Layar yang dibagikan dibacakan ke headset", "Alat", listOf(
             "Fungsi" to "Saat berbagi layar, tulisan yang terlihat di layar dibacakan pelan ke headsetmu, penonton tidak mendengar. Logo brand dan subtitle tidak ikut dibaca.",
             "Membaca bagian yang kamu mau" to "Baca layar: semua tulisan dari atas. Baca bagian atas atau baca bagian bawah: setengah layar saja. Baca layar dari lalu beberapa kata: mulai dari kalimat yang memuat kata itu.",
             "Sambil menggeser" to "Setelah menggeser layar ke atas atau ke bawah, ucapkan lanjut baca layar. Hanya tulisan baru yang belum dibacakan.",
