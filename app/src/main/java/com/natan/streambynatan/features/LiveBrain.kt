@@ -121,7 +121,7 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
 
     /** "hentikan berbagi layar": kembali ke kamera, lalu aplikasi Natara dibuka lagi di depan. */
     fun stopScreenShareAndReturn() {
-        if (engine.mode != LiveMode.SCREEN) { ok("Kamu sedang tidak berbagi layar."); return }
+        if (engine.mode != LiveMode.SCREEN) { g.tts.whisper("Kamu sedang tidak berbagi layar."); return }
         runCatching { screenReader.clear() }
         engine.stopScreenShare()
         val canReturn = android.provider.Settings.canDrawOverlays(context)
