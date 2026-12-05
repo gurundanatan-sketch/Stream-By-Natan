@@ -139,6 +139,27 @@ service cloud.firestore {
         }
       }
 
+      // Gambar & video dari galeri moderator (dipotong kecil-kecil), hanya host & moderator
+      match /media/{m} {
+        allow read: if isHostOrMod();
+        allow create: if isHostOrMod() && request.resource.data.uid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['uid', 'by', 'name', 'type', 'size', 'chunks', 'at', 'ready'])
+          && request.resource.data.type in ['image', 'video']
+          && request.resource.data.chunks is int && request.resource.data.chunks <= 40
+          && request.resource.data.size is int && request.resource.data.size <= 21000000
+          && request.resource.data.name is string && request.resource.data.name.size() <= 60;
+        allow update: if isHostOrMod() && resource.data.uid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ready']);
+        allow delete: if isHost() || (isHostOrMod() && resource.data.uid == request.auth.uid);
+
+        match /chunks/{c} {
+          allow read: if isHostOrMod();
+          allow create: if isHostOrMod() && request.resource.data.keys().hasOnly(['i', 'd'])
+            && request.resource.data.d is string && request.resource.data.d.size() <= 960000;
+          allow delete: if isHostOrMod();
+        }
+      }
+
       // Perintah moderator ke HP host: hanya host dan moderatornya yang bisa membaca & mengirim
       match /commands/{cmd} {
         allow read: if isHostOrMod();

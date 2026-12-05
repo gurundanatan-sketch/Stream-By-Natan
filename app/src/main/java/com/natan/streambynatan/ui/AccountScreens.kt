@@ -610,6 +610,62 @@ fun ModeratorPanel(activity: MainActivity, hostUid: String, onBack: () -> Unit) 
                 if (whisper.isNotBlank()) { Graph.social.sendCommand(roomId, "whisper", mapOf("text" to whisper)); whisper = ""; activity.message.value = "Bisikan terkirim." }
             }
         }
+        // overlay & gambar untuk siaran host
+        @Suppress("UNCHECKED_CAST") val overlays = (room["overlays"] as? List<Map<String, Any?>>).orEmpty()
+        GlassCard {
+            SectionTitle("Overlay & gambar untuk host")
+            if (overlays.isEmpty()) Text("Host belum menyimpan overlay atau gambar tema. Host menambahkannya di Sempurnakan, Overlay, atau Pengaturan, Tema.", color = Neon.Muted)
+            else Text("Ketuk untuk menampilkan di siaran host. Ketuk Tutup untuk menyembunyikan.", color = Neon.Muted)
+            overlays.forEach { o ->
+                val id = o["id"] as? String ?: return@forEach
+                val name = o["name"] as? String ?: "Overlay"
+                val showing = o["showing"] == true
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GhostButton((if (showing) "Sedang tampil: " else "Tampilkan ") + name, Modifier.weight(1f), Icons.Filled.Image) {
+                        Graph.social.sendCommand(roomId, "overlay_show", mapOf("id" to id)); activity.message.value = "$name ditampilkan."
+                    }
+                    if (!name.startsWith("Tema:")) GhostButton("Tutup $name", Modifier.weight(1f), Icons.Filled.HideImage) {
+                        Graph.social.sendCommand(roomId, "overlay_hide", mapOf("id" to id)); activity.message.value = "$name ditutup."
+                    }
+                }
+            }
+            if (overlays.isNotEmpty()) GhostButton("Tutup semua overlay", icon = Icons.Filled.Close) {
+                Graph.social.sendCommand(roomId, "overlay_hide"); activity.message.value = "Semua overlay ditutup."
+            }
+        }
+        // gambar & video dari galeri moderator sendiri
+        val modScope = rememberCoroutineScope()
+        var sending by remember { mutableStateOf("") }
+        var imgSize by remember { mutableStateOf("medium") }
+        var imgPos by remember { mutableStateOf("top_right") }
+        var vidMode by remember { mutableStateOf("full_sound") }
+        fun sendMedia(type: String, size: String, pos: String) {
+            if (sending.isNotBlank()) { activity.message.value = "Tunggu, masih mengirim."; return }
+            activity.pick(arrayOf(if (type == "image") "image/*" else "video/*")) { u ->
+                val name = displayNameOf(activity, u).ifBlank { if (type == "image") "Gambar" else "Video" }
+                sending = "Menyiapkan $name…"
+                activity.message.value = sending
+                modScope.launch {
+                    runCatching {
+                        val id = com.natan.streambynatan.core.ModMedia.send(activity, roomId, u, type, name) { p -> sending = p; activity.message.value = p }
+                        Graph.social.sendCommand(roomId, "media_show", mapOf("id" to id, "size" to size, "position" to pos))
+                    }.onSuccess { activity.message.value = "$name terkirim dan ditampilkan di siaran host." }
+                        .onFailure { activity.message.value = it.message ?: "Gagal mengirim." }
+                    sending = ""
+                }
+            }
+        }
+        GlassCard {
+            SectionTitle("Kirim dari galerimu")
+            Text("Gambar atau video dari HP-mu tampil di siaran host. Video maksimal 20 MB (sekitar 1 menit).", color = Neon.Muted)
+            if (sending.isNotBlank()) Text(sending, color = Neon.Cyan, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            ChoiceRow("Ukuran gambar", listOf("full" to "Layar penuh", "medium" to "Sedang", "small" to "Kecil"), imgSize) { imgSize = it }
+            if (imgSize != "full") ChoiceRow("Letak", listOf("top_right" to "Kanan atas", "top_left" to "Kiri atas", "bottom_right" to "Kanan bawah", "bottom_left" to "Kiri bawah", "center" to "Tengah"), imgPos) { imgPos = it }
+            GhostButton("Pilih gambar dari galeri & tampilkan", icon = Icons.Filled.AddPhotoAlternate) { sendMedia("image", imgSize, imgPos) }
+            ChoiceRow("Cara putar video", listOf("full_sound" to "Layar penuh dengan suara", "medium" to "Kecil di pojok tanpa suara"), vidMode) { vidMode = it }
+            GhostButton("Pilih video dari galeri & putar", icon = Icons.Filled.VideoLibrary) { sendMedia("video", vidMode, imgPos) }
+            GhostButton("Hentikan video di siaran host", icon = Icons.Filled.Stop) { Graph.social.sendCommand(roomId, "media_stop"); activity.message.value = "Video dihentikan." }
+        }
         // operator jarak jauh
         var isOperator by remember { mutableStateOf(false) }
         LaunchedEffect(hostUid) { isOperator = Graph.social.amOperatorOf(hostUid) }

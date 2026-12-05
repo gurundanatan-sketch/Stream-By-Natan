@@ -17,7 +17,7 @@ import kotlin.math.sqrt
  * Ada jeda singkat supaya layar tidak berkedip saat orang berhenti sebentar.
  */
 class StageCompositor(private val width: Int = 720, private val height: Int = 1280) {
-    private data class Person(val id: String, val name: String, val frame: Bitmap?, val speaking: Boolean, val micOn: Boolean, val screen: Boolean)
+    private data class Person(val id: String, val name: String, val frame: Bitmap?, val speaking: Boolean, val micOn: Boolean, val screen: Boolean, val moderator: Boolean = false)
 
     @Volatile var hostName = "Host"
     @Volatile var hostLevel = 0f
@@ -40,10 +40,12 @@ class StageCompositor(private val width: Int = 720, private val height: Int = 12
         val people = buildList {
             add(Person("host", hostName, hostFrame, now - hostSpokeAt < 700 && hostMicOn, hostMicOn, false))
             guests.filter { it.status == "onstage" && !it.backstage }.forEach {
-                add(Person(it.id, it.name, it.frame, now - it.lastSpokeAt < 700 && it.micOn, it.micOn, it.sharingScreen))
+                add(Person(it.id, it.name, it.frame, now - it.lastSpokeAt < 700 && it.micOn, it.micOn, it.sharingScreen, it.isModerator))
             }
         }
-        val speaking = people.filter { it.speaking }
+        // moderator yang bicara tidak diperbesar (tetap sama besar), supaya beda dengan tamu biasa
+        val noZoomMods = com.natan.streambynatan.core.Graph.settings.current.features.moderatorNoZoom
+        val speaking = people.filter { it.speaking && !(noZoomMods && it.moderator) }
         val wanted: String? = when {
             people.size == 1 -> "host"
             speaking.size == 1 -> speaking.first().id
@@ -93,7 +95,7 @@ class StageCompositor(private val width: Int = 720, private val height: Int = 12
         }
         if (showLabel) {
             label.textSize = max(22f, sqrt(r.width() * r.height()) * 0.045f)
-            val text = p.name + if (!p.micOn) "  (mic mati)" else ""
+            val text = p.name + (if (p.moderator) " · Moderator" else "") + if (!p.micOn) "  (mic mati)" else ""
             val tw = label.measureText(text)
             paint.color = 0xAA000000.toInt()
             c.drawRoundRect(RectF(r.left + 12, r.bottom - label.textSize * 1.8f, r.left + 36 + tw, r.bottom - 12), 14f, 14f, paint)

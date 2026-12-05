@@ -586,6 +586,7 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
         }
         if (final && extras.onSpeech(text, final)) return
         if (final && f.voiceCommands && handleCommand(text)) return
+        if (wentLive && f.pdfReader) runCatching { showcase.pdfReader.onHostSpeech(final) }
         if (f.notesWhisper) followScript(text, final)
         if (muted) return
         if (f.verseFromScript) verseFromScript(text)
@@ -755,7 +756,29 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
         fun ok(msg: String) = g.tts.whisper(msg)
         when (action) {
             "next_question" -> nextQuestion()
-            "repeat_question" -> repeatQuestion()
+            "repeat_question" -> {
+                // sedang membaca PDF: "ulangi" mengulang kalimat PDF, "ulangi dari …" dari kata itu
+                val reader = runCatching { showcase.pdfReader }.getOrNull()
+                if (reader != null && reader.active && currentQuestion == null) { if (rest.startsWith("dari ")) reader.repeatFrom(rest) else reader.repeat() }
+                else repeatQuestion()
+            }
+            // ---------------- pembaca PDF
+            "pdf_read" -> showcase.pdfReader.startPage()
+            "pdf_repeat" -> showcase.pdfReader.repeat()
+            "pdf_back" -> showcase.pdfReader.back(1)
+            "pdf_back2" -> showcase.pdfReader.back(2)
+            "pdf_back3" -> showcase.pdfReader.back(3)
+            "pdf_back5" -> showcase.pdfReader.back(5)
+            "pdf_next" -> showcase.pdfReader.next()
+            "pdf_paragraph" -> showcase.pdfReader.repeatParagraph()
+            "pdf_from" -> showcase.pdfReader.repeatFrom(rest)
+            "pdf_top" -> showcase.pdfReader.fromTop()
+            "pdf_pause" -> showcase.pdfReader.pause()
+            "pdf_resume" -> showcase.pdfReader.resume()
+            "pdf_stop" -> showcase.pdfReader.stop()
+            "pdf_slower" -> showcase.pdfReader.changeRate(-0.1f)
+            "pdf_faster" -> showcase.pdfReader.changeRate(0.1f)
+            "pdf_where" -> showcase.pdfReader.where()
             "hold_question" -> toggleHold()
             "skip_question" -> skipQuestion()
             "finish_question" -> finishQuestion()

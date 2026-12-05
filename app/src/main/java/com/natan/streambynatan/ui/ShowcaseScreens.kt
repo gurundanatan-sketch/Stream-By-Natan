@@ -122,6 +122,8 @@ fun ShowcaseLiveTools(activity: MainActivity, engine: LiveEngine?) {
         s.presentation.autoSeconds.toString()) { v -> Graph.settings.update { it.copy(presentation = it.presentation.copy(autoSeconds = v.toInt())) } }
     Text("Perintah suara: halaman berikutnya, halaman sebelumnya, ke halaman 5, halaman pertama, halaman terakhir, geser ke bawah, halaman berapa, tutup presentasi.", color = Neon.Muted)
 
+    if (presOn) PdfReadControls(sc.pdfReader)
+
     SectionTitle("Sponsor")
     GhostButton("Jeda sponsor sekarang", icon = Icons.Filled.Campaign) { sc.sponsorBreak() }
     GhostButton("Buat thumbnail YouTube baru dari kamera", icon = Icons.Filled.Image) { sc.thumbnailNow() }
@@ -377,8 +379,49 @@ fun MediaPage(activity: MainActivity, s: AppSettings, up: UpS) {
         GhostButton("Pilih file PDF", icon = Icons.Filled.PictureAsPdf) {
             activity.pick(arrayOf("application/pdf")) { u -> val n = displayNameOf(activity, u); up { it.copy(presentation = it.presentation.copy(uri = u.toString(), name = n)) }; activity.message.value = "PDF $n dipilih." }
         }
+        SectionTitle("Bacakan PDF ke headset")
+        SwitchRow("Pembaca PDF", s.features.pdfReader, "Tulisan halaman dibacakan pelan ke headsetmu, penonton tidak mendengar") { b -> up { it.copy(features = it.features.copy(pdfReader = b)) } }
+        ChoiceRow("Kecepatan baca", listOf("0.6" to "Sangat pelan", "0.7" to "Pelan", "0.8" to "Agak pelan", "0.9" to "Sedang", "1.0" to "Normal"),
+            String.format(java.util.Locale.US, "%.1f", s.presentation.readRate)) { v -> up { it.copy(presentation = it.presentation.copy(readRate = v.toFloat())) } }
+        ChoiceRow("Cara membaca", listOf("follow" to "Ikuti aku: tunggu aku selesai mengucapkan", "continuous" to "Terus membaca dengan jeda"), s.presentation.readMode) { v -> up { it.copy(presentation = it.presentation.copy(readMode = v)) } }
+        if (s.presentation.readMode == "continuous") ChoiceRow("Jeda antar kalimat", listOf("1.0" to "1 detik", "1.5" to "1,5 detik", "2.5" to "2,5 detik", "4.0" to "4 detik"),
+            String.format(java.util.Locale.US, "%.1f", s.presentation.readGapSec)) { v -> up { it.copy(presentation = it.presentation.copy(readGapSec = v.toFloat())) } }
         SwitchRow("Wajahmu kecil di pojok", s.presentation.hostPip, "Berlaku saat ganti latar, ikut wajah, atau tamu menyala") { b -> up { it.copy(presentation = it.presentation.copy(hostPip = b)) } }
         ChoiceRow("Ganti halaman otomatis", listOf("0" to "Tidak", "10" to "Tiap 10 detik", "20" to "Tiap 20 detik", "30" to "Tiap 30 detik", "60" to "Tiap 1 menit"),
             s.presentation.autoSeconds.toString()) { v -> up { it.copy(presentation = it.presentation.copy(autoSeconds = v.toInt())) } }
     }
+}
+
+
+/** Tombol pembaca PDF (selama presentasi). */
+@Composable
+private fun PdfReadControls(reader: com.natan.streambynatan.features.PdfReader) {
+    val s by Graph.settings.state.collectAsState()
+    if (!s.features.pdfReader) return
+    var reading by remember { mutableStateOf(reader.active) }
+    var pos by remember { mutableStateOf("") }
+    var paused by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { while (true) { reading = reader.active; paused = reader.paused; pos = if (reader.active && reader.total > 0) "Kalimat ${reader.index + 1} dari ${reader.total}" else ""; delay(700) } }
+    SectionTitle("Bacakan ke headsetku")
+    Text("Tulisan halaman dibacakan pelan ke headsetmu saja. " + if (s.presentation.readMode == "follow") "Setelah satu kalimat, aplikasi menunggu kamu selesai mengucapkannya." else "Kalimat dibacakan terus dengan jeda.", color = Neon.Muted)
+    if (pos.isNotBlank()) Text(pos)
+    if (!reading) NeonButton("Bacakan halaman ini", Modifier.heightIn(min = 56.dp), icon = Icons.Filled.RecordVoiceOver) { reader.startPage() }
+    else {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ActionTile("Ulangi kalimat", Icons.Filled.Replay, Modifier.weight(1f)) { reader.repeat() }
+            ActionTile("Kalimat sebelumnya", Icons.Filled.SkipPrevious, Modifier.weight(1f)) { reader.back(1) }
+            ActionTile("Kalimat berikutnya", Icons.Filled.SkipNext, Modifier.weight(1f)) { reader.next() }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ActionTile("Ulangi paragraf", Icons.Filled.Subject, Modifier.weight(1f)) { reader.repeatParagraph() }
+            ActionTile("Dari awal halaman", Icons.Filled.VerticalAlignTop, Modifier.weight(1f)) { reader.fromTop() }
+            ActionTile(if (paused) "Lanjut baca" else "Jeda baca", if (paused) Icons.Filled.PlayArrow else Icons.Filled.Pause, Modifier.weight(1f)) { if (reader.paused) reader.resume() else reader.pause(); paused = reader.paused }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            GhostButton("Lebih pelan", Modifier.weight(1f), Icons.Filled.Remove) { reader.changeRate(-0.1f) }
+            GhostButton("Lebih cepat", Modifier.weight(1f), Icons.Filled.Add) { reader.changeRate(0.1f) }
+        }
+        GhostButton("Berhenti membaca", icon = Icons.Filled.Stop) { reader.stop() }
+    }
+    Text("Perintah suara: bacakan halaman, ulangi (kalimat ini), kalimat sebelumnya, mundur dua kalimat, ulangi paragraf, ulangi dari lalu kata-katanya, ulangi dari awal, kalimat berikutnya, jeda baca, lanjut baca, baca lebih pelan, berhenti baca.", color = Neon.Muted)
 }

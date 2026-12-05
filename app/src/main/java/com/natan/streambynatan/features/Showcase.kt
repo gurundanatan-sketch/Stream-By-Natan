@@ -39,6 +39,8 @@ class Showcase(private val context: Context, private val engine: LiveEngine, pri
     private val stage get() = host.stage
     private val main = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    /** Pembaca PDF ke headset host. */
+    val pdfReader by lazy { PdfReader(presentation) }
     val presentation by lazy { Presentation(context, stage).also { it.hostFrame = { engine.hostPreview() } } }
 
     fun start() {
@@ -54,6 +56,7 @@ class Showcase(private val context: Context, private val engine: LiveEngine, pri
 
     fun stop() {
         stopVideo(silent = true)
+        runCatching { pdfReader.clear() }
         presentation.close(silent = true)
         CountdownSound.stop()
         scope.cancel()
@@ -321,13 +324,14 @@ class Showcase(private val context: Context, private val engine: LiveEngine, pri
 
     // ================================================================ presentasi
     fun openPresentation(uri: Uri, name: String) {
+        runCatching { pdfReader.clear() }
         stinger {
             presentation.open(uri, name)?.let { g.tts.whisper(it) } ?: runCatching { brain.insight.chapter("Presentasi: $name") }
             g.settings.update { it.copy(presentation = it.presentation.copy(uri = uri.toString(), name = name)) }
         }
     }
 
-    fun closePresentation() { if (presentation.active) stinger { presentation.close() } else g.tts.whisper("Tidak ada presentasi.") }
+    fun closePresentation() { runCatching { pdfReader.clear() }; if (presentation.active) stinger { presentation.close() } else g.tts.whisper("Tidak ada presentasi.") }
 
     // ================================================================ thumbnail otomatis
     private suspend fun autoThumbnail() {

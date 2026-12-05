@@ -8,6 +8,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -112,6 +115,28 @@ fun GuestJoinScreen(activity: MainActivity, invite: GuestInvite, onClose: () -> 
 
     val active = ui.phase == GuestClient.Phase.WAITING || ui.phase == GuestClient.Phase.CONNECTING || ui.phase == GuestClient.Phase.ONSTAGE
     fun close() { gc.reset(); onClose() }
+
+    // Moderator yang ikut tampil sebagai tamu: panel moderator bisa dibuka tanpa keluar dari siaran
+    var modHost by remember { mutableStateOf<String?>(null) }
+    var showMod by remember { mutableStateOf(false) }
+    LaunchedEffect(invite.room) {
+        if (!isCamera && Graph.firebase.uid != null) modHost = runCatching { Graph.social.hostsIModerate().firstOrNull { it.room == invite.room }?.uid }.getOrNull()
+    }
+    if (showMod && modHost != null) {
+        BackHandler { showMod = false }
+        Column(Modifier.fillMaxSize()) {
+            GlassCard(Modifier.padding(horizontal = 16.dp)) {
+                Text(if (ui.phase == GuestClient.Phase.ONSTAGE) "Kamu tetap tampil di siaran. Mikrofon ${if (ui.micOn) "menyala" else "mati"}." else ui.status, color = Neon.Cyan)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GhostButton("Kembali ke layar tamu", Modifier.weight(1f), Icons.Filled.ArrowBack) { showMod = false }
+                    GhostButton(if (ui.micOn) "Matikan mikrofonku" else "Nyalakan mikrofonku", Modifier.weight(1f), if (ui.micOn) Icons.Filled.MicOff else Icons.Filled.Mic) { gc.setMic(!ui.micOn) }
+                }
+            }
+            Box(Modifier.weight(1f)) { ModeratorPanel(activity, modHost!!) { showMod = false } }
+        }
+        return
+    }
+
     BackHandler { if (active) gc.leave() else close() }
 
     ScreenColumn {
@@ -157,6 +182,13 @@ fun GuestJoinScreen(activity: MainActivity, invite: GuestInvite, onClose: () -> 
                 if (ui.phase == GuestClient.Phase.WAITING && ui.queueSize > 0) {
                     Text("Antrean ke-${ui.queuePos} dari ${ui.queueSize}", color = Neon.Muted)
                 }
+            }
+        }
+        if (modHost != null && active) {
+            GlassCard {
+                Text("Kamu moderator di siaran ini.", style = MaterialTheme.typography.titleMedium)
+                Text("Buka panel moderator untuk mengatur tamu, pertanyaan, bisikan, dan overlay gambar host. Kamu tetap tampil dan tetap bisa ngobrol.", color = Neon.Muted)
+                NeonButton("Buka panel moderator", icon = Icons.Filled.SupervisorAccount) { showMod = true }
             }
         }
 

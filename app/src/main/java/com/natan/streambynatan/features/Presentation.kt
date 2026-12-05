@@ -65,7 +65,26 @@ class Presentation(private val context: Context, private val stage: StageView) {
         }
     }
 
+    /** Gambar halaman beresolusi tinggi untuk dibaca tulisannya (pembaca PDF). */
+    @Synchronized fun renderForReading(index: Int = page): Bitmap? {
+        val r = renderer ?: return null
+        return runCatching {
+            val p = r.openPage(index.coerceIn(0, pageCount - 1))
+            val w = 1800
+            val h = (w.toFloat() * p.height / max(1, p.width)).toInt().coerceIn(300, 6000)
+            val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            bmp.eraseColor(Color.WHITE)
+            p.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+            p.close()
+            bmp
+        }.getOrNull()
+    }
+
+    /** Dipanggil setiap kali halaman berganti (untuk pembaca PDF). */
+    var onPageChanged: ((Int) -> Unit)? = null
+
     private fun announce() {
+        onPageChanged?.invoke(page)
         Graph.tts.whisper("Halaman ${page + 1} dari $pageCount.")
         com.natan.streambynatan.live.LiveBus.announce("Halaman ${page + 1} dari $pageCount")
     }

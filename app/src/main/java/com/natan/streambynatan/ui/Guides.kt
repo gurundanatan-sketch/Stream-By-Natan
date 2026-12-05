@@ -134,6 +134,10 @@ object Guides {
             "Cara moderator bekerja" to "Saat kamu live dan ruang tamu terbuka, moderator membuka menu Akun, Panel moderator, lalu memilih namamu. Panel moderator berisi Antrean pertanyaan, daftar Tamu, dan Penonton.",
             "Mencabut" to "Menu Akun, Moderator, lalu tekan Cabut status moderator di samping namanya.",
             "Bisikan untuk host" to "Di panel moderator ada kolom Bisikan untuk host. Pesan yang dikirim dibacakan pelan di headset host, misalnya suaranya agak pelan. Penonton tidak mendengar.",
+            "Overlay & gambar" to "Di panel moderator ada bagian Overlay & gambar untuk host. Moderator bisa menampilkan atau menutup overlay dan gambar tema yang sudah kamu simpan, langsung ke siaranmu.",
+            "Kirim dari galeri moderator" to "Di panel moderator, bagian Kirim dari galerimu: moderator memilih gambar atau video (maksimal 20 MB) dari HP-nya, lalu langsung tampil di siaranmu. Gambar bisa layar penuh atau di pojok. Video bisa layar penuh dengan suara, atau kecil di pojok tanpa suara.",
+            "Moderator tidak diperbesar" to "Moderator yang tampil tidak diperbesar otomatis saat bicara (tamu biasa diperbesar), dan namanya diberi tanda Moderator. Bisa diubah di Pengaturan, Fitur.",
+            "Moderator ikut tampil" to "Moderator boleh masuk lewat link undangan tamu supaya terlihat dan bisa ngobrol. Di layar tamu muncul tombol Buka panel moderator: dia tetap tampil di siaran sambil mengatur tamu, pertanyaan, bisikan, dan overlay. Tombol Kembali ke layar tamu untuk kembali.",
             "Hak operator jarak jauh" to "Menu Akun, Moderator, lalu nyalakan Hak operator jarak jauh di samping nama moderator atau anggota tim. Orang itu bisa mengendalikan siaranmu dari HP-nya: tampilkan atau tutup komentar, kode QR, jeda layar, musik, kamera kecil, lewati hitung mundur, dan perintah lain yang diketik seperti perintah suara, misalnya pindah ke kamera panggung atau musik 30 persen. Kamu tetap bisa mengambil alih kapan saja.",
         )),
         Guide("guest_costream", "Tamu ikut menyiarkan ke channelnya", "Moderator", listOf(
@@ -166,6 +170,13 @@ object Guides {
             "Membuat" to "Saat live, atur tampilan seperti yang kamu mau, lalu buka Alat, isi nama adegan, dan tekan Simpan keadaan sekarang jadi adegan. Bisa juga lewat suara: simpan adegan ngobrol.",
             "Memakai" to "Ucapkan adegan lalu namanya, misalnya adegan ngobrol. Atau buka Alat, lalu tekan Pakai adegan.",
             "Ikut susunan acara" to "Di Pengaturan, Adegan, video & presentasi, pilih adegan untuk setiap acara di susunan acara. Saat kamu berkata acara berikutnya, adegannya ikut berganti.",
+        )),
+        Guide("pdf_reader", "PDF dibacakan ke headset", "Alat", listOf(
+            "Fungsi" to "Saat presentasi PDF terbuka, tulisan halamannya dibacakan pelan ke headsetmu, penonton tidak mendengar. Cocok untuk membaca isi PDF ke penonton dengan mengikuti suara itu. PDF hasil scan juga bisa dibaca.",
+            "Mulai" to "Ucapkan bacakan halaman, atau tekan Bacakan halaman ini di menu Alat, bagian Presentasi PDF.",
+            "Ikuti aku" to "Cara membaca bawaan: satu kalimat dibacakan, lalu aplikasi menunggu kamu selesai mengucapkannya, baru kalimat berikutnya. Bisa diganti ke Terus membaca dengan jeda di Pengaturan, Adegan, video & presentasi.",
+            "Mengulang dari bagian yang kamu mau" to "Ulangi atau ulangi kalimat: kalimat ini lagi. Kalimat sebelumnya, mundur dua kalimat, mundur tiga kalimat. Ulangi paragraf: dari awal paragraf ini. Ulangi dari lalu beberapa kata, misalnya ulangi dari kasih itu sabar: mulai dari kalimat yang memuat kata itu. Ulangi dari awal: dari awal halaman.",
+            "Lainnya" to "Kalimat berikutnya, jeda baca, lanjut baca, baca lebih pelan, baca lebih cepat, kalimat berapa, berhenti baca. Saat halaman berganti, pembacaan otomatis pindah ke halaman baru.",
         )),
         Guide("videos", "Memutar video saat live", "Alat", listOf(
             "Daftar video" to "Pengaturan, Adegan, video & presentasi, lalu Tambah video dari galeri. Beri nama yang mudah diucapkan.",

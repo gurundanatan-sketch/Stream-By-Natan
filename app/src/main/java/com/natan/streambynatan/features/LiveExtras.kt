@@ -88,6 +88,8 @@ class LiveExtras(private val context: Context, private val engine: LiveEngine, p
 
     fun stop() {
         if (s.features.practiceReport && engine.practice) practiceReport()
+        modMedia.clear()
+        com.natan.streambynatan.core.ModMedia.clearCache(context)
         g.guests.onWaiting = null
         g.guests.onGuestMessage = null
         g.guests.onCommand = null
@@ -300,6 +302,30 @@ class LiveExtras(private val context: Context, private val engine: LiveEngine, p
     }
 
     // ================================================================ moderator
+    /** Gambar & video kiriman moderator (disimpan sementara selama live). */
+    private val modMedia = ConcurrentHashMap<String, com.natan.streambynatan.core.ModMedia.Item>()
+    private val modSize = ConcurrentHashMap<String, String>()
+    private val modPos = ConcurrentHashMap<String, String>()
+
+    private fun showModMedia(item: com.natan.streambynatan.core.ModMedia.Item, size: String, pos: String) {
+        modSize[item.id] = size; modPos[item.id] = pos
+        val uri = Uri.fromFile(item.file)
+        if (item.type == "video" && size == "full_sound") {
+            // layar penuh dengan suara, lalu kembali ke kamera
+            brain.showcase.playVideo(com.natan.streambynatan.data.PlayVideo("mod_" + item.id, item.name, uri.toString()))
+            return
+        }
+        val ovSize = if (size == "full_sound") "full" else size
+        val stageId = if (ovSize == "full") "full_ov_mod_${item.id}" else "ov_mod_${item.id}"
+        scope.launch {
+            val shown: StageView.Item? = withContext(Dispatchers.IO) {
+                if (item.type == "video") VideoOverlayItem.load(context, uri).takeIf { it.isNotEmpty() }?.let { VideoOverlayItem(it, ovSize, pos) }
+                else loadBitmap(uri.toString())?.let { ImageItem(it, ovSize, pos) }
+            }
+            if (shown == null) g.tts.whisper("Kiriman moderator tidak bisa dibuka.") else stage.show(stageId, shown)
+        }
+    }
+
     private fun onModeratorCommand(type: String, data: Map<String, Any?>) {
         val by = data["by"] as? String ?: "Moderator"
         when (type) {
@@ -308,6 +334,43 @@ class LiveExtras(private val context: Context, private val engine: LiveEngine, p
             "skip_question" -> { brain.skipQuestion(); cue("moderator", "$by melewati pertanyaan") }
             "hold_question" -> brain.toggleHold()
             "admit_next" -> g.guests.admitNext(1)
+            // gambar / video dari galeri moderator
+            "media_show" -> {
+                val id = data["id"] as? String ?: return
+                val size = (data["size"] as? String)?.takeIf { it in listOf("full", "medium", "small", "full_sound") } ?: "medium"
+                val pos = (data["position"] as? String)?.takeIf { it in listOf("top_right", "top_left", "bottom_right", "bottom_left", "center") } ?: "top_right"
+                scope.launch {
+                    val item = modMedia[id] ?: runCatching { com.natan.streambynatan.core.ModMedia.fetch(context, g.guests.roomId, id) }
+                        .onFailure { LiveBus.feed("Media dari $by gagal diambil: ${it.message?.take(60)}") }.getOrNull() ?: return@launch
+                    modMedia[id] = item
+                    showModMedia(item, size, pos)
+                    cue("moderator", "$by menampilkan ${item.name}")
+                }
+            }
+            "media_stop" -> { brain.showcase.stopVideo(); cue("moderator", "$by menghentikan video") }
+            // overlay & gambar dari moderator (overlay tersimpan dan gambar tema milik host)
+            "overlay_show" -> {
+                val id = data["id"] as? String ?: return
+                if (id.startsWith("mod_")) { modMedia[id.removePrefix("mod_")]?.let { showModMedia(it, modSize[it.id] ?: "medium", modPos[it.id] ?: "top_right"); cue("moderator", "$by menampilkan ${it.name}") }; return }
+                s.overlays.firstOrNull { it.id == id }?.let { ov ->
+                    val stageId = if (ov.size == "full") "full_ov_${ov.id}" else "ov_${ov.id}"
+                    if (!stage.isShowing(stageId)) showOverlay(ov)
+                    cue("moderator", "$by menampilkan ${ov.name}")
+                    return
+                }
+                s.themes.firstOrNull { it.id == id }?.let { t -> showTheme(t); cue("moderator", "$by menampilkan ${t.title}") }
+            }
+            "overlay_hide" -> {
+                val id = data["id"] as? String
+                if (id.isNullOrBlank()) {
+                    stage.showingIds().filter { it.startsWith("ov_") || it.startsWith("full_ov_") || it == "full_theme" }.forEach { stage.hide(it) }
+                    cue("moderator", "$by menutup semua overlay")
+                } else {
+                    val sid = if (id.startsWith("mod_")) "mod_" + id.removePrefix("mod_") else id
+                    stage.hide("ov_$sid"); stage.hide("full_ov_$sid")
+                    cue("moderator", "$by menutup overlay")
+                }
+            }
             "note" -> (data["text"] as? String)?.let { cue("moderator", "Pesan $by: $it") }
             // bisikan dari tim / moderator: hanya terdengar di headset host
             "whisper" -> (data["text"] as? String)?.take(200)?.let { t ->
@@ -337,6 +400,11 @@ class LiveExtras(private val context: Context, private val engine: LiveEngine, p
             "questions" to brain.questions.take(20).map { "${it.name}: ${it.text}" },
             "currentQuestion" to (brain.currentQuestion?.let { "${it.name}: ${it.text}" } ?: ""),
             "commenters" to synchronized(brain.recentCommenters) { brain.recentCommenters.take(20) },
+            // daftar overlay & gambar tema host, supaya moderator bisa menampilkannya dari HP-nya
+            "overlays" to (modMedia.values.filter { it.type == "image" || modSize[it.id] != "full_sound" }.map { mapOf("id" to "mod_${it.id}", "name" to "Dari moderator: ${it.name}",
+                "showing" to (stage.isShowing("ov_mod_${it.id}") || stage.isShowing("full_ov_mod_${it.id}"))) } +
+                s.overlays.take(30).map { mapOf("id" to it.id, "name" to it.name, "showing" to (stage.isShowing("ov_${it.id}") || stage.isShowing("full_ov_${it.id}"))) } +
+                s.themes.take(30).map { mapOf("id" to it.id, "name" to "Tema: ${it.title}", "showing" to false) }),
             "updatedAt" to System.currentTimeMillis(),
         ))
     }

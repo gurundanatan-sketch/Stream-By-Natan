@@ -290,6 +290,8 @@ private val featureLabels: List<Triple<String, String, (FeatureToggles) -> Boole
     Triple("sponsorLogos", "Logo sponsor bergantian", { it.sponsorLogos }),
     Triple("viewerCount", "Jumlah penonton di layar", { it.viewerCount }),
     Triple("waveform", "Gelombang suara di mode suara saja", { it.waveform }),
+    Triple("moderatorNoZoom", "Moderator tidak diperbesar saat bicara", { it.moderatorNoZoom }),
+    Triple("pdfReader", "Bacakan PDF ke headset", { it.pdfReader }),
 )
 
 /** Mengubah satu saklar berdasarkan nama (lewat JSON supaya ringkas). */
@@ -485,6 +487,11 @@ internal val actionLabels = mapOf(
     "show_product" to "Tampilkan kartu produk (sebutkan nama/kode)", "hide_product" to "Tutup kartu produk", "read_orders" to "Bacakan pesanan",
     "new_viewer_summary" to "Ringkasan untuk penonton baru", "mood_report" to "Laporan suasana live", "highlight" to "Tandai momen sorotan",
     "chapter" to "Bab YouTube baru (sebutkan judul)", "poll_results" to "Hasil polling", "resume_live" to "Lanjutkan live setelah internet kembali",
+    "pdf_read" to "Bacakan halaman PDF ke headset", "pdf_repeat" to "Ulangi kalimat PDF", "pdf_back" to "Kalimat PDF sebelumnya",
+    "pdf_back2" to "Mundur dua kalimat", "pdf_back3" to "Mundur tiga kalimat", "pdf_back5" to "Mundur lima kalimat",
+    "pdf_next" to "Kalimat PDF berikutnya", "pdf_paragraph" to "Ulangi paragraf PDF", "pdf_from" to "Ulangi dari kata yang disebut",
+    "pdf_top" to "Baca dari awal halaman", "pdf_pause" to "Jeda membaca PDF", "pdf_resume" to "Lanjut membaca PDF", "pdf_stop" to "Berhenti membaca PDF",
+    "pdf_slower" to "Baca PDF lebih pelan", "pdf_faster" to "Baca PDF lebih cepat", "pdf_where" to "Posisi kalimat PDF",
 )
 
 @Composable

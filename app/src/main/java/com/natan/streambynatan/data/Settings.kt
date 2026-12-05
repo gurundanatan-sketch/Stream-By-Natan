@@ -460,6 +460,10 @@ data class FeatureToggles(
     val mobileDataGuard: Boolean = true,
     val hqRecording: Boolean = false,
     val themeSuggest: Boolean = true,
+    /** Moderator yang tampil tidak diperbesar otomatis saat bicara (beda dengan tamu biasa). */
+    val moderatorNoZoom: Boolean = true,
+    /** Halaman PDF dibacakan ke headset host. */
+    val pdfReader: Boolean = true,
 )
 
 /** Paket brand: warna, logo, gaya huruf. Dipakai semua tampilan siaran supaya seragam seperti stasiun TV. */
@@ -550,6 +554,12 @@ data class PresentationConfig(
     val autoSeconds: Int = 0,
     /** Wajah host tampil kecil di pojok saat presentasi (bila kamera mendukung). */
     val hostPip: Boolean = true,
+    /** Kecepatan membaca PDF ke headset (1 = normal). */
+    val readRate: Float = 0.8f,
+    /** "follow" = tunggu kamu selesai mengucapkan kalimat, lalu lanjut; "continuous" = terus membaca dengan jeda. */
+    val readMode: String = "follow",
+    /** Jeda antar kalimat (detik) di mode terus membaca. */
+    val readGapSec: Float = 1.5f,
 )
 
 /** Hitung mundur acara besar di layar. */
