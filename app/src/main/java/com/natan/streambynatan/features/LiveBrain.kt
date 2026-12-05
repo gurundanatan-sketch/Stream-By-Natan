@@ -99,6 +99,11 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
     private var lyricIndex = 0
     private var startedAt = 0L
 
+    /** Penonton (Update 2C): bot, notifikasi, target, perayaan, kartu, produk. */
+    val audience: Audience by lazy { Audience(context, engine, this) }
+    /** Kecerdasan (Update 2C): suasana, ingatan penonton, sorotan, bab, pelatih bicara. */
+    val insight: Insight by lazy { Insight(context, engine, this) }
+
     /** Tampilan & brand (Update 2B): adegan, video, presentasi, sponsor, thumbnail otomatis. */
     val showcase: Showcase by lazy { Showcase(context, engine, this, host) }
 
@@ -164,6 +169,9 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
         scope.launch { timerLoop() }
         scope.launch { announcementLoop() }
         extras.start()
+        audience.start()
+        insight.start()
+        insight.onLive()
         if (!engine.practice) g.social.publishLive(true, liveLinks())
     }
 
@@ -199,6 +207,7 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
 
     fun stop() {
         if (wentLive) runCatching { extras.stop() }
+        if (wentLive) { runCatching { audience.stop() }; runCatching { insight.stop() } }
         if (!engine.practice && wentLive) g.social.publishLive(false, emptyMap())
         g.speech.removeListener(speechListener)
         g.speech.stop()
@@ -246,6 +255,7 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
     private suspend fun handle(e: LiveEvent) {
         val f = s.features
         if (e.userId.isNotBlank() && s.mutedViewers.any { it.equals(e.name, true) || it.equals(e.userId, true) }) return
+        if (wentLive && e !is LiveEvent.Comment) { runCatching { audience.onEvent(e) }; runCatching { insight.onEvent(e) } }
         when (e) {
             is LiveEvent.Comment -> onComment(e)
             is LiveEvent.Gift -> {
@@ -331,7 +341,9 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
         commentsBy.merge(e.name, 1, Int::plus)
         synchronized(recentCommenters) { recentCommenters.remove(e.name); recentCommenters.add(0, e.name); while (recentCommenters.size > 30) recentCommenters.removeAt(recentCommenters.size - 1) }
         LiveBus.feed("💬 ${e.platform.label} · ${e.name}: $text")
+        if (wentLive) runCatching { insight.onComment(e) }
         greet(e.platform, e.userId, e.name, fromComment = true)
+        if (wentLive && audience.onComment(e)) return
         if (extras.onComment(e)) return
 
         // polling
@@ -380,6 +392,7 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
         if (name.isBlank()) return
         val key = platform.name + ":" + userId.ifBlank { name }
         if (!seenThisLive.add(key)) return
+        if (wentLive) runCatching { insight.recall(key, name) }
         val prev = loyal[key]
         val visits = (prev?.visits ?: 0) + 1
         loyal[key] = LoyalViewer(key, name, visits, System.currentTimeMillis())
@@ -388,6 +401,7 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
             if (f.loyalGreeting) thank(TextTools.fill(s.templates.loyal, "nama" to name, "jumlah" to visits))
         } else if (fromComment) {
             LiveBus.stats { it.copy(newViewers = it.newViewers + 1) }
+            if (wentLive) runCatching { insight.onNewViewer() }
             if (f.newViewerGreeting) thank(TextTools.fill(s.templates.newViewer, "nama" to name))
         }
     }
@@ -493,6 +507,12 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
             "Terima kasih atas dukungannya!", s.faqCard, header = "Pendukung teratas"), 10_000)
     }
 
+    /** Hasil polling terakhir (untuk perintah "hasil polling"). */
+    @Volatile var lastPollResult = ""
+
+    /** Penonton paling sering hadir: (nama, jumlah kehadiran). */
+    fun loyalTop(n: Int): List<Pair<String, Int>> = loyal.values.sortedByDescending { it.visits }.take(n).map { it.name to it.visits }
+
     fun startPoll(question: String, options: List<String>) {
         val opts = options.filter { it.isNotBlank() }.take(6)
         if (opts.size < 2) return
@@ -510,7 +530,10 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
         val total = counts.sum()
         val lines = p.options.mapIndexed { i, o -> "${'A' + i}. $o: ${counts[i]} suara" }
         val win = counts.indices.maxByOrNull { counts[it] } ?: 0
-        thank(if (total == 0) "Polling selesai, belum ada suara." else "Hasil polling: ${p.options[win]} menang dengan ${counts[win]} dari $total suara.")
+        val result = if (total == 0) "Polling selesai, belum ada suara." else "Hasil polling: ${p.options[win]} menang dengan ${counts[win]} dari $total suara."
+        if (s.features.pollResultsPublic) thank(result)
+        if (s.features.pollResultsWhisper) g.tts.whisper("Hasil polling ${p.question}. " + lines.joinToString(". ") + ".")
+        lastPollResult = result + " " + lines.joinToString(". ")
         stage.show("full_poll", CardItem(lines.joinToString("\n"), "Total $total suara", s.faqCard, header = p.question), 10_000)
     }
 
@@ -556,6 +579,7 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
         // mikrofon mati: perintah suara tetap jalan, tapi tidak ada yang tampil/tercatat di siaran
         val muted = !LiveBus.stats.value.micOn
         if (f.subtitles && !muted) { stage.subtitle = text; main.removeCallbacks(clearSubtitle); main.postDelayed(clearSubtitle, if (final) 3500 else 5000) }
+        if (wentLive) runCatching { insight.onSpeech(text, final) }
         if (final && f.transcript && !muted) {
             val sec = (System.currentTimeMillis() - startedAt) / 1000
             transcript.append(String.format("[%02d:%02d] ", sec / 60, sec % 60)).append(text).append('\n')
@@ -658,7 +682,44 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
     /** Perintah dari operator jarak jauh (teks), dijalankan sama seperti perintah suara. */
     fun runTextCommand(text: String): Boolean { lastCmd = ""; return handleCommand(text) }
 
+    /** Kata penyambung untuk beberapa perintah dalam satu kalimat. */
+    private val joiners = Regex("\\s+(?:lalu|terus|kemudian|habis itu|setelah itu|sesudah itu|sekalian|sambil)\\s+")
+
     private fun handleCommand(text: String): Boolean {
+        if (s.features.multiCommand) {
+            val parts = text.split(joiners).map { it.trim() }.filter { it.isNotBlank() }
+            if (parts.size > 1) {
+                val volumeWords = listOf("persen", "kecilkan", "keraskan", "besarkan", "pelankan", "volume")
+                val found = parts.filter { p -> matchCommand(p) != null || volumeWords.any { p.lowercase().contains(it) } }
+                if (found.size >= 2) {
+                    found.forEachIndexed { i, p -> main.postDelayed({ lastCmd = ""; handleSingleCommand(p) }, i * 900L) }
+                    return true
+                }
+            }
+        }
+        return handleSingleCommand(text)
+    }
+
+    /** Perintah yang cocok dengan kalimat: (aksi, sisa kalimat), atau null. Dipakai juga oleh mode latihan. */
+    fun matchCommand(text: String): Pair<String, String>? = Companion.match(text, s.voiceCommands)
+
+    companion object {
+        fun match(text: String, commands: Map<String, List<String>>): Pair<String, String>? {
+            val spoken = TextTools.voiceNormalize(text)
+            if (spoken.isEmpty()) return null
+            var bestAction = ""; var bestEnd = -1; var bestLen = 0
+            for ((action, phrases) in commands) for (p in phrases) {
+                val words = TextTools.voiceNormalize(p)
+                if (words.size <= bestLen) continue
+                val end = TextTools.voiceFind(spoken, words)
+                if (end >= 0) { bestAction = action; bestEnd = end; bestLen = words.size }
+            }
+            if (bestAction.isEmpty()) return null
+            return bestAction to spoken.drop(bestEnd).joinToString(" ").trim()
+        }
+    }
+
+    private fun handleSingleCommand(text: String): Boolean {
         val spoken = TextTools.voiceNormalize(text)
         if (spoken.isEmpty()) return false
         // cari kalimat perintah yang paling panjang & cocok (supaya "lewati hitung mundur" tidak dianggap "lewati")
@@ -773,6 +834,20 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
             "pres_where" -> showcase.presentation.whereAmI()
             "pres_close" -> showcase.closePresentation()
             "thumbnail_now" -> showcase.thumbnailNow()
+            // ---------------- Update 2C
+            "celebrate" -> audience.celebrate(if (rest.isNotBlank()) "🎉 " + rest.replaceFirstChar { it.uppercase() } else "🎉 Terima kasih semuanya!")
+            "loyal_board" -> audience.showLoyalBoard()
+            "birthday" -> rest.removePrefix("untuk ").removePrefix("buat ").trim().takeIf { it.isNotBlank() }
+                ?.let { n -> audience.birthdayCard(n.split(' ').joinToString(" ") { w -> w.replaceFirstChar { c -> c.uppercase() } }) } ?: ok("Sebutkan namanya, misalnya: ucapkan ulang tahun untuk Budi.")
+            "show_product" -> audience.productFromSpeech(rest)
+            "hide_product" -> audience.hideProduct()
+            "read_orders" -> audience.readOrders()
+            "new_viewer_summary" -> insight.summaryForNewViewers()
+            "mood_report" -> insight.moodReport()
+            "highlight" -> { insight.highlight(rest.ifBlank { "Ditandai host" }); ok("Momen ditandai.") }
+            "chapter" -> { insight.chapter(rest.ifBlank { "Bagian baru" }.replaceFirstChar { it.uppercase() }); ok("Bab baru: ${rest.ifBlank { "bagian baru" }}.") }
+            "poll_results" -> ok(lastPollResult.ifBlank { "Belum ada hasil polling." })
+            "resume_live" -> main.post { if (!engine.resumeAfterDrop()) ok("Siaran tidak sedang dijeda karena internet.") }
             else -> ok("Perintah belum dikenal.")
         }
     }

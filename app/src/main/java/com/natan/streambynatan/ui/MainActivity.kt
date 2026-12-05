@@ -29,7 +29,14 @@ import com.natan.streambynatan.live.LiveService
 import com.natan.streambynatan.ui.theme.StreamTheme
 import kotlinx.coroutines.launch
 
-class MainActivity : ComponentActivity() {
+class MainActivity : androidx.fragment.app.FragmentActivity() {
+
+    /** Kunci Aplikasi: true = layar kunci tampil. */
+    val locked = mutableStateOf(false)
+    private var backgroundAt = 0L
+    /** Membuka pemilih file / izin Android sendiri tidak memicu kunci. */
+    private var externalUntil = 0L
+
 
     /** Status yang dibaca layar Compose. */
     val clipboardKey = mutableStateOf<String?>(null)
@@ -142,7 +149,9 @@ class MainActivity : ComponentActivity() {
         com.natan.streambynatan.features.I18n.apply(this, Graph.settings.current.language)
         if (Graph.settings.current.features.keepScreenOn) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         handleInvite(intent)
+        if (Graph.settings.current.appLock.enabled) locked.value = true
         if (guestInvite.value == null) askBasicPermissions()
+        window.decorView.postDelayed({ handleShortcut(intent) }, 800)
         setContent { StreamTheme { AppRoot(this) } }
         lifecycleScope.launch {
             youtubeConnected.value = YouTubeAuth.silentToken(this@MainActivity) != null
@@ -162,6 +171,83 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleInvite(intent)
+        handleShortcut(intent)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        backgroundAt = System.currentTimeMillis()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        val lock = Graph.settings.current.appLock
+        val now = System.currentTimeMillis()
+        // tidak dikunci saat live berjalan (supaya tidak mengganggu), atau saat kembali dari pemilih file
+        if (lock.enabled && backgroundAt > 0 && now - backgroundAt > lock.afterSeconds * 1000L && now > externalUntil && LiveService.engine == null) locked.value = true
+    }
+
+    /** Pintasan ikon aplikasi & pemberitahuan jadwal live: mulai siaga, live latihan, panduan, pengaturan. */
+    val shortcutPage = mutableStateOf<String?>(null)
+    private var pendingShortcut: Intent? = null
+
+    /** Dipanggil layar kunci setelah berhasil dibuka. */
+    fun unlocked() {
+        locked.value = false
+        backgroundAt = 0L
+        pendingShortcut?.let { pendingShortcut = null; handleShortcut(it) }
+    }
+
+    private fun handleShortcut(src: Intent?) {
+        val i = src ?: return
+        val action = i.action ?: return
+        if (action !in listOf(ACTION_START_LIVE, ACTION_PRACTICE, ACTION_GUIDES, ACTION_SETTINGS)) return
+        if (locked.value) { pendingShortcut = Intent(i); i.action = Intent.ACTION_MAIN; return }
+        when (action) {
+            ACTION_START_LIVE, ACTION_PRACTICE -> {
+                if (LiveService.engine != null) { message.value = "Live sudah berjalan."; return }
+                if (action == ACTION_START_LIVE && !Graph.settings.current.features.standbyStart) {
+                    message.value = "Mulai siaga sedang mati di Pengaturan. Buka tab Live lalu tekan Mulai live."; return
+                }
+                if (!basicPermissionsGranted()) { askBasicPermissions(); return }
+                startLive(LiveMode.CAMERA, action == ACTION_PRACTICE, true)
+            }
+            ACTION_GUIDES -> shortcutPage.value = "guides"
+            ACTION_SETTINGS -> shortcutPage.value = "settings"
+            else -> return
+        }
+        i.action = Intent.ACTION_MAIN
+    }
+
+    // ---------------------------------------------------------------- Simpan ke…
+    private var pendingSave: java.io.File? = null
+    private val saveVideo = registerForActivityResult(ActivityResultContracts.CreateDocument("video/mp4")) { uri -> finishSave(uri) }
+    private val saveText = registerForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri -> finishSave(uri) }
+
+    /** Memilih sendiri tempat menyimpan (Simpan ke…), tidak otomatis. */
+    fun saveAs(file: java.io.File) {
+        pendingSave = file
+        externalUntil = System.currentTimeMillis() + 5 * 60_000L
+        if (file.name.endsWith(".txt")) saveText.launch(file.name) else saveVideo.launch(file.name)
+    }
+
+    private fun finishSave(uri: Uri?) {
+        val f = pendingSave ?: return
+        pendingSave = null
+        if (uri == null) { message.value = "Batal menyimpan."; return }
+        lifecycleScope.launch {
+            val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { contentResolver.openOutputStream(uri)?.use { out -> f.inputStream().use { it.copyTo(out) } } != null }.getOrDefault(false)
+            }
+            message.value = if (ok) "Tersimpan." else "Gagal menyimpan."
+        }
+    }
+
+    companion object {
+        const val ACTION_START_LIVE = "com.natan.streambynatan.START_LIVE"
+        const val ACTION_PRACTICE = "com.natan.streambynatan.PRACTICE"
+        const val ACTION_GUIDES = "com.natan.streambynatan.GUIDES"
+        const val ACTION_SETTINGS = "com.natan.streambynatan.SETTINGS"
     }
 
     private fun handleInvite(i: Intent?) {
@@ -208,6 +294,7 @@ class MainActivity : ComponentActivity() {
             askBasicPermissions(); message.value = "Izinkan mikrofon dulu."; return
         }
         pendingMode = mode; pendingPractice = practice
+        externalUntil = System.currentTimeMillis() + 2 * 60_000L
         if (mode == LiveMode.SCREEN || withInternalAudio) {
             val mpm = getSystemService(MediaProjectionManager::class.java)
             projectionLauncher.launch(mpm.createScreenCaptureIntent())
@@ -236,6 +323,7 @@ class MainActivity : ComponentActivity() {
     fun stopLive() = LiveService.stop(this)
 
     fun pick(mime: Array<String>, onPicked: (Uri) -> Unit) {
+        externalUntil = System.currentTimeMillis() + 5 * 60_000L
         pendingPick = onPicked
         picker.launch(mime)
     }

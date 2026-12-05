@@ -185,6 +185,54 @@ object Guides {
             "Tema musiman" to "Pilihan Tahun Baru, Imlek, Ramadan & Lebaran, Nyepi, Paskah, Waisak, Kemerdekaan, Natal, dan Ulang tahun. Semuanya opsional.",
         )),
 
+        // ---------------------------------------------------------------- Update 2C
+        Guide("bot", "Bot perintah di komentar", "Komentar", listOf(
+            "Fungsi" to "Penonton mengetik perintah yang diawali tanda seru. Di YouTube, bot membalas di chat memakai akun YouTube-mu. Penonton TikTok tidak bisa dibalas lewat aplikasi, tapi balasannya bisa dibacakan.",
+            "Perintah bawaan" to "!perintah untuk daftar perintah, !tanya lalu pertanyaan (masuk antrean), !doa lalu permohonan (masuk daftar doa), !salam lalu pesan (kartu ucapan di layar), !ultah lalu nama (kartu ulang tahun), dan !beli lalu kode produk.",
+            "Perintah buatan sendiri" to "Pengaturan, Penonton & jualan, Tambah perintah bot. Contoh: !jadwal dengan balasan Live setiap Minggu jam 7 malam. Tulis {nama} untuk menyebut nama penonton.",
+            "Batas" to "Supaya kuota YouTube aman, bot membalas paling banyak 60 kali per live (bisa diubah), dan satu penonton hanya dibalas sekali dalam 20 detik.",
+        )),
+        Guide("audience_show", "Notifikasi, hati, target, dan perayaan", "Tampilan siaran", listOf(
+            "Animasi notifikasi" to "Follow, subscribe, hadiah, Super Chat, dan member baru muncul sebagai kartu berkilau di atas layar, bergantian kalau datang bersamaan.",
+            "Hati beterbangan" to "Saat penonton menyukai live, hati warna-warni naik dari kanan bawah.",
+            "Bar target" to "Pengaturan, Penonton & jualan, Bar target. Pilih yang dihitung (like, koin, penonton, follow, komentar, donasi) dan angkanya. Saat tercapai, muncul momen perayaan.",
+            "Momen perayaan" to "Ucapkan ayo rayakan, atau tekan Rayakan di menu Alat: konfeti dari dua sisi, tulisan besar, dan bunyi meriah.",
+            "Kartu ucapan & ulang tahun" to "Penonton mengetik !salam atau !ultah. Donasi yang menyebut ulang tahun juga otomatis jadi kartu ulang tahun. Kamu bisa mengucapkan: ucapkan ulang tahun untuk Budi.",
+            "Penonton setia" to "Ucapkan papan penonton setia, atau tekan Penonton setia di menu Alat. Tampil penonton yang paling sering hadir.",
+        )),
+        Guide("selling", "Jualan live: kartu produk & pesanan", "Alat", listOf(
+            "Menyiapkan" to "Pengaturan, Penonton & jualan, Tambah produk. Isi nama, harga, kode pesan (misalnya A1), dan foto.",
+            "Saat live" to "Ucapkan tampilkan produk lalu nama atau kodenya, atau tekan tombolnya di menu Alat. Kartu produk muncul di bawah layar. Ucapkan tutup produk untuk menutup.",
+            "Pesanan" to "Penonton mengetik !beli A1. Pesanan dibisikkan ke headsetmu dan tercatat di menu Alat. Ucapkan bacakan pesanan untuk mendengar lima pesanan terakhir.",
+        )),
+        Guide("smart_whisper", "Bisikan pintar & pelatih bicara", "Kendali", listOf(
+            "Laporan suasana" to "Ucapkan suasana live: ramai atau sepi, komentar naik atau turun, penonton bertambah atau berkurang, dan apakah penonton senang. Bisa juga dibisikkan otomatis setiap beberapa menit.",
+            "Keluhan teknis" to "Kalau penonton menulis suara kecil, patah-patah, gelap, atau bergema, kamu langsung dibisiki.",
+            "Ingatan penonton" to "Kalau penonton bercerita, misalnya aku dari Medan, aplikasi mengingatnya di HP ini saja. Saat dia datang lagi, kamu dibisiki. Bisa dihapus di Pengaturan, Kecerdasan & koneksi.",
+            "Penonton baru" to "Ucapkan sambut penonton baru: aplikasi membacakan ke penonton apa yang sedang dibahas. Bisa otomatis saat banyak yang baru bergabung.",
+            "Pelatih bicara" to "Bawaan mati. Bisa diingatkan kalau bicara terlalu cepat, suara terlalu kecil, atau hening lebih dari 10 detik.",
+            "Hasil polling & kuis" to "Semua pilihan dan jumlah suaranya dibisikkan ke headsetmu. Ucapkan hasil polling untuk mendengar lagi.",
+        )),
+        Guide("voice_more", "Perintah suara: beberapa sekaligus & latihan", "Kendali", listOf(
+            "Beberapa sekaligus" to "Sambung perintah dengan lalu, terus, atau kemudian. Contoh: pindah ke kamera belakang lalu musik 30 persen. Perintah dijalankan berurutan.",
+            "Mode latihan" to "Pengaturan, Kecerdasan & koneksi, Latihan perintah suara. Ucapkan perintah, aplikasi memberi tahu perintah apa yang terdengar tanpa menjalankannya.",
+        )),
+        Guide("youtube_extra", "Bab YouTube, klip sorotan, subtitle terjemahan", "Rekaman", listOf(
+            "Bab YouTube" to "Setiap ganti acara, adegan, video, atau presentasi dicatat waktunya. Setelah live, daftar bab ditulis ke deskripsi video YouTube. Ucapkan bab baru lalu judulnya untuk menambah sendiri.",
+            "Klip sorotan" to "Saat banyak yang tertawa, banjir like, hadiah besar, atau donasi, 30 detik sebelumnya sampai 15 detik sesudahnya dijadikan klip. Ucapkan tandai momen untuk menandai sendiri. Klip ada di tab Rekaman.",
+            "Subtitle terjemahan" to "Nyalakan Subtitle, lalu Terjemahkan ucapanmu. Baris kedua berisi terjemahan bahasa pilihan.",
+            "Simpan ke…" to "Di tab Rekaman, tekan Simpan ke… untuk memilih sendiri folder atau Google Drive tempat menyimpan video.",
+        )),
+        Guide("system_2c", "Internet putus, data seluler, kunci, pintasan", "Live", listOf(
+            "Internet putus" to "Kalau internet putus lebih dari 20 detik, siaran dijeda dan masuk Siaga. Rekaman di HP tetap jalan. Saat internet kembali, kamu ditanya: lanjutkan live? Ucapkan lanjutkan live, atau tekan Lanjutkan live di menu Alat.",
+            "Data seluler" to "Kalau Wi-Fi tidak ada internet, siaran pindah ke data seluler. Pemakaian dihitung, dan saat mencapai batas kualitas video diturunkan.",
+            "Kunci Aplikasi" to "Pengaturan, Kunci Aplikasi. Pilih sidik jari atau wajah (dengan PIN cadangan), PIN, atau kata sandi. Bawaan mati.",
+            "Rekaman kualitas tinggi" to "Pengaturan, Kecerdasan & koneksi. Rekaman di HP dibuat 1080p walau siaran lebih rendah. Lebih berat dan panas.",
+            "Pintasan ikon" to "Tekan lama ikon aplikasi di layar utama HP: Mulai live, Live latihan, Panduan, Pengaturan.",
+            "Jadwal live" to "Pemberitahuan jadwal muncul 10 menit sebelumnya. Ketuk pemberitahuannya, aplikasi terbuka dan langsung masuk Siaga.",
+            "Saran tema" to "Di halaman Live muncul saran tema musiman sesuai bulan. Bisa dipakai atau ditolak.",
+        )),
+
         // ---------------------------------------------------------------- Komentar
         Guide("comments", "Komentar TikTok dan YouTube", "Komentar", listOf(
             "TikTok" to "Isi Username TikTok (tanpa @) di Pengaturan, Stream key & server, bagian Komentar & kejadian. Komentar, hadiah, follow, share, dan jumlah penonton dibaca langsung dari halaman live TikTok tanpa API key.",

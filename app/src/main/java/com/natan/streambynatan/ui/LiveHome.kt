@@ -155,6 +155,8 @@ private fun GoLivePanel(activity: MainActivity, openAccount: (String) -> Unit) {
         val count = (if (settings.enableYouTube) 1 else 0) + (if (settings.enableTikTok) 1 else 0) + settings.extraPlatforms.count { it.enabled } + settings.ytChannels.count { it.enabled }
         if (count >= 3) Text("$count platform sekaligus butuh internet unggah sekitar ${count * 3} Mbps. Coba Periksa sebelum live.", color = Neon.Amber)
 
+        ThemeSuggestCard()
+
         // tampilan siaran: tegak atau mendatar
         SectionTitle("Tampilan siaran")
         ChoiceRow("Posisi", listOf("portrait" to "Tegak 9:16", "landscape" to "Mendatar 16:9"), if (settings.video.portrait) "portrait" else "landscape") { v ->
@@ -534,6 +536,7 @@ private fun ToolsSheet(activity: MainActivity) {
     }
     Text("Perintah suara tetap bisa dipakai, misalnya: pindah ke kamera belakang.", color = Neon.Muted)
 
+    AudienceLiveTools(activity, engine)
     ShowcaseLiveTools(activity, engine)
 
     SectionTitle("Pertanyaan (${brain?.questions?.size ?: 0})")

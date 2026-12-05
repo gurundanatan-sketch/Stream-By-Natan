@@ -30,6 +30,20 @@ class CommentTranslator {
         }.getOrNull()
     }
 
+    /** Terjemahan dari bahasa yang sudah diketahui (misalnya ucapan host berbahasa Indonesia untuk subtitle). */
+    suspend fun translateFrom(text: String, source: String, target: String): String? {
+        if (text.isBlank() || source == target) return null
+        val src = TranslateLanguage.fromLanguageTag(source) ?: return null
+        val dst = TranslateLanguage.fromLanguageTag(target) ?: return null
+        val tr = translators.getOrPut("$src>$dst") {
+            Translation.getClient(TranslatorOptions.Builder().setSourceLanguage(src).setTargetLanguage(dst).build())
+        }
+        return runCatching {
+            tr.downloadModelIfNeeded(DownloadConditions.Builder().build()).await()
+            tr.translate(text).await()
+        }.getOrNull()
+    }
+
     fun close() {
         translators.values.forEach { it.close() }
         identifier.close()

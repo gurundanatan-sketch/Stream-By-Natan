@@ -138,6 +138,25 @@ class YouTubeApi(private val context: Context, private val http: OkHttpClient, p
         call("POST", "$base/liveChat/messages?part=snippet", body)
     }
 
+    /**
+     * Menambahkan daftar bab (00:00 Pembukaan …) ke deskripsi video YouTube.
+     * Bab lama dari aplikasi (setelah penanda) diganti, isi deskripsi lainnya tetap.
+     */
+    suspend fun setChapters(videoId: String, chapters: String) {
+        val js = call("GET", "$base/videos?part=snippet&id=$videoId")
+        val item = js.optJSONArray("items")?.optJSONObject(0) ?: throw IllegalStateException("Video tidak ditemukan")
+        val sn = item.getJSONObject("snippet")
+        val marker = "— Bab —"
+        val old = sn.optString("description").substringBefore("\n\n$marker").trimEnd()
+        val desc = (if (old.isBlank()) "" else old + "\n\n") + marker + "\n" + chapters
+        val body = JSONObject().put("id", videoId).put("snippet", JSONObject()
+            .put("title", sn.optString("title"))
+            .put("categoryId", sn.optString("categoryId", "22"))
+            .put("description", desc.take(4900))
+            .apply { sn.optJSONArray("tags")?.let { put("tags", it) }; sn.optString("defaultLanguage").takeIf { it.isNotBlank() }?.let { put("defaultLanguage", it) } })
+        call("PUT", "$base/videos?part=snippet", body)
+    }
+
     private fun iso(ms: Long): String = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US)
         .apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date(ms))
 

@@ -186,7 +186,8 @@ class LiveExtras(private val context: Context, private val engine: LiveEngine, p
         val top = quizScores.entries.sortedByDescending { it.value }.take(5)
         if (top.isEmpty()) { g.tts.whisper("Belum ada skor kuis."); return }
         stage.show("full_quizscore", CardItem(top.mapIndexed { i, e -> "${i + 1}. ${e.key} — ${e.value} poin" }.joinToString("\n"), "Terima kasih sudah ikut kuis!", s.faqCard, header = "Papan skor kuis"), 12_000)
-        brain.publicSay("Juara kuis sementara: ${top.first().key} dengan ${top.first().value} poin.")
+        if (s.features.pollResultsPublic) brain.publicSay("Juara kuis sementara: ${top.first().key} dengan ${top.first().value} poin.")
+        if (s.features.pollResultsWhisper) g.tts.whisper("Skor kuis. " + top.take(3).mapIndexed { i, e -> "${i + 1}, ${e.key}, ${e.value} poin" }.joinToString(". ") + ".")
     }
 
     // ================================================================ lagu permintaan
@@ -209,6 +210,7 @@ class LiveExtras(private val context: Context, private val engine: LiveEngine, p
         g.tts.whisper("Acara: ${item.title}, ${item.minutes} menit.")
         LiveBus.hostNote("Acara sekarang: ${item.title} (${item.minutes} menit)")
         runCatching { brain.showcase.onRundown(rundownIndex) }
+        runCatching { brain.insight.chapter(item.title) }
     }
 
     // ================================================================ overlay galeri

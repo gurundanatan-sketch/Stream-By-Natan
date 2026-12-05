@@ -189,6 +189,7 @@ class Showcase(private val context: Context, private val engine: LiveEngine, pri
             brain.applyStageSettings()
             brain.extras.applyStage()
             if (announce) g.tts.whisper("Adegan ${sc.name}.")
+            runCatching { brain.insight.chapter(sc.name) }
             LiveBus.feed("🎬 Adegan: ${sc.name}")
         }
     }
@@ -278,6 +279,7 @@ class Showcase(private val context: Context, private val engine: LiveEngine, pri
                     else finishVideo(onDone)
                 })
             g.tts.whisper("Video ${v.name} diputar.")
+            runCatching { brain.insight.chapter("Video: ${v.name}") }
         }
     }
 
@@ -320,7 +322,7 @@ class Showcase(private val context: Context, private val engine: LiveEngine, pri
     // ================================================================ presentasi
     fun openPresentation(uri: Uri, name: String) {
         stinger {
-            presentation.open(uri, name)?.let { g.tts.whisper(it) }
+            presentation.open(uri, name)?.let { g.tts.whisper(it) } ?: runCatching { brain.insight.chapter("Presentasi: $name") }
             g.settings.update { it.copy(presentation = it.presentation.copy(uri = uri.toString(), name = name)) }
         }
     }

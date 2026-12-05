@@ -4,4 +4,12 @@
     <string name="notif_channel_live">Siaran langsung</string>
     <string name="notif_channel_reminder">Pengingat jadwal live</string>
     <string name="notif_channel_update">Pembaruan aplikasi</string>
+    <string name="sc_live_short">Mulai live</string>
+    <string name="sc_live_long">Mulai live (Siaga dulu)</string>
+    <string name="sc_practice_short">Live latihan</string>
+    <string name="sc_practice_long">Live latihan (tidak tersiar)</string>
+    <string name="sc_guides_short">Panduan</string>
+    <string name="sc_guides_long">Panduan aplikasi</string>
+    <string name="sc_settings_short">Pengaturan</string>
+    <string name="sc_settings_long">Pengaturan aplikasi</string>
 </resources>

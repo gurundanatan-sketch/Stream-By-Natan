@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -198,6 +199,7 @@ private fun RecordingActions(path: String, isPlaying: Boolean, onPlay: () -> Uni
             msg = if (RecordingManager.exportToDownloads(context, File(path))) "Tersimpan di folder Download/Natara Studio Live" else "Gagal menyimpan"
         }
     }
+    GhostButton("Simpan ke…", icon = Icons.Filled.Save) { (context as? MainActivity)?.saveAs(File(path)) }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         GhostButton("Bagikan", Modifier.weight(1f), Icons.Filled.Share) {
             val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", File(path))

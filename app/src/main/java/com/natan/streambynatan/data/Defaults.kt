@@ -122,6 +122,19 @@ object Defaults {
         "pres_where" to listOf("halaman berapa", "posisi halaman"),
         "pres_close" to listOf("tutup presentasi"),
         "thumbnail_now" to listOf("buat thumbnail", "ganti thumbnail"),
+        // ---------------- Update 2C
+        "celebrate" to listOf("ayo rayakan", "momen perayaan"),
+        "loyal_board" to listOf("papan penonton setia"),
+        "birthday" to listOf("ucapkan ulang tahun", "selamat ulang tahun"),
+        "show_product" to listOf("tampilkan produk"),
+        "hide_product" to listOf("tutup produk", "sembunyikan produk"),
+        "read_orders" to listOf("bacakan pesanan", "daftar pesanan"),
+        "new_viewer_summary" to listOf("sambut penonton baru", "ringkasan penonton baru"),
+        "mood_report" to listOf("suasana live", "laporan suasana"),
+        "highlight" to listOf("tandai momen", "tandai sorotan"),
+        "chapter" to listOf("bab baru"),
+        "poll_results" to listOf("hasil polling", "hasil voting"),
+        "resume_live" to listOf("lanjutkan live", "lanjut live"),
     )
 
     /** Saringan komentar: kata judi online & promosi (bisa diubah di Pengaturan). */

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="live"
+        android:enabled="true"
+        android:icon="@drawable/ic_sc_live"
+        android:shortcutShortLabel="@string/sc_live_short"
+        android:shortcutLongLabel="@string/sc_live_long">
+        <intent
+            android:action="com.natan.streambynatan.START_LIVE"
+            android:targetPackage="com.natan.streambynatan"
+            android:targetClass="com.natan.streambynatan.ui.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="practice"
+        android:enabled="true"
+        android:icon="@drawable/ic_sc_practice"
+        android:shortcutShortLabel="@string/sc_practice_short"
+        android:shortcutLongLabel="@string/sc_practice_long">
+        <intent
+            android:action="com.natan.streambynatan.PRACTICE"
+            android:targetPackage="com.natan.streambynatan"
+            android:targetClass="com.natan.streambynatan.ui.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="guides"
+        android:enabled="true"
+        android:icon="@drawable/ic_sc_guides"
+        android:shortcutShortLabel="@string/sc_guides_short"
+        android:shortcutLongLabel="@string/sc_guides_long">
+        <intent
+            android:action="com.natan.streambynatan.GUIDES"
+            android:targetPackage="com.natan.streambynatan"
+            android:targetClass="com.natan.streambynatan.ui.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="settings"
+        android:enabled="true"
+        android:icon="@drawable/ic_sc_settings"
+        android:shortcutShortLabel="@string/sc_settings_short"
+        android:shortcutLongLabel="@string/sc_settings_long">
+        <intent
+            android:action="com.natan.streambynatan.SETTINGS"
+            android:targetPackage="com.natan.streambynatan"
+            android:targetClass="com.natan.streambynatan.ui.MainActivity" />
+    </shortcut>
+</shortcuts>

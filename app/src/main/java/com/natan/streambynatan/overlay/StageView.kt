@@ -41,6 +41,12 @@ class StageView(context: Context) : View(context) {
     @Volatile var tickerSpeed: Float = 1f
     @Volatile var overlayText: String = ""
     @Volatile var subtitle: String = ""
+    /** Terjemahan ucapan host (baris kedua subtitle). */
+    @Volatile var subtitleTranslation: String = ""
+    /** Bar target: (judul, nilai sekarang, target). null = sembunyi. */
+    @Volatile var goal: Triple<String, Long, Long>? = null
+    /** Hati beterbangan saat penonton menyukai live. */
+    val hearts = FlyingHearts()
     @Volatile var subtitleScale: Float = 1f
     /** Bitmap tamu (WebRTC) yang ditampilkan sebagai kotak kecil. */
     val guestTiles = ConcurrentHashMap<String, Pair<String, Bitmap>>()
@@ -287,6 +293,8 @@ class StageView(context: Context) : View(context) {
             drawWaveform(canvas, w, h)
             drawBrand(canvas, w, h); drawClock(canvas, w, h)
             drawViewerCount(canvas, w, h); drawSponsors(canvas, w, h); drawEventCountdown(canvas, w, h)
+            drawGoal(canvas, w, h)
+            hearts.draw(canvas, w, h)
         }
 
         val sorted = entries.entries.sortedBy { it.value.z }
@@ -396,11 +404,52 @@ class StageView(context: Context) : View(context) {
         val text = subtitle.takeIf { it.isNotBlank() } ?: return
         subPaint.textSize = minOf(w, h) * 0.045f * subtitleScale
         val layout = layout(text.takeLast(140), subPaint, (w * 0.9f).toInt(), Layout.Alignment.ALIGN_CENTER, maxLines = 2)
+        val tr = subtitleTranslation.takeIf { it.isNotBlank() }?.let { t ->
+            val tp = TextPaint(subPaint).apply { color = 0xFFFDE047.toInt(); textSize = subPaint.textSize * 0.9f }
+            layout(t.takeLast(160), tp, (w * 0.9f).toInt(), Layout.Alignment.ALIGN_CENTER, maxLines = 2)
+        }
         val bottom = h - h * 0.015f
-        val top = bottom - layout.height - 16
+        val top = bottom - layout.height - (tr?.height ?: 0) - 16
         boxPaint.color = 0xB3000000.toInt()
         c.drawRoundRect(RectF(w * 0.03f, top - 8, w * 0.97f, bottom), 18f, 18f, boxPaint)
-        c.save(); c.translate(w * 0.05f, top); layout.draw(c); c.restore()
+        c.save(); c.translate(w * 0.05f, top); layout.draw(c)
+        tr?.let { c.translate(0f, layout.height.toFloat()); it.draw(c) }
+        c.restore()
+    }
+
+    /** Bar target di atas tengah: judul, isi bar berkilau, angka. */
+    private fun drawGoal(c: Canvas, w: Int, h: Int) {
+        val (title, value, target) = goal ?: return
+        if (target <= 0) return
+        val unit = minOf(w, h)
+        val frac = (value.toFloat() / target).coerceIn(0f, 1f)
+        val bw = minOf(w * 0.6f, unit * 0.9f); val bh = unit * 0.035f
+        val left = (w - bw) / 2
+        val top = (if (brandLow) h * 0.2f else h * 0.115f) + if (eventTarget > 0L) unit * 0.16f else 0f
+        extraPaint.textSize = unit * 0.026f
+        val label = "$title  ${fmtNum(value)} / ${fmtNum(target)}"
+        boxPaint.color = 0xAA070A14.toInt()
+        c.drawRoundRect(RectF(left - unit * 0.02f, top - extraPaint.textSize * 1.5f, left + bw + unit * 0.02f, top + bh + unit * 0.015f), unit * 0.02f, unit * 0.02f, boxPaint)
+        c.drawText(label, w / 2f - extraPaint.measureText(label) / 2, top - extraPaint.textSize * 0.4f, extraPaint)
+        boxPaint.color = 0x55FFFFFF
+        c.drawRoundRect(RectF(left, top, left + bw, top + bh), bh / 2, bh / 2, boxPaint)
+        val col = brand?.primary ?: 0xFF22E5FF.toInt()
+        val col2 = brand?.secondary ?: 0xFF8B5CFF.toInt()
+        if (frac > 0f) {
+            boxPaint.shader = android.graphics.LinearGradient(left, 0f, left + bw, 0f, col2, col, android.graphics.Shader.TileMode.CLAMP)
+            c.drawRoundRect(RectF(left, top, left + maxOf(bh, bw * frac), top + bh), bh / 2, bh / 2, boxPaint)
+            boxPaint.shader = null
+            // kilau berjalan
+            val sx = left + ((System.currentTimeMillis() % 2000) / 2000f) * bw * frac
+            boxPaint.color = 0x66FFFFFF
+            c.drawRoundRect(RectF(sx - bh, top + bh * 0.15f, sx, top + bh * 0.55f), bh / 4, bh / 4, boxPaint)
+        }
+    }
+
+    private fun fmtNum(n: Long): String = when {
+        n >= 1_000_000 -> String.format(idLocale, "%.1fjt", n / 1_000_000.0)
+        n >= 10_000 -> String.format(idLocale, "%.1frb", n / 1000.0)
+        else -> String.format(idLocale, "%,d", n)
     }
 
     private fun drawGuests(c: Canvas, w: Int, h: Int) {

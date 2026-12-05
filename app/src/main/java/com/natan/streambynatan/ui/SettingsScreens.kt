@@ -47,6 +47,9 @@ private val pages = listOf(
     Page("faq", "Jawaban otomatis (FAQ)", "Pertanyaan yang sering ditanyakan", Icons.Filled.LiveHelp),
     Page("voice", "Perintah suara", "Kalimat pemicu yang bisa diatur", Icons.Filled.KeyboardVoice),
     Page("notes", "Catatan live & lirik", "Catatan poin, ayat, lirik Live music", Icons.Filled.MenuBook),
+    Page("audience", "Penonton & jualan", "Bot perintah !, bar target, notifikasi, kartu ucapan, produk", Icons.Filled.Groups),
+    Page("smart", "Kecerdasan & koneksi", "Bisikan suasana, pelatih bicara, ingatan penonton, latihan perintah, internet putus", Icons.Filled.Lightbulb),
+    Page("lock", "Kunci Aplikasi", "Sidik jari, PIN, atau kata sandi (bawaan mati)", Icons.Filled.Lock),
     Page("brand", "Paket brand & layar pembuka", "Logo, warna, hitung mundur suaramu, thumbnail otomatis, sponsor, tema musiman", Icons.Filled.Palette),
     Page("media", "Adegan, video & presentasi", "Adegan siap pakai, daftar video, jadwal video, file PDF", Icons.Filled.Slideshow),
     Page("visual", "Tampilan & transisi", "Kartu ayat, kode QR, persembahan, Saweria, pembuka/penutup", Icons.Filled.AutoAwesome),
@@ -89,6 +92,9 @@ fun SettingsPage(activity: MainActivity, id: String, back: () -> Unit) {
             "faq" -> FaqPage(activity, s, up)
             "voice" -> VoicePage(s, up)
             "notes" -> NotesPage(s, up)
+            "audience" -> AudiencePage(activity, s, up)
+            "smart" -> SmartPage(activity, s, up)
+            "lock" -> AppLockPage(activity, s, up)
             "brand" -> BrandPage(activity, s, up)
             "media" -> MediaPage(activity, s, up)
             "visual" -> VisualPage(activity, s, up)
@@ -453,7 +459,7 @@ private fun FaqPage(activity: MainActivity, s: AppSettings, up: Up) {
     GlassCard { ListEditor("Kalimat perintah untuk menampilkan jawaban", s.faqCommandPhrases) { v -> up { it.copy(faqCommandPhrases = v) } } }
 }
 
-private val actionLabels = mapOf(
+internal val actionLabels = mapOf(
     "next_question" to "Pertanyaan berikutnya", "repeat_question" to "Ulangi pertanyaan", "hold_question" to "Tahan",
     "skip_question" to "Lewati", "finish_question" to "Selesai menjawab", "go_live" to "Mulai live sekarang", "end_live" to "Akhiri live sekarang", "missed_summary" to "Ringkasan komentar", "top_supporters" to "Pendukung teratas",
     "read_prayers" to "Bacakan doa", "show_qr" to "Tampilkan kode QR", "hide_qr" to "Sembunyikan kode QR",
@@ -475,6 +481,10 @@ private val actionLabels = mapOf(
     "pres_first" to "Presentasi: halaman pertama", "pres_last" to "Presentasi: halaman terakhir", "pres_down" to "Presentasi: geser ke bawah",
     "pres_up" to "Presentasi: geser ke atas", "pres_where" to "Presentasi: halaman berapa", "pres_close" to "Tutup presentasi",
     "thumbnail_now" to "Buat thumbnail baru dari kamera",
+    "celebrate" to "Momen perayaan (konfeti)", "loyal_board" to "Papan penonton setia", "birthday" to "Kartu ulang tahun (sebutkan nama)",
+    "show_product" to "Tampilkan kartu produk (sebutkan nama/kode)", "hide_product" to "Tutup kartu produk", "read_orders" to "Bacakan pesanan",
+    "new_viewer_summary" to "Ringkasan untuk penonton baru", "mood_report" to "Laporan suasana live", "highlight" to "Tandai momen sorotan",
+    "chapter" to "Bab YouTube baru (sebutkan judul)", "poll_results" to "Hasil polling", "resume_live" to "Lanjutkan live setelah internet kembali",
 )
 
 @Composable

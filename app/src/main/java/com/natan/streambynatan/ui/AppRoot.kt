@@ -51,6 +51,12 @@ fun AppRoot(activity: MainActivity) {
     val msg by activity.message
     LaunchedEffect(msg) { msg?.let { snack.showSnackbar(it); activity.message.value = null } }
 
+    // Kunci Aplikasi (bawaan mati): sidik jari / PIN / kata sandi
+    if (activity.locked.value) {
+        AuroraBackground { Box(Modifier.fillMaxSize().statusBarsPadding()) { LockScreen(activity) } }
+        return
+    }
+
     // Tamu dari link undangan: langsung ke layar tamu (gratis, tanpa akun)
     activity.guestInvite.value?.let { inv ->
         AuroraBackground { Box(Modifier.statusBarsPadding()) { GuestJoinScreen(activity, inv) { activity.guestInvite.value = null } } }
@@ -83,6 +89,16 @@ fun AppRoot(activity: MainActivity) {
             AccountScreen(activity, page, go = { accountPage = it }, onClose = { accountPage = null }, onSignedOut = { accountPage = null; loggedIn = false })
         } }
         return
+    }
+
+    // Pintasan ikon aplikasi: Panduan / Pengaturan
+    val shortcut by activity.shortcutPage
+    LaunchedEffect(shortcut) {
+        when (shortcut) {
+            "guides" -> accountPage = "about"
+            "settings" -> { tab = 3; settingsPage = null }
+        }
+        activity.shortcutPage.value = null
     }
 
     // Undangan moderator dari link

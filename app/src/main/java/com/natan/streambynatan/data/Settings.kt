@@ -38,6 +38,25 @@ data class AppSettings(
     val viewerCountMin: Int = 10,
     /** id transisi berefek (plugin STINGER). */
     val stingerStyle: String = "sapuan_emas",
+    // ---------------- Update 2C
+    /** Perintah bot di komentar: "!jadwal" → balasan. {nama} = nama penonton. */
+    val botCommands: List<BotCommand> = listOf(
+        BotCommand("!halo", "Halo {nama}, selamat datang di live! Ketik !perintah untuk melihat perintah lain."),
+        BotCommand("!sosmed", "Ikuti juga channel YouTube dan TikTok kami ya, {nama}."),
+    ),
+    /** Batas balasan bot di chat YouTube per live (menjaga kuota YouTube). */
+    val botMaxReplies: Int = 60,
+    val goal: GoalConfig = GoalConfig(),
+    val products: List<ProductItem> = emptyList(),
+    /** Laporan suasana dibisikkan setiap N menit. */
+    val moodEveryMinutes: Int = 10,
+    /** Bahasa terjemahan teks (subtitle) ucapan host. */
+    val subtitleLanguage: String = "en",
+    /** Batas data seluler selama live (MB); 0 = tanpa batas. */
+    val mobileDataLimitMB: Int = 1500,
+    val appLock: AppLockConfig = AppLockConfig(),
+    /** Saran tema musiman yang sudah ditolak (contoh "natal-2026"). */
+    val dismissedThemeSuggest: String = "",
     val presentation: PresentationConfig = PresentationConfig(),
     /** Kata/link yang membuat komentar disaring (judi online, promosi). Bisa diubah sendiri. */
     val blockedWords: List<String> = Defaults.blockedWords,
@@ -408,6 +427,39 @@ data class FeatureToggles(
     val stinger: Boolean = true,
     /** Gelombang suara di mode suara saja. */
     val waveform: Boolean = true,
+    // ---------------- Update 2C
+    /** Bot perintah !… di komentar. */
+    val bot: Boolean = true,
+    /** Bot membalas di chat YouTube (memakai kuota YouTube). */
+    val botYouTubeReply: Boolean = true,
+    /** Balasan bot untuk penonton TikTok dibacakan (TikTok tidak bisa dibalas lewat aplikasi). */
+    val botTikTokSpeak: Boolean = false,
+    val goalBar: Boolean = false,
+    /** Animasi notifikasi follow, subscribe, hadiah, donasi. */
+    val alerts: Boolean = true,
+    val flyingHearts: Boolean = true,
+    val celebration: Boolean = true,
+    val greetingCards: Boolean = true,
+    val productCards: Boolean = false,
+    /** Ringkasan otomatis untuk penonton baru (dibacakan ke penonton). */
+    val newViewerSummary: Boolean = false,
+    val moodReport: Boolean = false,
+    /** Keluhan teknis penonton (suara kecil, patah-patah) langsung dibisikkan. */
+    val techComplaints: Boolean = true,
+    val viewerMemory: Boolean = true,
+    val multiCommand: Boolean = true,
+    val subtitleTranslate: Boolean = false,
+    val highlights: Boolean = true,
+    val ytChapters: Boolean = true,
+    val coachSpeed: Boolean = false,
+    val coachVolume: Boolean = false,
+    val coachSilence: Boolean = false,
+    val pollResultsWhisper: Boolean = true,
+    val pollResultsPublic: Boolean = true,
+    val reconnectConfirm: Boolean = true,
+    val mobileDataGuard: Boolean = true,
+    val hqRecording: Boolean = false,
+    val themeSuggest: Boolean = true,
 )
 
 /** Paket brand: warna, logo, gaya huruf. Dipakai semua tampilan siaran supaya seragam seperti stasiun TV. */
@@ -463,6 +515,30 @@ data class PlayVideo(val id: String, val name: String, val uri: String, val spon
 /** Jadwal video otomatis: setiap [everyMinutes] menit memutar video [videoId] ("" = acak). */
 @Serializable
 data class VideoSchedule(val videoId: String = "", val everyMinutes: Int = 0, val atStart: Boolean = false)
+
+/** Perintah bot di komentar. */
+@Serializable
+data class BotCommand(val trigger: String, val reply: String)
+
+/** Bar target di layar. metric: likes, coins, viewers, follows, comments, donations. */
+@Serializable
+data class GoalConfig(val title: String = "Target like", val metric: String = "likes", val target: Long = 1000)
+
+/** Kartu produk untuk jualan live. */
+@Serializable
+data class ProductItem(val id: String, val name: String, val price: String = "", val code: String = "", val image: String = "", val note: String = "")
+
+/** Kunci Aplikasi. method: biometric (sidik jari/wajah), pin, password. */
+@Serializable
+data class AppLockConfig(
+    val enabled: Boolean = false,
+    val method: String = "biometric",
+    /** sha-256(salt + rahasia) dalam heksadesimal. */
+    val secretHash: String = "",
+    val salt: String = "",
+    /** Kunci lagi setelah aplikasi ditinggal sekian detik. */
+    val afterSeconds: Int = 30,
+)
 
 /** Mode presentasi (PDF). */
 @Serializable
@@ -716,7 +792,7 @@ data class ScheduleItem(
     val id: String,
     val title: String,
     val epochMillis: Long,
-    val remindMinutesBefore: Int = 15,
+    val remindMinutesBefore: Int = 10,
     val repeatWeekly: Boolean = false,
 )
 

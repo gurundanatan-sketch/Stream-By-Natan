@@ -65,6 +65,20 @@ class RecordingManager(private val context: Context, private val store: LocalSto
 
     fun momentsCount() = moments.size
 
+    /** Klip sorotan: dari [beforeMs] sebelum sekarang sampai [afterMs] sesudahnya (momen ramai, tawa, hadiah besar). */
+    @Synchronized fun markHighlight(title: String, beforeMs: Long = 30_000, afterMs: Long = 15_000) {
+        if (recordStart == 0L) return
+        val t = now()
+        val start = (t - beforeMs).coerceAtLeast(0)
+        // jangan tumpang tindih dengan sorotan sebelumnya
+        val last = moments.lastOrNull { it.kind == "highlight" }
+        if (last != null && start < last.endMs) return
+        moments += Moment("Sorotan - $title", start, t + afterMs, "highlight")
+    }
+
+    /** Detik rekaman saat ini (untuk bab YouTube), -1 kalau tidak merekam. */
+    fun recordingMs(): Long = if (recordStart == 0L) -1 else now()
+
     /** Potongan per tamu: dari tamu naik ke siaran sampai tamu itu keluar (bisa bersamaan dengan momen pertanyaan). */
     private val guestOpen = HashMap<String, Pair<String, Long>>()
 

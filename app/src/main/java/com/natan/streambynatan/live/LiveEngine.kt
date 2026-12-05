@@ -171,7 +171,14 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
         // tegak (9:16) atau mendatar (16:9); bingkai tegak TikTok tetap dikirim tegak
         val encoderPortrait = v.portrait || frameMode
         val rotation = if (encoderPortrait) 90 else 0
-        val okV = stream.prepareVideo(long, short, v.bitrateKbps * 1000, v.fps, 2, rotation)
+        // Rekaman kualitas tinggi terpisah: encoder kedua untuk rekaman (1080p) dengan perbandingan sisi yang sama
+        val hq = s.features.hqRecording && s.video.recordWhileLive && !practice && long < 1920 && (1920L * short) % long == 0L
+        var okV = false
+        if (hq) okV = runCatching {
+            stream.prepareVideo(long, short, v.bitrateKbps * 1000, v.fps, 2, rotation, -1, -1, 1920, (1920L * short / long).toInt(), 8_000_000)
+        }.getOrDefault(false)
+        if (okV) LiveBus.feed("🎞️ Rekaman kualitas tinggi 1080p aktif")
+        else okV = stream.prepareVideo(long, short, v.bitrateKbps * 1000, v.fps, 2, rotation)
         val okA = stream.prepareAudio(44100, true, v.audioBitrateKbps * 1000, echoCanceler = false, noiseSuppressor = s.micFx.noiseSuppressor)
         if (!okV || !okA) throw IllegalStateException("HP ini tidak mendukung pengaturan video/audio tersebut. Coba turunkan resolusi.")
         bitrateAdapter.setMaxBitrate(v.bitrateKbps * 1000)
@@ -238,6 +245,7 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
 
     /** Tombol "Mulai live sekarang": satu tombol untuk semua platform yang dinyalakan. */
     fun goLive(): Boolean {
+        if (droppedLive) return resumeAfterDrop()
         if (!standby || stopping) return false
         standby = false
         val s = settings
@@ -260,9 +268,9 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
     }
 
     /** Mulai rekaman dan siaran ke semua platform yang dinyalakan. */
-    private fun beginBroadcast(s: AppSettings) {
+    private fun beginBroadcast(s: AppSettings, withRecord: Boolean = true) {
         // Rekam ke HP (selalu untuk mode latihan, supaya bisa didengar ulang)
-        if (s.video.recordWhileLive || practice) {
+        if (withRecord && (s.video.recordWhileLive || practice) && !stream.isRecording) {
             val f = g.recordings.newFile()
             runCatching {
                 stream.startRecord(f.absolutePath, null, RecordController.Listener { status ->
@@ -356,6 +364,9 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
         g.mixer.monitor = null
         monitor?.release()
         networkCallback?.let { runCatching { (context.getSystemService(ConnectivityManager::class.java)).unregisterNetworkCallback(it) } }
+        main.removeCallbacks(dropCheck); main.removeCallbacks(wifiNoInternet); main.removeCallbacks(dataTick)
+        runCatching { releaseCellular(silent = true) }
+        droppedLive = false
         runCatching { projection?.stop() }
         runCatching { shareProjection?.stop() }
         stageHost.removeSaweria()
@@ -409,13 +420,17 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
 
     /** Mode hemat panas: bitrate diturunkan ke 60% saat HP panas, dikembalikan saat dingin lagi. */
     @Volatile var heatSaving = false; private set
-    fun setHeatSaving(on: Boolean) {
+    /** Batas data seluler tercapai: kualitas tetap diturunkan walau HP sudah dingin. */
+    private var dataSaving = false
+
+    fun setHeatSaving(on: Boolean, quiet: Boolean = false) {
+        if (!on && dataSaving) return
         if (on == heatSaving || !this::stream.isInitialized) return
         heatSaving = on
         val target = if (on) (currentBitrate * 0.6f).toInt() else currentBitrate
         bitrateAdapter.setMaxBitrate(target * 1000)
         runCatching { stream.setVideoBitrateOnFly(target * 1000) }
-        g.tts.whisper(if (on) "HP panas. Mode hemat panas aktif, kualitas video diturunkan sedikit supaya live tetap lancar."
+        if (!quiet) g.tts.whisper(if (on) "HP panas. Mode hemat panas aktif, kualitas video diturunkan sedikit supaya live tetap lancar."
             else "Suhu HP sudah turun. Kualitas video kembali normal.")
     }
 
@@ -619,6 +634,42 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
 
     val isRunning: Boolean get() = this::stream.isInitialized && (stream.isStreaming || stream.isRecording)
 
+    // ---------------------------------------------------------------- internet putus & data seluler
+    /** true = siaran dijeda (Siaga) karena internet putus; menunggu host memilih "Lanjutkan live". */
+    @Volatile var droppedLive = false; private set
+    private val dropCheck = Runnable {
+        if (wasOffline && !standby && !practice && !stopping && settings.features.reconnectConfirm) dropToStandby()
+    }
+    private var cellular: Network? = null
+    private var cellularCallback: ConnectivityManager.NetworkCallback? = null
+    private var cellularStartBytes = -1L
+    private var dataWarned = 0
+    private var lastTransport = ""
+    private val wifiNoInternet = Runnable { switchToCellular() }
+
+    /** Internet putus terlalu lama: siaran berhenti dan masuk Siaga (rekaman tetap jalan). */
+    private fun dropToStandby() {
+        standby = true; droppedLive = true
+        runCatching { stream.stopStream(MultiType.RTMP, ytIndex) }
+        runCatching { stream.stopStream(MultiType.RTMP, ttIndex) }
+        extraIndex.values.forEach { i -> runCatching { stream.stopStream(MultiType.RTMP, i) } }
+        LiveBus.stats { it.copy(standby = true, youtubeState = if (settings.enableYouTube) "Siaga (internet putus)" else "Mati",
+            tiktokState = if (settings.enableTikTok) "Siaga (internet putus)" else "Mati") }
+        g.tts.whisper("Internet putus terlalu lama. Siaran dijeda dan masuk Siaga. Rekaman di HP tetap jalan.")
+        LiveBus.announce("Siaran dijeda karena internet putus")
+    }
+
+    /** "Lanjutkan live" setelah internet kembali. */
+    fun resumeAfterDrop(): Boolean {
+        if (!droppedLive || stopping) return false
+        droppedLive = false; standby = false
+        beginBroadcast(settings, withRecord = false)
+        LiveBus.stats { it.copy(standby = false) }
+        g.tts.whisper("Melanjutkan live ke semua platform.")
+        LiveBus.feed("▶️ Live dilanjutkan")
+        return true
+    }
+
     private fun watchNetwork() {
         val cm = context.getSystemService(ConnectivityManager::class.java) ?: return
         val cb = object : ConnectivityManager.NetworkCallback() {
@@ -627,20 +678,98 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
                     wasOffline = true
                     LiveBus.stats { it.copy(network = "Terputus") }
                     g.tts.whisper("Peringatan, koneksi internet terputus.")
+                    main.removeCallbacks(dropCheck); main.postDelayed(dropCheck, 20_000)
                 }
             }
             override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
                 val kbps = caps.linkUpstreamBandwidthKbps
                 val label = when { kbps <= 0 -> "Tidak diketahui"; kbps < settings.video.bitrateKbps -> "Lemah"; else -> "Baik" }
                 LiveBus.stats { it.copy(network = label) }
-                if (wasOffline && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {
+                val transport = when {
+                    caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "wifi"
+                    caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "cellular"
+                    else -> "lain"
+                }
+                if (transport != lastTransport) {
+                    if (lastTransport == "wifi" && transport == "cellular") g.tts.whisper("Wi-Fi terputus, siaran pindah ke data seluler.")
+                    if (lastTransport == "cellular" && transport == "wifi") g.tts.whisper("Kembali memakai Wi-Fi.")
+                    if (transport == "cellular" && cellularStartBytes < 0) cellularStartBytes = uidBytes()
+                    lastTransport = transport
+                }
+                val validated = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                // Wi-Fi tersambung tapi tidak ada internet → pindah ke data seluler
+                if (transport == "wifi" && !validated && settings.features.mobileDataGuard) { main.removeCallbacks(wifiNoInternet); main.postDelayed(wifiNoInternet, 8000) }
+                if (transport == "wifi" && validated) { main.removeCallbacks(wifiNoInternet); releaseCellular() }
+                if (wasOffline && validated) {
                     wasOffline = false
-                    g.tts.whisper("Koneksi kembali.")
+                    main.removeCallbacks(dropCheck)
+                    if (droppedLive) {
+                        g.tts.whisper("Internet kembali. Lanjutkan live? Ucapkan lanjutkan live, atau tekan Lanjutkan live di menu Alat.")
+                        LiveBus.announce("Internet kembali. Lanjutkan live?")
+                    } else g.tts.whisper("Koneksi kembali.")
                 }
             }
         }
         networkCallback = cb
         runCatching { cm.registerDefaultNetworkCallback(cb) }
+        main.postDelayed(dataTick, 30_000)
+    }
+
+    /** Memakai data seluler untuk siaran saat Wi-Fi tidak ada internet. */
+    private fun switchToCellular() {
+        if (stopping || cellular != null || !settings.features.mobileDataGuard) return
+        val cm = context.getSystemService(ConnectivityManager::class.java) ?: return
+        val req = android.net.NetworkRequest.Builder()
+            .addTransportType(NetworkCapabilities.TRANSPORT_CELLULAR)
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build()
+        val cb = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                if (stopping) return
+                cellular = network
+                runCatching { cm.bindProcessToNetwork(network) }
+                cellularStartBytes = uidBytes()
+                main.post { g.tts.whisper("Wi-Fi tidak ada internet. Siaran pindah ke data seluler."); LiveBus.feed("📶 Pindah ke data seluler") }
+            }
+            override fun onLost(network: Network) { if (network == cellular) { cellular = null; runCatching { cm.bindProcessToNetwork(null) } } }
+        }
+        cellularCallback = cb
+        runCatching { cm.requestNetwork(req, cb) }.onFailure { cellularCallback = null }
+    }
+
+    private fun releaseCellular(silent: Boolean = false) {
+        val cm = context.getSystemService(ConnectivityManager::class.java) ?: return
+        if (cellular != null) runCatching { cm.bindProcessToNetwork(null) }
+        if (cellular != null && !silent) { g.tts.whisper("Wi-Fi ada internet lagi. Kembali memakai Wi-Fi.") }
+        cellular = null
+        cellularCallback?.let { runCatching { cm.unregisterNetworkCallback(it) } }
+        cellularCallback = null
+    }
+
+    private fun uidBytes(): Long = runCatching {
+        val uid = android.os.Process.myUid()
+        android.net.TrafficStats.getUidTxBytes(uid) + android.net.TrafficStats.getUidRxBytes(uid)
+    }.getOrDefault(-1L)
+
+    /** Menghitung pemakaian data seluler selama live; batas tercapai → kualitas diturunkan + bisikan. */
+    private val dataTick = object : Runnable {
+        override fun run() {
+            if (stopping) return
+            val limit = settings.mobileDataLimitMB
+            val onCell = cellular != null || lastTransport == "cellular"
+            if (onCell && limit > 0 && cellularStartBytes >= 0) {
+                val usedMb = (uidBytes() - cellularStartBytes) / (1024 * 1024)
+                if (usedMb >= limit && dataWarned < 2) {
+                    dataWarned = 2
+                    setHeatSaving(true, quiet = true)
+                    dataSaving = true
+                    g.tts.whisper("Batas data seluler $limit megabyte tercapai. Kualitas video diturunkan.")
+                } else if (usedMb >= limit * 0.8 && dataWarned < 1) {
+                    dataWarned = 1
+                    g.tts.whisper("Data seluler sudah terpakai $usedMb megabyte, hampir mencapai batas.")
+                }
+            }
+            main.postDelayed(this, 30_000)
+        }
     }
 
     private fun loadImage(path: String): Bitmap? = runCatching {

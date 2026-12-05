@@ -57,12 +57,16 @@ class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val title = intent.getStringExtra("title") ?: "Live"
         val minutes = intent.getIntExtra("minutes", 15)
-        val pi = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        // Ketuk pemberitahuan → aplikasi terbuka dan langsung masuk SIAGA (belum tersiar)
+        val open = Intent(context, MainActivity::class.java).setAction(MainActivity.ACTION_START_LIVE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val pi = PendingIntent.getActivity(context, 7, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = NotificationCompat.Builder(context, Graph.CH_REMINDER)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
-            .setContentTitle("Pengingat live: $title")
-            .setContentText("Live dimulai $minutes menit lagi.")
+            .setContentTitle("Live terjadwal: $title")
+            .setContentText("Live dimulai $minutes menit lagi. Ketuk untuk masuk Siaga.")
+            .setStyle(NotificationCompat.BigTextStyle().bigText("Live dimulai $minutes menit lagi. Ketuk untuk membuka aplikasi dan masuk Siaga. Belum tersiar sampai kamu menekan Mulai live sekarang."))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setContentIntent(pi).setAutoCancel(true).build()
         runCatching { NotificationManagerCompat.from(context).notify(title.hashCode(), n) }
         Scheduler.scheduleAll(context, Graph.settings.current.schedules)
