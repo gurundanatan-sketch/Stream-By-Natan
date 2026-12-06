@@ -262,7 +262,11 @@ class FlyingHearts {
  * REVIEW KOMENTAR di tengah bawah layar: gambar komentar naik perlahan dengan bingkai emas berkilau,
  * cahaya lembut di belakang, kilau menyapu sekali, dan label nama akun di atasnya.
  */
-class ReviewCardItem(private val image: Bitmap, private val account: String, private val source: String, private val brand: Brand.Style?) : StageView.Item() {
+class ReviewCardItem(
+    private val image: Bitmap, private val account: String, private val source: String, private val brand: Brand.Style?,
+    /** Lebar maksimal (persen lebar layar), jarak dari bawah (persen tinggi layar), atau selebar layar. */
+    private val sizePct: Int = 84, private val bottomPct: Int = 7, private val fillBottom: Boolean = false,
+) : StageView.Item() {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val label = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; typeface = Typeface.DEFAULT_BOLD; letterSpacing = 0.08f }
     private val small = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFF3C4.toInt(); letterSpacing = 0.18f }
@@ -277,10 +281,12 @@ class ReviewCardItem(private val image: Bitmap, private val account: String, pri
         val k = (elapsedMs / 750f).coerceIn(0f, 1f)
         val ease = 1f - (1f - k) * (1f - k) * (1f - k)
         val scale = 0.9f + 0.1f * ease
-        val maxW = w * 0.84f; val maxH = h * (if (w > h) 0.36f else 0.3f)
+        val pct = sizePct.coerceIn(30, 100) / 100f
+        val maxW = if (fillBottom) w * 0.96f else w * pct
+        val maxH = if (fillBottom) h * 0.5f else (h * (if (w > h) 0.36f else 0.3f) * pct / 0.84f).coerceAtMost(h * 0.6f)
         val s = min(maxW / image.width, maxH / image.height) * scale
         val iw = image.width * s; val ih = image.height * s
-        val bottom = h * 0.93f + (1f - ease) * unit * 0.25f
+        val bottom = h * (1f - bottomPct.coerceIn(0, 40) / 100f) + (1f - ease) * unit * 0.25f
         val r = RectF(w / 2f - iw / 2, bottom - ih, w / 2f + iw / 2, bottom)
         val corner = unit * 0.025f
         val a = (255 * ease).toInt()
@@ -315,7 +321,7 @@ class ReviewCardItem(private val image: Bitmap, private val account: String, pri
         // label: "REVIEW KOMENTAR" + nama akun
         label.textSize = unit * 0.034f; small.textSize = unit * 0.022f
         val head = "REVIEW KOMENTAR" + if (source.isNotBlank()) " · ${source.uppercase()}" else ""
-        val name = account.take(32)
+        val name = account.take(32).ifBlank { " " }
         val lw = max(label.measureText(name), small.measureText(head)) + unit * 0.06f
         val lh = unit * 0.085f
         val lr = RectF(w / 2f - lw / 2, r.top - lh - unit * 0.02f, w / 2f + lw / 2, r.top - unit * 0.02f)
@@ -326,5 +332,102 @@ class ReviewCardItem(private val image: Bitmap, private val account: String, pri
         small.alpha = a; label.alpha = a
         c.drawText(head, w / 2f - small.measureText(head) / 2, lr.top + lh * 0.38f, small)
         c.drawText(name, w / 2f - label.measureText(name) / 2, lr.top + lh * 0.82f, label)
+    }
+}
+
+
+/**
+ * B-ROLL dari ucapan: gambar atau video pendek yang muncul saat kata tertentu diucapkan.
+ * Tampilan: full (layar penuh), pip (jendela kecil, ukuran & posisi bisa diatur),
+ * split (layar terbagi: setengah layar di sisi posisi), bottom (tengah bawah).
+ */
+class BrollItem(
+    private val image: Bitmap?,
+    private val frames: List<Bitmap>?,
+    private val display: String,
+    private val sizePct: Int,
+    private val position: String,
+) : StageView.Item(fullScreen = display == "full") {
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+
+    override fun draw(c: Canvas, w: Int, h: Int, elapsedMs: Long) {
+        val b = image ?: frames?.takeIf { it.isNotEmpty() }?.let { it[((elapsedMs * 8 / 1000) % it.size).toInt()] } ?: return
+        if (b.isRecycled) return
+        val k = (elapsedMs / 450f).coerceIn(0f, 1f)
+        val ease = 1f - (1f - k) * (1f - k)
+        val aspect = b.width / b.height.toFloat()
+        val unit = min(w, h).toFloat()
+        when (display) {
+            "full" -> {
+                p.alpha = (255 * ease).toInt()
+                val sc = max(w / b.width.toFloat(), h / b.height.toFloat()) * (1.06f - 0.06f * ease)
+                val dw = b.width * sc; val dh = b.height * sc
+                c.drawBitmap(b, null, RectF((w - dw) / 2, (h - dh) / 2, (w + dw) / 2, (h + dh) / 2), p)
+                p.alpha = 255
+            }
+            "split" -> {
+                // setengah layar di sisi posisi (kiri/kanan untuk mendatar, atas/bawah untuk tegak)
+                val r = when {
+                    w > h && position.endsWith("left") -> RectF(0f, 0f, w / 2f, h.toFloat())
+                    w > h -> RectF(w / 2f, 0f, w.toFloat(), h.toFloat())
+                    position.startsWith("bottom") -> RectF(0f, h / 2f, w.toFloat(), h.toFloat())
+                    else -> RectF(0f, 0f, w.toFloat(), h / 2f)
+                }
+                c.save(); c.clipRect(r)
+                p.alpha = (255 * ease).toInt()
+                val sc = max(r.width() / b.width, r.height() / b.height)
+                val dw = b.width * sc; val dh = b.height * sc
+                c.drawBitmap(b, null, RectF(r.centerX() - dw / 2, r.centerY() - dh / 2, r.centerX() + dw / 2, r.centerY() + dh / 2), p)
+                p.alpha = 255
+                c.restore()
+                p.color = 0xCCFFFFFF.toInt(); p.strokeWidth = unit * 0.004f
+                if (w > h) c.drawLine(w / 2f, 0f, w / 2f, h.toFloat(), p) else c.drawLine(0f, h / 2f, w.toFloat(), h / 2f, p)
+            }
+            else -> {
+                val pos = if (display == "bottom") "bottom_center" else position
+                var bw = w * sizePct.coerceIn(15, 90) / 100f
+                var bh = bw / aspect
+                val maxH = h * (if (display == "bottom") 0.4f else 0.6f)
+                if (bh > maxH) { bh = maxH; bw = bh * aspect }
+                val m = unit * 0.04f
+                val left = when { pos.endsWith("left") -> m; pos.endsWith("right") -> w - bw - m; else -> (w - bw) / 2f }
+                val top = when { pos.startsWith("top") -> h * 0.1f; pos.startsWith("bottom") -> h - bh - h * 0.12f; else -> (h - bh) / 2f }
+                val sc = 0.85f + 0.15f * ease
+                val r = RectF(left + bw * (1 - sc) / 2, top + bh * (1 - sc) / 2, left + bw * (1 + sc) / 2, top + bh * (1 + sc) / 2)
+                val corner = unit * 0.03f
+                p.color = alpha(Color.BLACK, (120 * ease).toInt())
+                c.drawRoundRect(RectF(r.left + 6, r.top + 10, r.right + 6, r.bottom + 10), corner, corner, p)
+                c.save(); c.clipPath(Path().apply { addRoundRect(r, corner, corner, Path.Direction.CW) })
+                p.alpha = (255 * ease).toInt(); c.drawBitmap(b, null, r, p); p.alpha = 255
+                c.restore()
+                p.style = Paint.Style.STROKE; p.strokeWidth = unit * 0.005f; p.color = alpha(Color.WHITE, (220 * ease).toInt())
+                c.drawRoundRect(r, corner, corner, p); p.style = Paint.Style.FILL
+            }
+        }
+    }
+}
+
+/** TEKS PENEKANAN: kata penting yang diucapkan muncul besar di tengah dengan efek pop. */
+class EmphasisTextItem(private val text: String, private val brand: Brand.Style?) : StageView.Item() {
+    private val t = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textAlign = Paint.Align.CENTER; letterSpacing = 0.04f }
+    private val stroke = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; textAlign = Paint.Align.CENTER; letterSpacing = 0.04f }
+
+    override fun draw(c: Canvas, w: Int, h: Int, elapsedMs: Long) {
+        val unit = min(w, h).toFloat()
+        val a = inOut(elapsedMs, 2800, 220, 450)
+        // pop: membesar sedikit lalu kembali
+        val k = (elapsedMs / 260f).coerceIn(0f, 1f)
+        val pop = if (k < 1f) 0.6f + 0.55f * k else 1.15f - 0.15f * ((elapsedMs - 260) / 200f).coerceIn(0f, 1f)
+        val word = text.uppercase().take(28)
+        val size = unit * (if (word.length > 14) 0.085f else 0.12f) * pop
+        t.typeface = brand?.title ?: Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+        stroke.typeface = t.typeface
+        t.textSize = size; stroke.textSize = size; stroke.strokeWidth = size * 0.12f
+        stroke.color = alpha(brand?.secondary ?: 0xFF0B0F1E.toInt(), (255 * a).toInt())
+        val y = h * 0.42f
+        t.shader = LinearGradient(0f, y - size, 0f, y, alpha(Color.WHITE, (255 * a).toInt()), alpha(brand?.primary ?: 0xFFFFD36B.toInt(), (255 * a).toInt()), Shader.TileMode.CLAMP)
+        c.drawText(word, w / 2f, y, stroke)
+        c.drawText(word, w / 2f, y, t)
+        t.shader = null
     }
 }

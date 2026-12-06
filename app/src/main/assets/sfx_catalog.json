@@ -3,120 +3,1533 @@
   "id": "sfx_ting",
   "label": "Ting",
   "source": "Disintesis oleh skrip (domain publik)",
-  "license": "CC0"
+  "license": "CC0",
+  "mood": "Notifikasi",
+  "keywords": "ide, idenya, ting"
  },
  {
   "id": "sfx_ding_dong",
   "label": "Ding dong",
   "source": "Disintesis oleh skrip (domain publik)",
-  "license": "CC0"
+  "license": "CC0",
+  "mood": "Notifikasi",
+  "keywords": "ding dong, info penting"
  },
  {
   "id": "sfx_chime",
   "label": "Lonceng kecil",
   "source": "Disintesis oleh skrip (domain publik)",
-  "license": "CC0"
+  "license": "CC0",
+  "mood": "Notifikasi",
+  "keywords": "lonceng kecil, cling"
  },
  {
   "id": "sfx_coin",
   "label": "Koin",
   "source": "Disintesis oleh skrip (domain publik)",
-  "license": "CC0"
+  "license": "CC0",
+  "mood": "Game & 8-bit",
+  "keywords": "rupiah, koin"
  },
  {
   "id": "sfx_pop",
   "label": "Pop",
   "source": "Disintesis oleh skrip (domain publik)",
-  "license": "CC0"
+  "license": "CC0",
+  "mood": "Lucu & meme",
+  "keywords": "pop, astaga"
  },
  {
   "id": "sfx_whoosh",
   "label": "Whoosh",
   "source": "Disintesis oleh skrip (domain publik)",
-  "license": "CC0"
+  "license": "CC0",
+  "mood": "Transisi",
+  "keywords": "whoosh, tiba tiba, mendadak"
  },
  {
   "id": "sfx_applause_synth",
   "label": "Tepuk tangan",
   "source": "Disintesis oleh skrip (domain publik)",
-  "license": "CC0"
+  "license": "CC0",
+  "mood": "Reaksi penonton",
+  "keywords": "tepuk tangan, mantap, selamat ya"
  },
  {
   "id": "sfx_success",
   "label": "Berhasil",
   "source": "Disintesis oleh skrip (domain publik)",
-  "license": "CC0"
+  "license": "CC0",
+  "mood": "Notifikasi",
+  "keywords": "sukses, tepat sekali, benar sekali"
  },
  {
   "id": "sfx_fail",
   "label": "Gagal",
   "source": "Disintesis oleh skrip (domain publik)",
-  "license": "CC0"
+  "license": "CC0",
+  "mood": "Lucu & meme",
+  "keywords": "kalah, gagal total"
  },
  {
   "id": "sfx_level_up",
   "label": "Naik level",
   "source": "Disintesis oleh skrip (domain publik)",
-  "license": "CC0"
+  "license": "CC0",
+  "mood": "Game & 8-bit",
+  "keywords": "naik level"
  },
  {
   "id": "sfx_heart",
   "label": "Hati",
   "source": "Disintesis oleh skrip (domain publik)",
-  "license": "CC0"
+  "license": "CC0",
+  "mood": "Reaksi penonton",
+  "keywords": "cinta, love"
  },
  {
   "id": "sfx_notif",
   "label": "Notifikasi",
   "source": "Disintesis oleh skrip (domain publik)",
-  "license": "CC0"
+  "license": "CC0",
+  "mood": "Notifikasi",
+  "keywords": "notifikasi, ada chat"
  },
  {
   "id": "sfx_drumroll",
   "label": "Drum roll",
   "source": "Disintesis oleh skrip (domain publik)",
-  "license": "CC0"
+  "license": "CC0",
+  "mood": "Stinger & musik",
+  "keywords": "drum roll, deg degan"
  },
  {
   "id": "sfx_magic",
   "label": "Sihir",
   "source": "Disintesis oleh skrip (domain publik)",
-  "license": "CC0"
+  "license": "CC0",
+  "mood": "Stinger & musik",
+  "keywords": "sulap, mukjizat"
  },
  {
   "id": "sfx_bell_church",
   "label": "Lonceng gereja",
   "source": "Disintesis oleh skrip (domain publik)",
-  "license": "CC0"
+  "license": "CC0",
+  "mood": "Rohani",
+  "keywords": "lonceng, gereja"
  },
  {
   "id": "sfx_laser",
   "label": "Laser",
   "source": "Disintesis oleh skrip (domain publik)",
-  "license": "CC0"
+  "license": "CC0",
+  "mood": "Sci-fi & teknologi",
+  "keywords": "pew pew"
  },
  {
   "id": "sfx_click",
   "label": "Klik",
   "source": "Disintesis oleh skrip (domain publik)",
-  "license": "CC0"
+  "license": "CC0",
+  "mood": "Antarmuka",
+  "keywords": "klik"
  },
  {
   "id": "sfx_gong",
   "label": "Gong",
   "source": "Disintesis oleh skrip (domain publik)",
-  "license": "CC0"
+  "license": "CC0",
+  "mood": "Stinger & musik",
+  "keywords": "gong"
  },
  {
   "id": "sfx_horn",
   "label": "Terompet",
   "source": "Disintesis oleh skrip (domain publik)",
-  "license": "CC0"
+  "license": "CC0",
+  "mood": "Reaksi penonton",
+  "keywords": "terompet, perayaan, rayakan"
  },
  {
   "id": "sfx_bubble",
   "label": "Gelembung",
   "source": "Disintesis oleh skrip (domain publik)",
+  "license": "CC0",
+  "mood": "Alam",
+  "keywords": "gelembung, renang"
+ },
+ {
+  "id": "fx_whoosh_cepat",
+  "label": "Whoosh cepat",
+  "mood": "Transisi",
+  "keywords": "whoosh, wus",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
   "license": "CC0"
+ },
+ {
+  "id": "fx_whoosh_panjang",
+  "label": "Whoosh panjang",
+  "mood": "Transisi",
+  "keywords": "whoosh panjang, terbang, melintas",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_swoosh",
+  "label": "Swoosh tajam",
+  "mood": "Transisi",
+  "keywords": "swoosh, sabet, kibas",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_whoosh_turun",
+  "label": "Whoosh turun",
+  "mood": "Transisi",
+  "keywords": "jatuh pelan",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_whoosh_ganda",
+  "label": "Whoosh ganda",
+  "mood": "Transisi",
+  "keywords": "bolak balik",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_riser",
+  "label": "Riser naik",
+  "mood": "Transisi",
+  "keywords": "persiapan",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_riser_tegang",
+  "label": "Riser tegang",
+  "mood": "Transisi",
+  "keywords": "tegang, menegangkan, puncak",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_downlifter",
+  "label": "Downlifter turun",
+  "mood": "Transisi",
+  "keywords": "mereda",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_impact_boom",
+  "label": "Impact boom",
+  "mood": "Transisi",
+  "keywords": "boom, dentuman, bum",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_impact_sinematik",
+  "label": "Impact sinematik",
+  "mood": "Transisi",
+  "keywords": "sinematik, film, epik, dramatis",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_hit_tajam",
+  "label": "Hit tajam",
+  "mood": "Transisi",
+  "keywords": "hit, pukul, tegas, bam",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_simbal_terbalik",
+  "label": "Simbal terbalik",
+  "mood": "Transisi",
+  "keywords": "reverse, mundur",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_rewind",
+  "label": "Rewind",
+  "mood": "Transisi",
+  "keywords": "rewind, putar balik, kembali ke awal, flashback",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_zoom_masuk",
+  "label": "Zoom masuk",
+  "mood": "Transisi",
+  "keywords": "zoom, mendekat, perbesar",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_geser",
+  "label": "Geser slide",
+  "mood": "Transisi",
+  "keywords": "geser, slide",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_glitch",
+  "label": "Glitch digital",
+  "mood": "Transisi",
+  "keywords": "glitch, error, rusak, digital, eror",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_flash_kamera",
+  "label": "Flash kamera",
+  "mood": "Transisi",
+  "keywords": "flash, foto, kilat",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_boing",
+  "label": "Boing",
+  "mood": "Lucu & meme",
+  "keywords": "boing, mantul, loncat, lompat",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_boing_pegas",
+  "label": "Boing pegas",
+  "mood": "Lucu & meme",
+  "keywords": "pegas, per, goyang",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_wah_wah_gagal",
+  "label": "Wah wah wah gagal",
+  "mood": "Lucu & meme",
+  "keywords": "gagal, sedih, yah, apes, kasihan, payah",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_siulan_naik",
+  "label": "Siulan naik",
+  "mood": "Lucu & meme",
+  "keywords": "siulan naik",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_siulan_turun",
+  "label": "Siulan turun",
+  "mood": "Lucu & meme",
+  "keywords": "jatuh, terjatuh, nyungsep",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_jatuh_plok",
+  "label": "Jatuh plok",
+  "mood": "Lucu & meme",
+  "keywords": "plok, gedebuk, jatuh",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_ba_dum_tss",
+  "label": "Ba dum tss",
+  "mood": "Lucu & meme",
+  "keywords": "lelucon, garing, lawak, joke, ba dum tss",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_klakson_badut",
+  "label": "Klakson badut",
+  "mood": "Lucu & meme",
+  "keywords": "badut, tet, honk, bebek",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_lari_kartun",
+  "label": "Lari kartun",
+  "mood": "Lucu & meme",
+  "keywords": "kabur, lari, ngacir, cepat cepat",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_pop_gelembung",
+  "label": "Pop gelembung",
+  "mood": "Lucu & meme",
+  "keywords": "pop, plop, muncul",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_cuit",
+  "label": "Cuit cuit",
+  "mood": "Lucu & meme",
+  "keywords": "cuit, cantik, ganteng, wow cantik, suit suit",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_tet_salah",
+  "label": "Tet salah",
+  "mood": "Lucu & meme",
+  "keywords": "salah, keliru, ngawur",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_dun_dun_dun",
+  "label": "Dun dun dunnn",
+  "mood": "Lucu & meme",
+  "keywords": "dramatis, dun dun, kejutan",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_tuing",
+  "label": "Tuing",
+  "mood": "Lucu & meme",
+  "keywords": "tuing, ide muncul, aha",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_kriik_jangkrik",
+  "label": "Krik krik sunyi",
+  "mood": "Lucu & meme",
+  "keywords": "sunyi, hening, sepi, krik krik, garing banget",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_cekikik",
+  "label": "Tawa kartun",
+  "mood": "Lucu & meme",
+  "keywords": "haha, hihi, ketawa, tertawa, lucu banget, ngakak",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_tepuk_tangan_kecil",
+  "label": "Tepuk tangan kecil",
+  "mood": "Reaksi penonton",
+  "keywords": "tepuk tangan, prok prok, apresiasi",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_tepuk_tangan_ramai",
+  "label": "Tepuk tangan ramai",
+  "mood": "Reaksi penonton",
+  "keywords": "tepuk tangan meriah, luar biasa, hebat, keren banget, standing ovation",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_sorakan",
+  "label": "Sorakan penonton",
+  "mood": "Reaksi penonton",
+  "keywords": "sorak, horee, hore, yeay, yey, menang, gol",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_ta_da",
+  "label": "Ta-da",
+  "mood": "Reaksi penonton",
+  "keywords": "ta da, tada, tadaa, inilah, jreng",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_fanfare",
+  "label": "Fanfare kemenangan",
+  "mood": "Reaksi penonton",
+  "keywords": "juara, pemenang, kemenangan, selamat, menang",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_wow_ooh",
+  "label": "Ooh kagum",
+  "mood": "Reaksi penonton",
+  "keywords": "ooh, wow, takjub, kagum, wah",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_ding",
+  "label": "Ding",
+  "mood": "Notifikasi",
+  "keywords": "ding",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_ding_ganda",
+  "label": "Ding ding",
+  "mood": "Notifikasi",
+  "keywords": "ding ding, perhatian",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_notif_lembut",
+  "label": "Notifikasi lembut",
+  "mood": "Notifikasi",
+  "keywords": "notifikasi, notif",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_pesan_masuk",
+  "label": "Pesan masuk",
+  "mood": "Notifikasi",
+  "keywords": "pesan masuk, chat masuk, ada pesan, whatsapp",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_pengumuman",
+  "label": "Bel pengumuman",
+  "mood": "Notifikasi",
+  "keywords": "pengumuman, perhatian, mohon perhatian",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_berhasil",
+  "label": "Berhasil",
+  "mood": "Notifikasi",
+  "keywords": "berhasil, sukses, beres",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_gagal_error",
+  "label": "Error",
+  "mood": "Notifikasi",
+  "keywords": "error, gagal, tidak bisa",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_klik",
+  "label": "Klik",
+  "mood": "Notifikasi",
+  "keywords": "klik, pencet, tekan",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_hitung_mundur",
+  "label": "Hitung mundur bip",
+  "mood": "Notifikasi",
+  "keywords": "hitung mundur, tiga dua satu, countdown",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_bip_sensor",
+  "label": "Bip sensor",
+  "mood": "Notifikasi",
+  "keywords": "sensor, sensor kata, disensor, piip",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_koin_8bit",
+  "label": "Koin 8-bit",
+  "mood": "Game & 8-bit",
+  "keywords": "koin, dapat koin, uang, duit, gratis, cuan",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_koin_banyak",
+  "label": "Koin bertebaran",
+  "mood": "Game & 8-bit",
+  "keywords": "banyak uang, kaya, jackpot",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_naik_level_8bit",
+  "label": "Naik level 8-bit",
+  "mood": "Game & 8-bit",
+  "keywords": "naik level, level up, berkembang, makin jago",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_power_up",
+  "label": "Power up",
+  "mood": "Game & 8-bit",
+  "keywords": "power up, kekuatan, energi, kuat",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_game_over",
+  "label": "Game over",
+  "mood": "Game & 8-bit",
+  "keywords": "game over, kalah, tamat, berakhir",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_lompat_8bit",
+  "label": "Lompat 8-bit",
+  "mood": "Game & 8-bit",
+  "keywords": "lompat, loncat",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_tembak_8bit",
+  "label": "Tembak 8-bit",
+  "mood": "Game & 8-bit",
+  "keywords": "tembak, dor, pew",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_ledakan_8bit",
+  "label": "Ledakan 8-bit",
+  "mood": "Game & 8-bit",
+  "keywords": "meledak, ledakan kecil",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_nyawa_tambah",
+  "label": "Nyawa tambahan",
+  "mood": "Game & 8-bit",
+  "keywords": "nyawa, hidup lagi, bangkit, selamat",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_menang_8bit",
+  "label": "Menang 8-bit",
+  "mood": "Game & 8-bit",
+  "keywords": "menang game, berhasil menang, juara game",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_pilih_menu",
+  "label": "Pilih menu 8-bit",
+  "mood": "Game & 8-bit",
+  "keywords": "pilih, menu, tombol game",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_hujan",
+  "label": "Hujan",
+  "mood": "Alam",
+  "keywords": "hujan, gerimis, air hujan",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_hujan_deras",
+  "label": "Hujan deras",
+  "mood": "Alam",
+  "keywords": "hujan deras, badai, lebat",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_petir",
+  "label": "Petir guntur",
+  "mood": "Alam",
+  "keywords": "petir, guntur, geledek, kilat, badai",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_angin",
+  "label": "Angin",
+  "mood": "Alam",
+  "keywords": "angin, berangin, sejuk",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_ombak",
+  "label": "Ombak pantai",
+  "mood": "Alam",
+  "keywords": "ombak, pantai, laut, gelombang",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_sungai",
+  "label": "Sungai mengalir",
+  "mood": "Alam",
+  "keywords": "sungai, air mengalir, kali, air terjun",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_tetes_air",
+  "label": "Tetes air",
+  "mood": "Alam",
+  "keywords": "tetes, tetesan, tes",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_api_unggun",
+  "label": "Api unggun",
+  "mood": "Alam",
+  "keywords": "api, api unggun, terbakar, kayu bakar",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_jangkrik",
+  "label": "Jangkrik malam",
+  "mood": "Alam",
+  "keywords": "jangkrik, malam hari, sunyi malam",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_burung",
+  "label": "Burung berkicau",
+  "mood": "Alam",
+  "keywords": "burung, kicau, pagi hari, hutan, taman",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_detak_jantung",
+  "label": "Detak jantung",
+  "mood": "Horor & tegang",
+  "keywords": "detak jantung, deg degan, jantung, tegang, gugup",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_dengung_seram",
+  "label": "Dengung seram",
+  "mood": "Horor & tegang",
+  "keywords": "seram, horor, hantu, angker, mistis",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_jumpscare",
+  "label": "Jumpscare",
+  "mood": "Horor & tegang",
+  "keywords": "jumpscare, kaget, mengagetkan, dor",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_biola_tegang",
+  "label": "Gesekan biola tegang",
+  "mood": "Horor & tegang",
+  "keywords": "mencekam, suspense",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_pintu_berderit",
+  "label": "Pintu berderit",
+  "mood": "Horor & tegang",
+  "keywords": "pintu berderit, pintu tua, krieet, rumah tua",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_lonceng_seram",
+  "label": "Lonceng seram",
+  "mood": "Horor & tegang",
+  "keywords": "lonceng seram, tengah malam, kematian",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_bisikan",
+  "label": "Bisikan",
+  "mood": "Horor & tegang",
+  "keywords": "bisikan, berbisik, bisik",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_ledakan",
+  "label": "Ledakan",
+  "mood": "Aksi",
+  "keywords": "ledakan, meledak, bom, duar",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_pukulan",
+  "label": "Pukulan",
+  "mood": "Aksi",
+  "keywords": "pukul, tinju, hajar, bug",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_tendangan",
+  "label": "Tendangan",
+  "mood": "Aksi",
+  "keywords": "tendang, tendangan",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_pedang",
+  "label": "Tebasan pedang",
+  "mood": "Aksi",
+  "keywords": "pedang, tebas, sabet, potong",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_cambuk",
+  "label": "Cambuk",
+  "mood": "Aksi",
+  "keywords": "cambuk, cetar, cambukan",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_tembakan",
+  "label": "Tembakan",
+  "mood": "Aksi",
+  "keywords": "tembakan, pistol, senjata, dor dor",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_kaca_pecah",
+  "label": "Kaca pecah",
+  "mood": "Aksi",
+  "keywords": "kaca pecah, pecah, prang, piring pecah",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_logam",
+  "label": "Benturan logam",
+  "mood": "Aksi",
+  "keywords": "logam, besi, klang, tang",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_gedebuk",
+  "label": "Gedebuk",
+  "mood": "Aksi",
+  "keywords": "gedebuk, jatuh keras, ambruk, roboh",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_laser",
+  "label": "Laser",
+  "mood": "Sci-fi & teknologi",
+  "keywords": "laser, sinar, tembak laser",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_teleport",
+  "label": "Teleport",
+  "mood": "Sci-fi & teknologi",
+  "keywords": "teleport, menghilang, lenyap",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_robot",
+  "label": "Robot bip bup",
+  "mood": "Sci-fi & teknologi",
+  "keywords": "robot, komputer bicara",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_komputer",
+  "label": "Komputer memproses",
+  "mood": "Sci-fi & teknologi",
+  "keywords": "memproses, loading, menganalisis",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_hologram",
+  "label": "Hologram",
+  "mood": "Sci-fi & teknologi",
+  "keywords": "hologram, futuristik, canggih, teknologi",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_pemindai",
+  "label": "Pemindai",
+  "mood": "Sci-fi & teknologi",
+  "keywords": "scan, pindai, memindai, deteksi",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_alarm_pesawat",
+  "label": "Alarm pesawat",
+  "mood": "Sci-fi & teknologi",
+  "keywords": "alarm, bahaya, darurat, peringatan, awas",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_mati_daya",
+  "label": "Mati daya",
+  "mood": "Sci-fi & teknologi",
+  "keywords": "padam, mati lampu, shutdown",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_nyala_daya",
+  "label": "Menyala",
+  "mood": "Sci-fi & teknologi",
+  "keywords": "nyala, power on",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_warp",
+  "label": "Warp kecepatan cahaya",
+  "mood": "Sci-fi & teknologi",
+  "keywords": "warp, luar angkasa, roket, meluncur",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_klakson_mobil",
+  "label": "Klakson mobil",
+  "mood": "Kendaraan & kota",
+  "keywords": "klakson, mobil, tin tin, macet",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_sirene_polisi",
+  "label": "Sirene polisi",
+  "mood": "Kendaraan & kota",
+  "keywords": "polisi, sirene, ditangkap",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_sirene_ambulans",
+  "label": "Sirene ambulans",
+  "mood": "Kendaraan & kota",
+  "keywords": "ambulans, darurat, rumah sakit",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_bel_sepeda",
+  "label": "Bel sepeda",
+  "mood": "Kendaraan & kota",
+  "keywords": "sepeda, kring, bel sepeda",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_klakson_kereta",
+  "label": "Klakson kereta",
+  "mood": "Kendaraan & kota",
+  "keywords": "kereta, kereta api, stasiun, tut tut",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_pesawat_lewat",
+  "label": "Pesawat lewat",
+  "mood": "Kendaraan & kota",
+  "keywords": "pesawat, terbang, bandara",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_telepon",
+  "label": "Telepon berdering",
+  "mood": "Rumah & aktivitas",
+  "keywords": "telepon, berdering, ada telepon, kring kring",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_bel_pintu",
+  "label": "Bel pintu",
+  "mood": "Rumah & aktivitas",
+  "keywords": "bel rumah, tamu datang, ada tamu, bel pintu",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_ketuk_pintu",
+  "label": "Ketukan pintu",
+  "mood": "Rumah & aktivitas",
+  "keywords": "ketuk, tok tok, permisi, mengetuk",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_jam_berdetak",
+  "label": "Jam berdetak",
+  "mood": "Rumah & aktivitas",
+  "keywords": "jam, detik, tik tok",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_alarm_jam",
+  "label": "Alarm jam weker",
+  "mood": "Rumah & aktivitas",
+  "keywords": "alarm, bangun, weker, bangun pagi",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_kamera_jepret",
+  "label": "Kamera jepret",
+  "mood": "Rumah & aktivitas",
+  "keywords": "foto, jepret, kamera, cekrek, selfie",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_ketik_keyboard",
+  "label": "Mengetik keyboard",
+  "mood": "Rumah & aktivitas",
+  "keywords": "mengetik, ketik, keyboard, menulis, laptop",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_mesin_kasir",
+  "label": "Mesin kasir",
+  "mood": "Rumah & aktivitas",
+  "keywords": "kasir, beli, belanja, bayar, terjual, cha ching, jualan",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_tuang_air",
+  "label": "Tuang minuman",
+  "mood": "Rumah & aktivitas",
+  "keywords": "minum, tuang, gelas, kopi, teh",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_buka_kaleng",
+  "label": "Buka kaleng soda",
+  "mood": "Rumah & aktivitas",
+  "keywords": "soda, kaleng, segar, haus",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_drum_roll",
+  "label": "Drum roll panjang",
+  "mood": "Stinger & musik",
+  "keywords": "drum roll, siapa dia, pengumuman pemenang, penasaran",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_gong_besar",
+  "label": "Gong besar",
+  "mood": "Stinger & musik",
+  "keywords": "gong, pembukaan",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_simbal",
+  "label": "Simbal",
+  "mood": "Stinger & musik",
+  "keywords": "simbal, cymbal, crash",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_sting_tegang",
+  "label": "Sting tegang",
+  "mood": "Stinger & musik",
+  "keywords": "plot twist, mengejutkan, ternyata oh ternyata",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_kilau_ajaib",
+  "label": "Kilau ajaib",
+  "mood": "Stinger & musik",
+  "keywords": "ajaib, sihir, keajaiban, berkilau, cantik sekali, sulap",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_harpa",
+  "label": "Harpa glissando",
+  "mood": "Stinger & musik",
+  "keywords": "harpa, mimpi, membayangkan, khayalan, dulu kala",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_jingle_sedih",
+  "label": "Jingle sedih",
+  "mood": "Stinger & musik",
+  "keywords": "sedih, sayang sekali, menyedihkan",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_jingle_ceria",
+  "label": "Jingle ceria",
+  "mood": "Stinger & musik",
+  "keywords": "ceria, gembira, bahagia, asyik",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_piano_dramatis",
+  "label": "Piano dramatis",
+  "mood": "Stinger & musik",
+  "keywords": "dramatis",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_lonceng_gereja",
+  "label": "Lonceng gereja besar",
+  "mood": "Rohani",
+  "keywords": "lonceng gereja, gereja, ibadah dimulai",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_lonceng_kecil",
+  "label": "Lonceng kecil",
+  "mood": "Rohani",
+  "keywords": "lonceng kecil, natal, kudus, sukacita",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_chime_surgawi",
+  "label": "Chime surgawi",
+  "mood": "Rohani",
+  "keywords": "surga, damai, sorga, kemuliaan, hadirat tuhan",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_amin",
+  "label": "Amin (organ)",
+  "mood": "Rohani",
+  "keywords": "amin, haleluya, puji tuhan, puji syukur",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_organ_akord",
+  "label": "Organ gereja",
+  "mood": "Rohani",
+  "keywords": "organ, kidung, nyanyian, pujian",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_peluit",
+  "label": "Peluit wasit",
+  "mood": "Olahraga",
+  "keywords": "peluit, wasit, prit, mulai pertandingan",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_peluit_panjang",
+  "label": "Peluit panjang",
+  "mood": "Olahraga",
+  "keywords": "peluit panjang, selesai pertandingan, waktu habis",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_bel_tinju",
+  "label": "Bel ronde tinju",
+  "mood": "Olahraga",
+  "keywords": "ronde, tinju, pertarungan, dimulai ronde",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "fx_pantulan_bola",
+  "label": "Pantulan bola",
+  "mood": "Olahraga",
+  "keywords": "bola, basket, memantul",
+  "source": "Disintesis oleh skrip Natara (domain publik)",
+  "license": "CC0"
+ },
+ {
+  "id": "kn_confirmation_001",
+  "label": "Konfirmasi 1",
+  "mood": "Antarmuka",
+  "keywords": "oke, sip, setuju",
+  "source": "Kenney.nl",
+  "license": "CC0",
+  "author": "Kenney"
+ },
+ {
+  "id": "kn_confirmation_002",
+  "label": "Konfirmasi 2",
+  "mood": "Antarmuka",
+  "keywords": "konfirmasi",
+  "source": "Kenney.nl",
+  "license": "CC0",
+  "author": "Kenney"
+ },
+ {
+  "id": "kn_confirmation_004",
+  "label": "Konfirmasi 3",
+  "mood": "Antarmuka",
+  "keywords": "dikonfirmasi",
+  "source": "Kenney.nl",
+  "license": "CC0",
+  "author": "Kenney"
+ },
+ {
+  "id": "kn_error_002",
+  "label": "Error 2",
+  "mood": "Antarmuka",
+  "keywords": "eror",
+  "source": "Kenney.nl",
+  "license": "CC0",
+  "author": "Kenney"
+ },
+ {
+  "id": "kn_error_005",
+  "label": "Error 3",
+  "mood": "Antarmuka",
+  "keywords": "ups",
+  "source": "Kenney.nl",
+  "license": "CC0",
+  "author": "Kenney"
+ },
+ {
+  "id": "kn_error_008",
+  "label": "Error 4",
+  "mood": "Antarmuka",
+  "keywords": "waduh",
+  "source": "Kenney.nl",
+  "license": "CC0",
+  "author": "Kenney"
+ },
+ {
+  "id": "kn_glass_001",
+  "label": "Kaca berdenting 1",
+  "mood": "Antarmuka",
+  "keywords": "kaca, denting",
+  "source": "Kenney.nl",
+  "license": "CC0",
+  "author": "Kenney"
+ },
+ {
+  "id": "kn_glass_003",
+  "label": "Kaca berdenting 2",
+  "mood": "Antarmuka",
+  "keywords": "cling",
+  "source": "Kenney.nl",
+  "license": "CC0",
+  "author": "Kenney"
+ },
+ {
+  "id": "kn_glass_006",
+  "label": "Kaca berdenting 3",
+  "mood": "Antarmuka",
+  "keywords": "berkilau",
+  "source": "Kenney.nl",
+  "license": "CC0",
+  "author": "Kenney"
+ },
+ {
+  "id": "kn_glitch_001",
+  "label": "Glitch 2",
+  "mood": "Antarmuka",
+  "keywords": "gangguan, sinyal jelek",
+  "source": "Kenney.nl",
+  "license": "CC0",
+  "author": "Kenney"
+ },
+ {
+  "id": "kn_glitch_003",
+  "label": "Glitch 3",
+  "mood": "Antarmuka",
+  "keywords": "nge lag, lemot",
+  "source": "Kenney.nl",
+  "license": "CC0",
+  "author": "Kenney"
+ },
+ {
+  "id": "kn_drop_001",
+  "label": "Jatuhkan 1",
+  "mood": "Antarmuka",
+  "keywords": "taruh, letakkan",
+  "source": "Kenney.nl",
+  "license": "CC0",
+  "author": "Kenney"
+ },
+ {
+  "id": "kn_drop_003",
+  "label": "Jatuhkan 2",
+  "mood": "Antarmuka",
+  "keywords": "jatuhkan",
+  "source": "Kenney.nl",
+  "license": "CC0",
+  "author": "Kenney"
+ },
+ {
+  "id": "kn_pluck_001",
+  "label": "Petik 1",
+  "mood": "Antarmuka",
+  "keywords": "petik",
+  "source": "Kenney.nl",
+  "license": "CC0",
+  "author": "Kenney"
+ },
+ {
+  "id": "kn_pluck_002",
+  "label": "Petik 2",
+  "mood": "Antarmuka",
+  "keywords": "petikan",
+  "source": "Kenney.nl",
+  "license": "CC0",
+  "author": "Kenney"
+ },
+ {
+  "id": "kn_question_001",
+  "label": "Pertanyaan 1",
+  "mood": "Antarmuka",
+  "keywords": "pertanyaan, tanya, bertanya",
+  "source": "Kenney.nl",
+  "license": "CC0",
+  "author": "Kenney"
+ },
+ {
+  "id": "kn_question_003",
+  "label": "Pertanyaan 2",
+  "mood": "Antarmuka",
+  "keywords": "hmm, kenapa ya",
+  "source": "Kenney.nl",
+  "license": "CC0",
+  "author": "Kenney"
+ },
+ {
+  "id": "kn_scratch_001",
+  "label": "Gores 1",
+  "mood": "Antarmuka",
+  "keywords": "gores",
+  "source": "Kenney.nl",
+  "license": "CC0",
+  "author": "Kenney"
+ },
+ {
+  "id": "kn_scratch_004",
+  "label": "Gores 2",
+  "mood": "Antarmuka",
+  "keywords": "goresan",
+  "source": "Kenney.nl",
+  "license": "CC0",
+  "author": "Kenney"
+ },
+ {
+  "id": "kn_maximize_003",
+  "label": "Membesar 1",
+  "mood": "Antarmuka",
+  "keywords": "membesar, besar",
+  "source": "Kenney.nl",
+  "license": "CC0",
+  "author": "Kenney"
+ },
+ {
+  "id": "kn_maximize_008",
+  "label": "Membesar 2",
+  "mood": "Antarmuka",
+  "keywords": "perbesar",
+  "source": "Kenney.nl",
+  "license": "CC0",
+  "author": "Kenney"
+ },
+ {
+  "id": "kn_minimize_001",
+  "label": "Mengecil 1",
+  "mood": "Antarmuka",
+  "keywords": "mengecil, kecil",
+  "source": "Kenney.nl",
+  "license": "CC0",
+  "author": "Kenney"
+ },
+ {
+  "id": "kn_minimize_006",
+  "label": "Mengecil 2",
+  "mood": "Antarmuka",
+  "keywords": "perkecil",
+  "source": "Kenney.nl",
+  "license": "CC0",
+  "author": "Kenney"
+ },
+ {
+  "id": "kn_open_001",
+  "label": "Buka 1",
+  "mood": "Antarmuka",
+  "keywords": "buka, membuka",
+  "source": "Kenney.nl",
+  "license": "CC0",
+  "author": "Kenney"
+ },
+ {
+  "id": "kn_open_003",
+  "label": "Buka 2",
+  "mood": "Antarmuka",
+  "keywords": "terbuka",
+  "source": "Kenney.nl",
+  "license": "CC0",
+  "author": "Kenney"
+ },
+ {
+  "id": "kn_close_001",
+  "label": "Tutup 1",
+  "mood": "Antarmuka",
+  "keywords": "tutup, ditutup",
+  "source": "Kenney.nl",
+  "license": "CC0",
+  "author": "Kenney"
+ },
+ {
+  "id": "kn_close_003",
+  "label": "Tutup 2",
+  "mood": "Antarmuka",
+  "keywords": "menutup",
+  "source": "Kenney.nl",
+  "license": "CC0",
+  "author": "Kenney"
+ },
+ {
+  "id": "kn_select_002",
+  "label": "Pilih 1",
+  "mood": "Antarmuka",
+  "keywords": "pilih",
+  "source": "Kenney.nl",
+  "license": "CC0",
+  "author": "Kenney"
+ },
+ {
+  "id": "kn_select_006",
+  "label": "Pilih 2",
+  "mood": "Antarmuka",
+  "keywords": "dipilih",
+  "source": "Kenney.nl",
+  "license": "CC0",
+  "author": "Kenney"
+ },
+ {
+  "id": "kn_toggle_001",
+  "label": "Saklar 1",
+  "mood": "Antarmuka",
+  "keywords": "saklar, nyalakan",
+  "source": "Kenney.nl",
+  "license": "CC0",
+  "author": "Kenney"
+ },
+ {
+  "id": "kn_toggle_004",
+  "label": "Saklar 2",
+  "mood": "Antarmuka",
+  "keywords": "matikan",
+  "source": "Kenney.nl",
+  "license": "CC0",
+  "author": "Kenney"
+ },
+ {
+  "id": "kn_bong_001",
+  "label": "Bong",
+  "mood": "Antarmuka",
+  "keywords": "bong",
+  "source": "Kenney.nl",
+  "license": "CC0",
+  "author": "Kenney"
+ },
+ {
+  "id": "kn_tick_001",
+  "label": "Tik",
+  "mood": "Antarmuka",
+  "keywords": "tik, centang",
+  "source": "Kenney.nl",
+  "license": "CC0",
+  "author": "Kenney"
+ },
+ {
+  "id": "kn_scroll_005",
+  "label": "Gulir",
+  "mood": "Antarmuka",
+  "keywords": "gulir, scroll",
+  "source": "Kenney.nl",
+  "license": "CC0",
+  "author": "Kenney"
+ },
+ {
+  "id": "kn_switch_006",
+  "label": "Saklar panjang",
+  "mood": "Antarmuka",
+  "keywords": "ganti, pindah mode",
+  "source": "Kenney.nl",
+  "license": "CC0",
+  "author": "Kenney"
+ },
+ {
+  "id": "kn_rollover2",
+  "label": "Sorot",
+  "mood": "Antarmuka",
+  "keywords": "sorot",
+  "source": "Kenney.nl",
+  "license": "CC0",
+  "author": "Kenney"
+ },
+ {
+  "id": "kn_click1",
+  "label": "Klik mouse",
+  "mood": "Antarmuka",
+  "keywords": "mouse",
+  "source": "Kenney.nl",
+  "license": "CC0",
+  "author": "Kenney"
  }
 ]

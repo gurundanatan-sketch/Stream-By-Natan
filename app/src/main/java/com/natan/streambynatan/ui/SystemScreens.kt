@@ -29,6 +29,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.selection.toggleable
 import kotlinx.coroutines.launch
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
@@ -376,11 +378,28 @@ fun AudienceLiveTools(activity: MainActivity, engine: LiveEngine?) {
 fun ReviewPage(activity: MainActivity, s: AppSettings, up: Upd) {
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var busy by remember { mutableStateOf("") }
+    /** Screenshot yang berisi beberapa komentar: dipilih dulu mana yang dipakai. */
+    var chooseQueue by remember { mutableStateOf<List<List<com.natan.streambynatan.data.ReviewComment>>>(emptyList()) }
     val list = s.reviewComments
+    chooseQueue.firstOrNull()?.let { found ->
+        ReviewChooser(found) { chosen ->
+            found.filter { it !in chosen }.forEach { com.natan.streambynatan.features.ReviewImport.delete(it) }
+            if (chosen.isNotEmpty()) Graph.settings.update { it.copy(reviewComments = it.reviewComments + chosen) }
+            activity.message.value = "${chosen.size} komentar ditambahkan."
+            chooseQueue = chooseQueue.drop(1)
+        }
+    }
     GlassCard {
         SectionTitle("Review komentar (${list.size})")
         Text("Siapkan screenshot komentar dari Facebook, Instagram, TikTok, WhatsApp, dan lainnya. Nama akun dan isi komentar dibaca otomatis dari gambarnya, lalu bisa kamu perbaiki. Saat live: ucapkan tampilkan review komentar, review komentar berikutnya, atau tutup review komentar.", color = Neon.Muted)
         SwitchRow("Bacakan ke headsetku", s.features.reviewReadAloud, "Nama akun dan isi komentar dibacakan pelan, penonton tidak mendengar") { v -> up { it.copy(features = it.features.copy(reviewReadAloud = v)) } }
+        val d = s.reviewDisplay
+        fun setD(f: (com.natan.streambynatan.data.ReviewDisplay) -> com.natan.streambynatan.data.ReviewDisplay) = up { it.copy(reviewDisplay = f(it.reviewDisplay)) }
+        SwitchRow("Pangkas komentar otomatis", d.autoCrop, "Dari screenshot layar penuh, hanya kotak komentarnya yang diambil: foto profil, nama akun, dan isinya. Kalau ada beberapa komentar, kamu memilih mana yang dipakai.") { v -> setD { it.copy(autoCrop = v) } }
+        SwitchRow("Samarkan foto profil & nama akun", d.blurIdentity, "Di layar siaran saja. Nama tetap dibacakan ke headsetmu.") { v -> setD { it.copy(blurIdentity = v) } }
+        SwitchRow("Isi bawah (selebar layar)", d.fillBottom, "Komentar dibuat selebar layar di bagian bawah") { v -> setD { it.copy(fillBottom = v) } }
+        if (!d.fillBottom) ChoiceRow("Ukuran komentar", listOf(50, 60, 70, 84, 100).map { "$it" to "$it persen lebar layar" }, "${d.sizePct}") { v -> setD { it.copy(sizePct = v.toInt()) } }
+        ChoiceRow("Jarak dari tepi bawah", listOf(3, 7, 12, 18, 25).map { "$it" to "$it persen" + if (it >= 12) " (tidak tertutup tombol TikTok/YouTube)" else "" }, "${d.bottomPct}") { v -> setD { it.copy(bottomPct = v.toInt()) } }
         if (busy.isNotBlank()) Text(busy, color = Neon.Cyan, modifier = Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite })
         NeonButton("Tambah screenshot komentar (bisa banyak)", Modifier.heightIn(min = 56.dp), icon = Icons.Filled.AddPhotoAlternate) {
             if (busy.isNotBlank()) return@NeonButton
@@ -389,13 +408,14 @@ fun ReviewPage(activity: MainActivity, s: AppSettings, up: Upd) {
                 scope.launch {
                     var added = 0
                     uris.forEachIndexed { i, u ->
-                        busy = "Membaca komentar ${i + 1} dari ${uris.size}…"
-                        com.natan.streambynatan.features.ReviewImport.import(activity, u)?.let { item ->
-                            Graph.settings.update { it.copy(reviewComments = it.reviewComments + item) }; added++
-                        }
+                        busy = "Membaca screenshot ${i + 1} dari ${uris.size}…"
+                        val found = com.natan.streambynatan.features.ReviewImport.prepare(activity, u, s.reviewDisplay.autoCrop)
+                        if (found.size == 1) { Graph.settings.update { it.copy(reviewComments = it.reviewComments + found) }; added++ }
+                        else if (found.size > 1) chooseQueue = chooseQueue + listOf(found)
                     }
                     busy = ""
-                    activity.message.value = "$added komentar ditambahkan. Periksa nama akun dan isinya."
+                    val waiting = chooseQueue.sumOf { it.size }
+                    activity.message.value = "$added komentar ditambahkan." + (if (waiting > 0) " Ada screenshot berisi beberapa komentar, pilih komentar yang mau dipakai." else " Periksa nama akun dan isinya.")
                 }
             }
         }
@@ -497,4 +517,40 @@ fun ReviewScreenLiveTools(activity: MainActivity, engine: LiveEngine?) {
         GhostButton((if (item.done) "✓ " else "") + "Tampilkan ${item.account.ifBlank { "komentar" }}: ${item.text.take(40)}", icon = Icons.Filled.Comment) { brain.review.show(item) }
     }
     Text("Perintah suara: tampilkan review komentar, review komentar berikutnya, review komentar sebelumnya, ulangi, tutup review komentar. Setiap komentar jadi satu potongan video di tab Rekaman.", color = Neon.Muted)
+}
+
+
+/** Memilih komentar dari screenshot yang berisi beberapa komentar. */
+@Composable
+private fun ReviewChooser(found: List<com.natan.streambynatan.data.ReviewComment>, onDone: (List<com.natan.streambynatan.data.ReviewComment>) -> Unit) {
+    var picked by remember(found) { mutableStateOf(setOf<String>()) }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = { onDone(emptyList()) },
+        title = { Text("Ditemukan ${found.size} komentar. Pilih yang mau dipakai.") },
+        text = {
+            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+                GhostButton(if (picked.size == found.size) "Batalkan semua pilihan" else "Pilih semua", icon = Icons.Filled.DoneAll) {
+                    picked = if (picked.size == found.size) emptySet() else found.map { it.id }.toSet()
+                }
+                found.forEachIndexed { i, c ->
+                    val on = c.id in picked
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                            .toggleable(value = on, role = androidx.compose.ui.semantics.Role.Checkbox) { v -> picked = if (v) picked + c.id else picked - c.id }
+                            .padding(vertical = 6.dp),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    ) {
+                        androidx.compose.material3.Checkbox(checked = on, onCheckedChange = null)
+                        Column(Modifier.padding(start = 8.dp)) {
+                            Text("Komentar ${i + 1} dari akun ${c.account.ifBlank { "tanpa nama" }}: ${c.text}", style = MaterialTheme.typography.bodyMedium)
+                            val bmp = remember(c.image) { runCatching { android.graphics.BitmapFactory.decodeFile(c.image) }.getOrNull() }
+                            bmp?.let { androidx.compose.foundation.Image(it.asImageBitmap(), contentDescription = null, modifier = Modifier.fillMaxWidth().heightIn(max = 120.dp)) }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = { onDone(found.filter { it.id in picked }) }) { Text("Pakai ${picked.size} komentar") } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = { onDone(emptyList()) }) { Text("Batal") } },
+    )
 }

@@ -523,6 +523,7 @@ private fun ToolsSheet(activity: MainActivity) {
         NeonButton("Bagikan layar", icon = Icons.Filled.ScreenShare) { activity.shareScreenDuringLive() }
     }
     ReviewScreenLiveTools(activity, engine)
+    BrollLiveTools(engine)
 
     SectionTitle("Kamera")
     val names = remember { engine?.cameraNames().orEmpty() }
@@ -894,9 +895,22 @@ private fun EnhanceSheet(activity: MainActivity) {
         }
         // ---------------- efek suara
         "efek" -> {
-            Text("Ketuk untuk memutar efek suara.", color = Neon.Muted)
+            Text("Ketuk untuk memutar efek suara. Pilih kategori atau cari dengan nama.", color = Neon.Muted)
             val labels = Graph.sounds.effects.associate { it.id to it.label } + s.customSounds.associate { it.id to it.name }
-            val ids = (s.floatingSfx + s.customSounds.map { it.id } + Graph.sounds.effects.take(24).map { it.id }).distinct()
+            var sfxCat by remember { mutableStateOf("fav") }
+            var sfxFind by remember { mutableStateOf("") }
+            val cats = listOf("fav" to "Favorit & punyaku", "all" to "Semua (${Graph.sounds.effects.size})") + Graph.sounds.categories.map { c -> c to "$c (${Graph.sounds.effects.count { it.mood == c }})" }
+            ChoiceRow("Kategori efek suara", cats, sfxCat) { sfxCat = it }
+            Field("Cari efek suara", sfxFind) { sfxFind = it }
+            val q = com.natan.streambynatan.features.TextTools.normalize(sfxFind)
+            val ids = when {
+                q.isNotBlank() -> (Graph.sounds.effects.filter { e -> com.natan.streambynatan.features.TextTools.normalize(e.label + " " + e.keywords + " " + e.mood).contains(q) }.map { it.id } +
+                    s.customSounds.filter { com.natan.streambynatan.features.TextTools.normalize(it.name).contains(q) }.map { it.id })
+                sfxCat == "fav" -> (s.floatingSfx + s.customSounds.map { it.id } + Graph.sounds.effects.take(24).map { it.id }).distinct()
+                sfxCat == "all" -> Graph.sounds.effects.map { it.id }
+                else -> Graph.sounds.effects.filter { it.mood == sfxCat }.map { it.id }
+            }
+            if (ids.isEmpty()) Text("Tidak ada efek suara yang cocok.", color = Neon.Muted)
             TileGrid(ids) { id, m -> PickTile(labels[id] ?: id, false, m, icon = Icons.Filled.Campaign) { Graph.sounds.play(id, s.giftSfx.volume, s.customSounds) } }
         }
         // ---------------- mikrofon & pengubah suara

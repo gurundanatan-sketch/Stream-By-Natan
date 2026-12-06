@@ -19,15 +19,19 @@ data class SoundItem(
     val license: String = "",
     val author: String = "",
     val credit: String = "",
+    /** Kata pemicu untuk saran dari ucapan, dipisah koma. */
+    val keywords: String = "",
 )
 
-/** Kumpulan efek suara (200 dari Commons + buatan sendiri) dan musik latar (20 suasana + lagu sendiri). */
+/** Pustaka efek suara (sekitar 190, per kategori seperti CapCut) dan musik latar. */
 class SoundBoard(private val context: Context, private val mixer: PcmMixer) {
     private val cache = ConcurrentHashMap<String, ShortArray>()
     private val worker = Executors.newSingleThreadExecutor()
 
     val effects: List<SoundItem> by lazy { loadCatalog("sfx_catalog.json") }
     val musicTracks: List<SoundItem> by lazy { loadCatalog("music_catalog.json") }
+    /** Kategori efek suara, urut seperti di katalog. */
+    val categories: List<String> by lazy { effects.map { it.mood.ifBlank { "Lainnya" } }.distinct() }
 
     private fun loadCatalog(name: String): List<SoundItem> = runCatching {
         val text = context.assets.open(name).bufferedReader().use { it.readText() }

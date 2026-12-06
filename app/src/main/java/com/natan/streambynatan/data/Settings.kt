@@ -57,6 +57,11 @@ data class AppSettings(
     val appLock: AppLockConfig = AppLockConfig(),
     /** Review komentar dari media sosial lain, disiapkan sebelum live. */
     val reviewComments: List<ReviewComment> = emptyList(),
+    val reviewDisplay: ReviewDisplay = ReviewDisplay(),
+    /** Saran B-roll & efek dari ucapan host. */
+    val broll: BrollConfig = BrollConfig(),
+    val brollRules: List<BrollRule> = emptyList(),
+    val brollMedia: List<BrollMedia> = emptyList(),
     /** Saran tema musiman yang sudah ditolak (contoh "natal-2026"). */
     val dismissedThemeSuggest: String = "",
     val presentation: PresentationConfig = PresentationConfig(),
@@ -533,6 +538,74 @@ data class ReviewComment(
     val text: String = "",
     val source: String = "",
     val done: Boolean = false,
+    /** Bagian foto profil + nama akun di gambar ("kiri,atas,kanan,bawah"), untuk disamarkan. */
+    val identityBox: String = "",
+)
+
+/** Tampilan review komentar di layar siaran. */
+@Serializable
+data class ReviewDisplay(
+    /** Dari screenshot layar penuh, ambil hanya kotak komentarnya. */
+    val autoCrop: Boolean = true,
+    /** Samarkan foto profil & nama akun di layar siaran. */
+    val blurIdentity: Boolean = false,
+    /** Lebar maksimal gambar (persen lebar layar). */
+    val sizePct: Int = 84,
+    /** Jarak dari tepi bawah (persen tinggi layar). */
+    val bottomPct: Int = 7,
+    /** Isi bawah: selebar layar. */
+    val fillBottom: Boolean = false,
+)
+
+/** Saran B-roll, efek suara, teks, dan musik dari kata yang kamu ucapkan saat live. */
+@Serializable
+data class BrollConfig(
+    val enabled: Boolean = false,
+    /** auto = langsung tampil | mixed = yang yakin langsung, sisanya saran | suggest = semua jadi saran. */
+    val mode: String = "auto",
+    val images: Boolean = true,
+    val sfx: Boolean = true,
+    val text: Boolean = true,
+    val music: Boolean = false,
+    /** low | mid | high: seberapa sering. */
+    val density: String = "mid",
+    /** full | pip | split | bottom */
+    val display: String = "pip",
+    val sizePct: Int = 40,
+    val position: String = "top_right",
+    val durationSec: Int = 5,
+    val sfxVolume: Float = 0.8f,
+    /** Kamus bawaan (efek suara, teks penekanan, suasana musik). */
+    val builtinWords: Boolean = true,
+    /** Kata yang tidak boleh diberi efek, dipisah koma. */
+    val ignoreWords: String = "",
+    /** Musik untuk setiap suasana: sedih, semangat, rohani, santai, tegang (alamat file). */
+    val moodMusic: Map<String, String> = emptyMap(),
+)
+
+/** Kata khusus buatanmu: setiap kata ini diucapkan, langsung muncul gambar/efek/teks/musik pilihanmu. */
+@Serializable
+data class BrollRule(
+    val id: String,
+    val words: String = "",
+    val media: String = "",
+    val mediaType: String = "image",
+    val sfx: String = "",
+    val text: String = "",
+    val music: String = "",
+    /** true = selalu langsung dipasang (walau mode saran). */
+    val always: Boolean = true,
+)
+
+/** Gambar/video B-roll milikmu, dengan kata pemicunya. */
+@Serializable
+data class BrollMedia(
+    val id: String,
+    val path: String,
+    val type: String = "image",
+    val name: String = "",
+    /** Kata pemicu, dipisah koma (diisi otomatis dari isi gambar, bisa diubah). */
+    val tags: String = "",
 )
 
 /** Perintah bot di komentar. */

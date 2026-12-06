@@ -190,6 +190,7 @@ dependencies {
     implementation 'com.google.mlkit:face-detection:16.1.7'
     // ML Kit pengenal teks (offline): membaca tulisan halaman PDF untuk dibacakan ke headset
     implementation 'com.google.mlkit:text-recognition:16.0.1'
+    implementation 'com.google.mlkit:image-labeling:17.0.9'
 
     // FFmpeg: potong rekaman per pertanyaan/poin & ambil suara dari video untuk efek suara
     implementation 'com.moizhassan.ffmpeg:ffmpeg-kit-16kb:6.1.1'

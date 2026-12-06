@@ -48,7 +48,8 @@ private val pages = listOf(
     Page("voice", "Perintah suara", "Kalimat pemicu yang bisa diatur", Icons.Filled.KeyboardVoice),
     Page("notes", "Catatan live & lirik", "Catatan poin, ayat, lirik Live music", Icons.Filled.MenuBook),
     Page("audience", "Penonton & jualan", "Bot perintah !, bar target, notifikasi, kartu ucapan, produk", Icons.Filled.Groups),
-    Page("review", "Review komentar", "Screenshot komentar dari media sosial lain untuk ditampilkan saat live", Icons.Filled.RateReview),
+    Page("broll", "Saran B-roll dari ucapan", "Gambar, efek suara, teks, dan musik muncul dari kata yang kamu ucapkan", Icons.Filled.AutoAwesomeMotion),
+    Page("review", "Review komentar", "Screenshot komentar dari media sosial lain, dipangkas otomatis, ditampilkan saat live", Icons.Filled.RateReview),
     Page("smart", "Kecerdasan & koneksi", "Bisikan suasana, pelatih bicara, ingatan penonton, latihan perintah, internet putus", Icons.Filled.Lightbulb),
     Page("lock", "Kunci Aplikasi", "Sidik jari, PIN, atau kata sandi (bawaan mati)", Icons.Filled.Lock),
     Page("brand", "Paket brand & layar pembuka", "Logo, warna, hitung mundur suaramu, thumbnail otomatis, sponsor, tema musiman", Icons.Filled.Palette),
@@ -96,6 +97,7 @@ fun SettingsPage(activity: MainActivity, id: String, back: () -> Unit) {
             "audience" -> AudiencePage(activity, s, up)
             "smart" -> SmartPage(activity, s, up)
             "review" -> ReviewPage(activity, s, up)
+            "broll" -> BrollPage(activity, s, up)
             "lock" -> AppLockPage(activity, s, up)
             "brand" -> BrandPage(activity, s, up)
             "media" -> MediaPage(activity, s, up)
@@ -494,6 +496,8 @@ internal val actionLabels = mapOf(
     "pdf_back2" to "Mundur dua kalimat", "pdf_back3" to "Mundur tiga kalimat", "pdf_back5" to "Mundur lima kalimat",
     "pdf_next" to "Kalimat PDF berikutnya", "pdf_paragraph" to "Ulangi paragraf PDF", "pdf_from" to "Ulangi dari kata yang disebut",
     "pdf_top" to "Baca dari awal halaman", "pdf_pause" to "Jeda membaca PDF", "pdf_resume" to "Lanjut membaca PDF", "pdf_stop" to "Berhenti membaca PDF",
+    "broll_accept" to "Pasang saran B-roll", "broll_skip" to "Lewati saran B-roll", "broll_on" to "Nyalakan saran B-roll",
+    "broll_off" to "Matikan saran B-roll", "broll_hide" to "Tutup gambar B-roll",
     "review_show" to "Tampilkan review komentar", "review_next" to "Review komentar berikutnya", "review_prev" to "Review komentar sebelumnya",
     "review_close" to "Tutup review komentar", "review_repeat" to "Bacakan lagi review komentar",
     "screen_read" to "Baca layar yang dibagikan", "screen_read_top" to "Baca bagian atas layar", "screen_read_bottom" to "Baca bagian bawah layar",

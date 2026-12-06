@@ -106,6 +106,8 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
 
     /** Review komentar dari media sosial lain. */
     val review: ReviewShow by lazy { ReviewShow(context, engine, this) }
+    /** Saran B-roll, efek suara, teks, dan musik dari ucapan. */
+    val broll: BrollShow by lazy { BrollShow(context, engine) }
     /** Pembaca layar saat berbagi layar. */
     val screenReader: ScreenReader by lazy { ScreenReader(engine) }
 
@@ -246,7 +248,7 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
         guestChats.values.forEach { it.stop() }; guestChats.clear()
         g.guests.stop()
         runCatching { showcase.stop() }
-        runCatching { review.stop() }
+        runCatching { review.stop() }; runCatching { broll.stop() }
         runCatching { screenReader.clear() }
         g.tts.stopWhisper()
         if (wentLive) { recordSummary(); speakSummary() }
@@ -619,6 +621,7 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
         if (wentLive && f.pdfReader) runCatching { activeReader()?.onHostSpeech(final) }
         if (f.notesWhisper) followScript(text, final)
         if (muted) return
+        if (final && s.broll.enabled && activeReader() == null) runCatching { broll.onPhrase(text) }
         if (f.verseFromScript) verseFromScript(text)
         if (f.verseFromVoice && engine.mode != LiveMode.SCREEN) verseFromVoice(text, final)
         if (f.lyrics) followLyrics(text)
@@ -796,6 +799,12 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
                     else -> repeatQuestion()
                 }
             }
+            // ---------------- saran B-roll dari ucapan
+            "broll_accept" -> broll.accept()
+            "broll_skip" -> broll.skip()
+            "broll_on" -> { g.settings.update { it.copy(broll = it.broll.copy(enabled = true)) }; ok("Saran B-roll menyala.") }
+            "broll_off" -> { g.settings.update { it.copy(broll = it.broll.copy(enabled = false)) }; broll.stop(); ok("Saran B-roll mati.") }
+            "broll_hide" -> { broll.hide(); ok("B-roll ditutup.") }
             // ---------------- review komentar
             "review_show" -> review.showNextUnseen()
             "review_next" -> review.next()

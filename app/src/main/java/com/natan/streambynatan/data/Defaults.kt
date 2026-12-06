@@ -165,6 +165,12 @@ object Defaults {
         "screen_read_more" to listOf("lanjut baca layar", "baca lanjutan layar", "baca layar berikutnya"),
         "screen_read_from" to listOf("baca layar dari"),
         "screen_stop" to listOf("hentikan berbagi layar", "tutup berbagi layar", "berhenti berbagi layar", "stop berbagi layar"),
+        // ---------------- saran B-roll dari ucapan
+        "broll_accept" to listOf("pasang saran", "terima saran", "pakai saran"),
+        "broll_skip" to listOf("lewati saran", "buang saran", "tolak saran"),
+        "broll_on" to listOf("nyalakan saran b roll", "saran b roll nyala", "nyalakan saran otomatis", "nyalakan saran biroll"),
+        "broll_off" to listOf("matikan saran b roll", "saran b roll mati", "matikan saran otomatis", "matikan saran biroll"),
+        "broll_hide" to listOf("tutup b roll", "tutup gambar b roll", "tutup gambar saran", "tutup biroll"),
     )
 
     /** Saringan komentar: kata judi online & promosi (bisa diubah di Pengaturan). */

@@ -180,10 +180,21 @@ object Guides {
         )),
         Guide("review_comments", "Review komentar dari media sosial lain", "Alat", listOf(
             "Menyiapkan" to "Sebelum live, buka Pengaturan, Review komentar, lalu tekan Tambah screenshot komentar. Bisa pilih banyak gambar sekaligus. Nama akun dan isi komentar dibaca otomatis dari gambarnya. Periksa dan perbaiki kalau ada yang keliru, lalu atur urutannya dengan Naik dan Turun.",
+            "Pangkas komentar otomatis" to "Screenshot layar penuh tidak perlu dipotong sendiri. Aplikasi mencari kotak komentarnya, yaitu foto profil, nama akun, dan isi komentar, lalu hanya bagian itu yang diambil. Kalau dalam satu screenshot ada beberapa komentar, muncul daftar komentar yang ditemukan, dibacakan satu per satu, lalu kamu centang yang mau dipakai. Bisa dimatikan di Pengaturan, Review komentar.",
+            "Tampilan & privasi" to "Atur ukuran komentar, jarak dari tepi bawah supaya tidak tertutup tombol TikTok atau YouTube, atau Isi bawah selebar layar. Samarkan foto profil dan nama akun kalau tidak ingin identitas orang terlihat. Namanya tetap dibacakan ke headsetmu.",
             "Saat live" to "Ucapkan tampilkan review komentar. Gambar komentar muncul di tengah bawah dengan animasi, lalu nama akun dan isinya dibacakan pelan ke headsetmu. Bisa juga lewat Alat, bagian Review komentar.",
             "Perintah suara" to "Review komentar berikutnya, review komentar sebelumnya, ulangi atau bacakan lagi review, dan tutup review komentar.",
             "Potongan video" to "Setiap komentar jadi satu potongan video, dari saat ditampilkan sampai kamu bilang review komentar berikutnya atau tutup review komentar. Potongannya ada di tab Rekaman setelah live selesai. Rekam live harus menyala.",
             "Sesudahnya" to "Komentar yang sudah tampil diberi tanda. Di Pengaturan, Review komentar, tekan Hapus yang sudah tampil atau Tandai semua belum tampil.",
+        )),
+        Guide("broll", "Saran B-roll dari ucapan", "Alat", listOf(
+            "Fungsi" to "Sama seperti di Natara Editor Pro, tapi langsung saat live. Kata yang kamu ucapkan dicocokkan dengan gambar atau video B-roll milikmu, efek suara, teks penekanan, dan musik suasana. Contoh: kamu bilang kemarin saya ke pantai, gambar pantai milikmu muncul. Kamu bilang luar biasa, terdengar tepuk tangan dan muncul tulisan LUAR BIASA.",
+            "Menyiapkan" to "Pengaturan, Saran B-roll dari ucapan. Nyalakan, lalu tambahkan gambar atau video B-roll milikmu. Kata pemicunya diisi otomatis dari isi gambar dan nama filenya, dan bisa kamu ubah.",
+            "Tiga mode" to "Otomatis penuh (bawaan): langsung tampil tanpa perlu memilih. Campuran: kata khusus dan B-roll milikmu langsung tampil, kamus bawaan jadi saran. Saran: semua dibisikkan dulu ke headsetmu, lalu ucapkan pasang saran atau lewati saran dalam 15 detik.",
+            "Efek suara otomatis" to "Sekitar 190 efek suara dalam 15 kategori ikut dipakai: transisi, lucu dan meme, reaksi penonton, notifikasi, game, alam, horor, aksi, sci-fi, kendaraan, rumah, stinger, rohani, olahraga, dan antarmuka. Setiap efek punya kata pemicu, misalnya hujan, petir, kaget, jackpot, pengumuman, haleluya.",
+            "Kata khusus" to "Buat kata sendiri, misalnya Natara Studio, lalu pilih gambar, efek suara, teks, atau musiknya. Kalau ditandai Selalu, langsung dipasang walau mode Saran.",
+            "Tampilan" to "Jendela kecil dengan ukuran dan 9 posisi, tengah bawah, layar terbagi, atau layar penuh. Lama tampil dan kepadatan bisa diatur supaya siaran tidak terlalu ramai. Ada juga daftar kata yang diabaikan.",
+            "Perintah suara" to "Pasang saran, lewati saran, tutup b roll, nyalakan saran b roll, matikan saran b roll. Di Alat ada tombolnya juga. Coba kalimat di halaman pengaturannya untuk mengetes tanpa live.",
         )),
         Guide("screen_read_aloud", "Layar yang dibagikan dibacakan ke headset", "Alat", listOf(
             "Fungsi" to "Saat berbagi layar, tulisan yang terlihat di layar dibacakan pelan ke headsetmu, penonton tidak mendengar. Logo brand dan subtitle tidak ikut dibaca.",
@@ -328,6 +339,7 @@ object Guides {
         )),
         Guide("sfx", "Efek suara", "Sempurnakan", listOf(
             "Memutar" to "Sempurnakan, Efek suara. Ketuk nama efek untuk memutarnya. Penonton ikut mendengar.",
+            "Pustaka" to "Sekitar 190 efek suara seperti di CapCut, dibagi 15 kategori: Transisi, Lucu & meme, Reaksi penonton, Notifikasi, Game & 8-bit, Alam, Horor & tegang, Aksi, Sci-fi & teknologi, Kendaraan & kota, Rumah & aktivitas, Stinger & musik, Rohani, Olahraga, dan Antarmuka. Pilih kategori, atau ketik namanya di Cari efek suara.",
             "Efek untuk hadiah" to "Pengaturan, Mikrofon, musik & efek suara, bagian Efek suara otomatis untuk gift.",
             "Buat sendiri" to "Di bagian Efek suara sendiri (dari file audio atau video), pilih file, potong bagian yang diinginkan, lalu simpan dengan nama.",
         )),
