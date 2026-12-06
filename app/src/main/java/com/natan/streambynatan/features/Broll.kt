@@ -183,13 +183,18 @@ object BrollMatcher {
             if (cfg.sfx) {
                 // pustaka efek suara: kata pemicu & nama setiap efek; yang paling panjang (paling khusus) dipilih
                 var best: Pair<String, String>? = null
-                for (e in Graph.sounds.effects) if (e.mood != "Antarmuka") for (k in (e.keywords.split(',') + e.label.filter { !it.isDigit() })) {
+                for (e in Graph.sounds.effects) if (e.auto) for (k in (e.keywords.split(',') + e.label.filter { !it.isDigit() })) {
                     val kk = TextTools.normalize(k); if (kk.length < 3) continue
                     if ((best == null || kk.length > best.first.length) && ok(kk)) best = kk to e.id
                 }
                 best?.let { (w, id) -> out += BrollHit("sfx", w, id, "efek suara ${sfxName(id)}", false) }
                 // efek suara buatanmu yang namanya diucapkan
-                for (c in s.customSounds) { val k = TextTools.normalize(c.name); if (k.length >= 3 && ok(k)) out += BrollHit("sfx", k, c.id, "efek suara ${c.name}", false) }
+                // efek suara buatanmu (tanpa batas jumlah): nama & kata pemicunya; didahulukan dari pustaka
+                for (c in s.customSounds) {
+                    val k = (c.keywords.split(',') + c.name).map { TextTools.normalize(it) }.filter { it.length >= 3 }.firstOrNull { ok(it) } ?: continue
+                    out.add(out.indexOfFirst { it.kind == "sfx" && !it.forced && !it.sure }.let { if (it < 0) out.size else it }, BrollHit("sfx", k, c.id, "efek suara ${c.name}", true))
+                    break
+                }
             }
             if (cfg.text) BrollLibrary.textWords.firstOrNull { ok(TextTools.normalize(it)) }?.let { w -> out += BrollHit("text", w, w.replaceFirstChar { it.uppercase() }, "teks $w", false) }
             if (cfg.music) for ((mood, list) in BrollLibrary.moodWords) {

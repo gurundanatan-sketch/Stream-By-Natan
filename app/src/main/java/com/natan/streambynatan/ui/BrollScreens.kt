@@ -125,6 +125,39 @@ fun BrollPage(activity: MainActivity, s: AppSettings, up: UpB) {
         }
     }
 
+    // ---------------- efek suara otomatis
+    GlassCard {
+        SectionTitle("Efek suara yang muncul otomatis")
+        val auto = Graph.sounds.effects.filter { it.auto }
+        Text("Dari pustaka, hanya ${auto.size} efek suara yang biasa dipakai di konten yang muncul otomatis: " + auto.joinToString(", ") { it.label } + ". Efek lain tetap bisa diputar manual atau dipasang lewat kata khusus.", color = Neon.Muted)
+        Text("Efek suara buatanmu (${s.customSounds.size}, tanpa batas jumlah) juga muncul otomatis saat namanya atau kata pemicunya diucapkan, dan didahulukan dari pustaka.", color = Neon.Muted)
+        NeonButton("Tambah efek suara sendiri (bisa banyak)", Modifier.heightIn(min = 56.dp), icon = Icons.Filled.LibraryAdd) {
+            activity.pickMany(arrayOf("audio/*", "video/*")) { uris ->
+                if (uris.isEmpty()) return@pickMany
+                val added = uris.map { u ->
+                    val name = runCatching {
+                        activity.contentResolver.query(u, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c2 -> if (c2.moveToFirst()) c2.getString(0) else null }
+                    }.getOrNull().orEmpty().substringBeforeLast('.').replace('_', ' ').ifBlank { "Efek suara" }
+                    com.natan.streambynatan.data.CustomSound("my_" + java.util.UUID.randomUUID().toString().take(8), name, u.toString())
+                }
+                up { it.copy(customSounds = it.customSounds + added) }
+                activity.message.value = "${added.size} efek suara ditambahkan. Ganti namanya dan isi kata pemicunya."
+            }
+        }
+    }
+    s.customSounds.forEachIndexed { i, cs ->
+        fun setC(f: (com.natan.streambynatan.data.CustomSound) -> com.natan.streambynatan.data.CustomSound) = up { st -> st.copy(customSounds = st.customSounds.map { if (it.id == cs.id) f(it) else it }) }
+        GlassCard {
+            Text("Efek suara buatanku ${i + 1}: ${cs.name}", style = MaterialTheme.typography.titleMedium)
+            Field("Nama efek suara (juga jadi kata pemicu)", cs.name) { v -> setC { it.copy(name = v) } }
+            Field("Kata pemicu tambahan (pisahkan koma)", cs.keywords, singleLine = false) { v -> setC { it.copy(keywords = v) } }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GhostButton("Coba", Modifier.weight(1f), Icons.Filled.PlayArrow) { Graph.mixer.active = true; Graph.sounds.play(cs.id, 1f, s.customSounds) }
+                GhostButton("Hapus", Modifier.weight(1f), Icons.Filled.Delete) { up { st -> st.copy(customSounds = st.customSounds.filterNot { it.id == cs.id }) }; Graph.sounds.invalidate(cs.id) }
+            }
+        }
+    }
+
     // ---------------- kata khusus
     GlassCard {
         SectionTitle("Kata khusus (${s.brollRules.size})")

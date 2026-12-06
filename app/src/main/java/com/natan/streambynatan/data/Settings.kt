@@ -875,6 +875,8 @@ data class CustomSound(
     val uri: String,
     val startMs: Long = 0,
     val endMs: Long = 0,
+    /** Kata pemicu tambahan untuk saran dari ucapan (dipisah koma). Nama efek juga jadi pemicu. */
+    val keywords: String = "",
 )
 
 @Serializable

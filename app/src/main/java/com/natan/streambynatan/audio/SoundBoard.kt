@@ -21,6 +21,8 @@ data class SoundItem(
     val credit: String = "",
     /** Kata pemicu untuk saran dari ucapan, dipisah koma. */
     val keywords: String = "",
+    /** Efek suara yang biasa dipakai di konten: boleh muncul otomatis dari ucapan. */
+    val auto: Boolean = false,
 )
 
 /** Pustaka efek suara (sekitar 190, per kategori seperti CapCut) dan musik latar. */
