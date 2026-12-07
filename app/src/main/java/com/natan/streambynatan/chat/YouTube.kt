@@ -298,6 +298,7 @@ class YouTubeApi(private val context: Context, private val http: OkHttpClient, p
 class YouTubeChatClient(private val api: YouTubeApi, private val secondary: Boolean = false, private val channelLabel: String = "") {
     private val scope = CoroutineScope(Dispatchers.IO)
     private var job: Job? = null
+    @Volatile private var quotaWarned = false
     /** ID live chat yang sedang aktif (untuk membalas komentar). */
     @Volatile var chatId: String? = null; private set
 
@@ -326,8 +327,15 @@ class YouTubeChatClient(private val api: YouTubeApi, private val secondary: Bool
                 val r = runCatching { api.chatPage(chatId, page, apiKey) }
                 r.onFailure {
                     if (!secondary) LiveBus.stats { s -> s.copy(youtubeChat = "Galat: ${it.message?.take(90)}") }
-                    // kuota habis: jangan terus mencoba (malah menghabiskan kuota kanal lain)
-                    delay(if (it.message?.contains("Kuota") == true) 600_000 else 20_000)
+                    // kuota habis: jangan terus mencoba (malah menghabiskan kuota kanal lain),
+                    // dan tawarkan halaman chat YouTube sebagai cadangan (sekali saja)
+                    val quota = it.message?.contains("Kuota") == true
+                    if (quota && !secondary && !quotaWarned) {
+                        quotaWarned = true
+                        LiveBus.feed("⚠️ Kuota YouTube habis. Buka chat YouTube di Alat untuk membaca komentar dengan TalkBack.")
+                        com.natan.streambynatan.core.Graph.tts.whisper("Kuota YouTube hari ini habis, komentar YouTube tidak bisa dibacakan. Ucapkan buka chat youtube untuk membaca komentar dengan TalkBack.")
+                    }
+                    delay(if (quota) 600_000 else 20_000)
                 }
                 val js = r.getOrNull() ?: continue
                 page = js.optString("nextPageToken").ifBlank { page }

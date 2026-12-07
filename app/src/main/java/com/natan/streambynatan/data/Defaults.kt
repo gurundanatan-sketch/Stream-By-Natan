@@ -165,6 +165,7 @@ object Defaults {
         "screen_read_more" to listOf("lanjut baca layar", "baca lanjutan layar", "baca layar berikutnya"),
         "screen_read_from" to listOf("baca layar dari"),
         "screen_start" to listOf("mulai berbagi layar", "bagikan layar sekarang", "buka berbagi layar"),
+        "yt_webchat" to listOf("buka chat youtube", "buka komentar youtube", "lihat chat youtube"),
         "share_link" to listOf("bagikan link live", "kirim link live"),
         "stop_platforms" to listOf("hentikan siaran sosial media", "matikan siaran sosial media", "hentikan siaran ke semua platform", "putuskan siaran sosial media"),
         "screen_stop" to listOf("hentikan berbagi layar", "tutup berbagi layar", "berhenti berbagi layar", "stop berbagi layar"),

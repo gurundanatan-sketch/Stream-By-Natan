@@ -526,6 +526,8 @@ private fun ToolsSheet(activity: MainActivity) {
         NeonButton("Bagikan layar", icon = Icons.Filled.ScreenShare) { activity.shareScreenDuringLive() }
     }
     GhostButton("Bagikan link live", icon = Icons.Filled.Share) { activity.shareLiveLink() }
+    val ytChatState = LiveBus.stats.collectAsState().value.youtubeChat
+    GhostButton(if (ytChatState.contains("Kuota")) "Kuota YouTube habis: buka chat YouTube (tanpa kuota)" else "Buka chat YouTube (halaman web, tanpa kuota)", icon = Icons.Filled.Forum) { activity.ytWebChat.value = true }
     ReviewScreenLiveTools(activity, engine)
     BrollLiveTools(engine)
 

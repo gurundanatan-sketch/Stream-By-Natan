@@ -42,6 +42,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     val clipboardKey = mutableStateOf<String?>(null)
     val updateAvailable = mutableStateOf<Updater.Release?>(null)
     val youtubeConnected = mutableStateOf(false)
+    /** Halaman chat YouTube (cadangan tanpa kuota) sedang dibuka. */
+    val ytWebChat = mutableStateOf(false)
     val message = mutableStateOf<String?>(null)
     /** Undangan tamu yang sedang dibuka (dari link atau kode). */
     val guestInvite = mutableStateOf<GuestInvite?>(null)
@@ -161,7 +163,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         if (Graph.settings.current.appLock.enabled) locked.value = true
         if (guestInvite.value == null) askBasicPermissions()
         window.decorView.postDelayed({ handleShortcut(intent) }, 800)
-        setContent { StreamTheme { AppRoot(this) } }
+        setContent { StreamTheme { AppRoot(this); YouTubeWebChatHost(this) } }
         lifecycleScope.launch {
             youtubeConnected.value = YouTubeAuth.silentToken(this@MainActivity) != null
             if (youtubeConnected.value) refreshMainChannelTitle()
@@ -210,7 +212,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     private fun handleShortcut(src: Intent?) {
         val i = src ?: return
         val action = i.action ?: return
-        if (action !in listOf(ACTION_START_LIVE, ACTION_PRACTICE, ACTION_GUIDES, ACTION_SETTINGS, ACTION_SHARE_SCREEN, ACTION_SHARE_LINK)) return
+        if (action !in listOf(ACTION_START_LIVE, ACTION_PRACTICE, ACTION_GUIDES, ACTION_SETTINGS, ACTION_SHARE_SCREEN, ACTION_SHARE_LINK, ACTION_YT_CHAT)) return
+        if (action == ACTION_YT_CHAT) { i.action = Intent.ACTION_MAIN; if (!locked.value) ytWebChat.value = true; return }
         if (action == ACTION_SHARE_SCREEN) { i.action = Intent.ACTION_MAIN; if (!locked.value) shareScreenDuringLive(); return }
         if (action == ACTION_SHARE_LINK) { i.action = Intent.ACTION_MAIN; if (!locked.value) shareLiveLink(); return }
         if (locked.value) { pendingShortcut = Intent(i); i.action = Intent.ACTION_MAIN; return }
@@ -493,6 +496,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         /** Dari perintah suara saat live: mulai berbagi layar / bagikan link live. */
         const val ACTION_SHARE_SCREEN = "com.natan.streambynatan.SHARE_SCREEN"
         const val ACTION_SHARE_LINK = "com.natan.streambynatan.SHARE_LINK"
+        const val ACTION_YT_CHAT = "com.natan.streambynatan.YT_CHAT"
 
         /** Membaca link undangan (https://…/join/?room=…, streambynatan://join?room=…, …/guest/?room=…) atau kode ruang saja. */
         fun parseInvite(text: String): GuestInvite? {

@@ -827,6 +827,7 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
             }
             // ---------------- saran B-roll dari ucapan
             "screen_start" -> main.post { openActivity(com.natan.streambynatan.ui.MainActivity.ACTION_SHARE_SCREEN, "Membuka berbagi layar. Tekan Mulai sekarang.") }
+            "yt_webchat" -> main.post { openActivity(com.natan.streambynatan.ui.MainActivity.ACTION_YT_CHAT, "Membuka chat YouTube. Geser dengan TalkBack untuk membaca komentar.") }
             "share_link" -> main.post { openActivity(com.natan.streambynatan.ui.MainActivity.ACTION_SHARE_LINK, "Membuka pilihan bagikan link live.") }
             "stop_platforms" -> main.post { requestStopPlatforms() }
             "broll_accept" -> broll.accept()

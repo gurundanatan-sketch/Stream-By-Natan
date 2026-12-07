@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
@@ -292,6 +293,42 @@ fun YouTubeBroadcastCheckCard(activity: MainActivity) {
                     activity.message.value = if (r.isSuccess) "Siaran diselesaikan. Videonya sedang diproses YouTube." else "Gagal: ${r.exceptionOrNull()?.message?.take(120)}"
                     if (r.isSuccess) stuck = stuck.filterNot { it.second == id }
                 }
+            }
+        }
+    }
+}
+
+
+/**
+ * CHAT YOUTUBE (HALAMAN WEB): cadangan tanpa kuota. Halaman live chat YouTube ditampilkan apa adanya
+ * di dalam aplikasi, seperti dok chat di OBS, dan bisa dibaca dengan TalkBack.
+ * Tidak dibacakan otomatis dan tidak diolah aplikasi (sesuai aturan YouTube).
+ */
+@androidx.compose.runtime.Composable
+fun YouTubeWebChatHost(activity: MainActivity) {
+    if (!activity.ytWebChat.value) return
+    val s = Graph.settings.current
+    val vid = s.youtubeVideoId
+    Dialog(onDismissRequest = { activity.ytWebChat.value = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF0F0F0F))) {
+            androidx.compose.foundation.layout.Row(Modifier.padding(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                GhostButton("Tutup chat YouTube", icon = Icons.Filled.ArrowBack) { activity.ytWebChat.value = false }
+            }
+            Text("Chat YouTube (halaman web, tanpa kuota). Geser dengan TalkBack untuk membaca komentar. Komentar di sini tidak dibacakan otomatis.",
+                color = Neon.Muted, modifier = Modifier.padding(horizontal = 12.dp))
+            if (vid.isBlank()) {
+                Text("Belum ada siaran YouTube yang dibuat dari aplikasi.", modifier = Modifier.padding(12.dp))
+            } else {
+                androidx.compose.ui.viewinterop.AndroidView(modifier = Modifier.fillMaxSize(), factory = { ctx ->
+                    android.webkit.WebView(ctx).apply {
+                        settings.javaScriptEnabled = true
+                        settings.domStorageEnabled = true
+                        // tampilan chat versi komputer (versi HP mengalihkan ke aplikasi YouTube)
+                        settings.userAgentString = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+                        webViewClient = android.webkit.WebViewClient()
+                        loadUrl("https://www.youtube.com/live_chat?is_popout=1&v=$vid")
+                    }
+                }, onRelease = { it.destroy() })
             }
         }
     }

@@ -497,7 +497,7 @@ internal val actionLabels = mapOf(
     "pdf_top" to "Baca dari awal halaman", "pdf_pause" to "Jeda membaca PDF", "pdf_resume" to "Lanjut membaca PDF", "pdf_stop" to "Berhenti membaca PDF",
     "broll_accept" to "Pasang saran B-roll", "broll_skip" to "Lewati saran B-roll", "broll_on" to "Nyalakan saran B-roll",
     "broll_off" to "Matikan saran B-roll", "broll_hide" to "Tutup gambar B-roll",
-    "screen_start" to "Mulai berbagi layar", "share_link" to "Bagikan link live", "stop_platforms" to "Hentikan siaran sosial media (live di aplikasi tetap jalan)",
+    "yt_webchat" to "Buka chat YouTube (halaman web, tanpa kuota)", "screen_start" to "Mulai berbagi layar", "share_link" to "Bagikan link live", "stop_platforms" to "Hentikan siaran sosial media (live di aplikasi tetap jalan)",
     "review_show" to "Tampilkan review komentar", "review_next" to "Review komentar berikutnya", "review_prev" to "Review komentar sebelumnya",
     "review_close" to "Tutup review komentar", "review_repeat" to "Bacakan lagi review komentar",
     "screen_read" to "Baca layar yang dibagikan", "screen_read_top" to "Baca bagian atas layar", "screen_read_bottom" to "Baca bagian bawah layar",

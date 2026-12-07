@@ -287,6 +287,12 @@ object Guides {
             "Kendali" to "Saat live tekan Alat. Di bagian Pertanyaan ada Berikutnya, Ulangi, Tahan, Lewati, dan Selesai menjawab. Selama kamu menjawab pertanyaan, TTS tidak membacakan komentar biasa (komentar tetap masuk dan tampil di layar), tapi hadiah, follow, dan pemberitahuan lain tetap dibacakan. Tekan Selesai menjawab atau Berikutnya supaya komentar dibacakan lagi. Bisa juga dengan suara: pertanyaan berikutnya, ulangi pertanyaan, tahan, lewati pertanyaan, selesai menjawab.",
             "Rekaman" to "Setiap pertanyaan yang dijawab otomatis menjadi potongan video sendiri, dengan judul sesuai pertanyaannya.",
         )),
+        Guide("yt_quota", "Kuota YouTube & chat cadangan", "Komentar", listOf(
+            "Kuota harian" to "Membaca komentar, memulai dan menutup siaran, dan memasang thumbnail memakai jatah harian YouTube untuk aplikasi ini. Jatahnya terisi lagi setiap pukul 16.00 WITA. Aplikasi sudah dibuat hemat, tapi live lama di banyak kanal YouTube sekaligus tetap bisa menghabiskannya.",
+            "Kalau jatah habis" to "Headsetmu membisikkan Kuota YouTube hari ini habis. Komentar YouTube tidak dibacakan lagi sampai jatah terisi.",
+            "Chat cadangan" to "Ucapkan buka chat youtube, atau buka Alat lalu tekan Buka chat YouTube. Halaman chat YouTube terbuka di dalam aplikasi tanpa memakai jatah. Geser dengan TalkBack untuk membaca komentar. Tekan Tutup chat YouTube untuk kembali.",
+            "Tips" to "Supaya hemat, baca komentar dari kanal utama saja, dan mulai live setelah pukul 16.00 WITA kalau sebelumnya banyak live.",
+        )),
         Guide("voice_reply", "Balas komentar YouTube pakai suara", "Komentar", listOf(
             "Syarat" to "YouTube sudah dihubungkan, dan fitur Balas komentar YouTube pakai suara dinyalakan (Lainnya, Penanda & bantuan, atau Pengaturan, Alat live).",
             "Cara" to "Ucapkan kata pemicu (bawaannya balas), nama penonton, lalu pesannya. Contoh: balas Budi terima kasih sudah bergabung. Balasan terkirim ke live chat YouTube dari akunmu.",
