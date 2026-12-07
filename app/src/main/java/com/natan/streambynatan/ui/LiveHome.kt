@@ -210,7 +210,9 @@ private fun GoLivePanel(activity: MainActivity, openAccount: (String) -> Unit) {
                     createYouTubeBroadcast(activity, yt)?.let { activity.message.value = "$it Live tetap dimulai dengan stream key terakhir." }
                 }
                 if (landscape) delay(700)
-                activity.startLive(mode, practice, true) // audio internal selalu ikut tersiar
+                // izin rekam layar hanya diminta kalau memang mulai dengan berbagi layar;
+                // berbagi layar dari kamera dilakukan di dalam live (Alat / "mulai berbagi layar")
+                activity.startLive(mode, practice, mode == LiveMode.SCREEN)
                 // kalau live batal dimulai (izin ditolak), kembalikan layar tegak
                 delay(20_000)
                 if (!LiveBus.stats.value.isLive) activity.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
@@ -522,6 +524,7 @@ private fun ToolsSheet(activity: MainActivity) {
         Text("Tampilkan layar HP ke penonton tanpa memutus live. Tutup notifikasi pribadi dulu.", color = Neon.Muted)
         NeonButton("Bagikan layar", icon = Icons.Filled.ScreenShare) { activity.shareScreenDuringLive() }
     }
+    GhostButton("Bagikan link live", icon = Icons.Filled.Share) { activity.shareLiveLink() }
     ReviewScreenLiveTools(activity, engine)
     BrollLiveTools(engine)
 

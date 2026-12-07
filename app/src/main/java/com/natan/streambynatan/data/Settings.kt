@@ -359,6 +359,8 @@ data class FeatureToggles(
     val offering: Boolean = false,
     val saweria: Boolean = false,
     val intro: Boolean = false,
+    /** Layar pembuka baru diputar setelah YouTube benar-benar tayang (supaya tidak terpotong). */
+    val waitYouTubeIntro: Boolean = true,
     val outro: Boolean = false,
     val cameraAssistant: Boolean = true,
     val transcript: Boolean = false,

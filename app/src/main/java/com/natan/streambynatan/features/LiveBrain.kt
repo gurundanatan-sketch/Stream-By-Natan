@@ -134,6 +134,32 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
         g.tts.whisper(if (canReturn) "Berbagi layar dihentikan. Kembali ke aplikasi Natara." else "Berbagi layar dihentikan. Buka aplikasi Natara sendiri. Supaya bisa kembali otomatis, izinkan Tampilkan di atas aplikasi lain.")
     }
 
+    /** Membuka aplikasi Natara untuk tindakan yang butuh layar (izin berbagi layar, pilihan bagikan). */
+    private fun openActivity(action: String, say: String) {
+        if (action == com.natan.streambynatan.ui.MainActivity.ACTION_SHARE_SCREEN && engine.mode == LiveMode.SCREEN) { g.tts.whisper("Layar sudah dibagikan."); return }
+        runCatching {
+            context.startActivity(android.content.Intent(context, com.natan.streambynatan.ui.MainActivity::class.java).setAction(action)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP))
+        }.onFailure { g.tts.whisper("Buka aplikasi Natara dulu, lalu ucapkan lagi."); return }
+        g.tts.whisper(say)
+    }
+
+    private var stopPlatformsAskedAt = 0L
+
+    /** "Hentikan siaran sosial media": perlu diucapkan dua kali supaya tidak terhenti tanpa sengaja. */
+    private fun requestStopPlatforms() {
+        if (engine.practice) { g.tts.whisper("Ini mode latihan, tidak ada siaran ke sosial media."); return }
+        if (engine.standby) { g.tts.whisper("Siaran ke sosial media sudah tidak berjalan. Ucapkan lanjutkan live untuk menyiarkan lagi."); return }
+        val now = System.currentTimeMillis()
+        if (now - stopPlatformsAskedAt <= 10_000) {
+            stopPlatformsAskedAt = 0L
+            if (engine.stopPlatforms()) g.tts.whisper("Siaran ke YouTube, TikTok, dan platform lain dihentikan. Live di aplikasi tetap jalan. Ucapkan lanjutkan live untuk menyiarkan lagi, atau akhiri live sekarang untuk selesai.")
+        } else {
+            stopPlatformsAskedAt = now
+            g.tts.whisper("Yakin menghentikan siaran ke sosial media? Live di aplikasi tetap jalan. Ucapkan sekali lagi dalam sepuluh detik.")
+        }
+    }
+
     /** Tampilan & brand (Update 2B): adegan, video, presentasi, sponsor, thumbnail otomatis. */
     val showcase: Showcase by lazy { Showcase(context, engine, this, host) }
 
@@ -192,7 +218,7 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
         wentLive = true
         startedAt = System.currentTimeMillis()
         val f = s.features
-        if (f.notesWhisper && script != null) main.postDelayed({ whisperNextSentence() }, if (f.intro) s.intro.durationSec * 1000L + 1500 else 2000)
+        if (f.notesWhisper && script != null) engine.afterIntro(if (f.intro) 1500 else 2000) { whisperNextSentence() }
         connectChats()
         showcase.goLive()
         if (f.startingSoon && !engine.practice) startStartingSoon()
@@ -800,6 +826,9 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
                 }
             }
             // ---------------- saran B-roll dari ucapan
+            "screen_start" -> main.post { openActivity(com.natan.streambynatan.ui.MainActivity.ACTION_SHARE_SCREEN, "Membuka berbagi layar. Tekan Mulai sekarang.") }
+            "share_link" -> main.post { openActivity(com.natan.streambynatan.ui.MainActivity.ACTION_SHARE_LINK, "Membuka pilihan bagikan link live.") }
+            "stop_platforms" -> main.post { requestStopPlatforms() }
             "broll_accept" -> broll.accept()
             "broll_skip" -> broll.skip()
             "broll_on" -> { g.settings.update { it.copy(broll = it.broll.copy(enabled = true)) }; ok("Saran B-roll menyala.") }

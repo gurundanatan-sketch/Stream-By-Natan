@@ -16,6 +16,8 @@ import android.os.Looper
 import android.view.ViewGroup
 import androidx.lifecycle.LifecycleOwner
 import com.natan.streambynatan.core.Graph
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.cancelChildren
 import com.natan.streambynatan.data.AppSettings
 import com.natan.streambynatan.data.SecureStore
 import com.natan.streambynatan.features.BackgroundReplacer
@@ -233,7 +235,7 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
         LiveBus.stats { LiveStats(isLive = true, standby = standby, practice = practice, startedAt = System.currentTimeMillis(),
             youtubeState = it.youtubeState, tiktokState = it.tiktokState, extraStates = it.extraStates, screenSharing = mode == LiveMode.SCREEN,
             micOn = true, shareAudioOn = audioSource is MixAudioSource) }
-        if (!standby && s.features.intro) playCinematic(intro = true) {}
+        if (!standby) startIntro(s)
         watchNetwork()
         // Siaga: belum ada audio siaran → pengenal suara mendengar lewat mikrofonnya sendiri
         g.speech.useOwnMic(standby)
@@ -252,7 +254,7 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
         beginBroadcast(s)
         LiveBus.stats { it.copy(standby = false, startedAt = System.currentTimeMillis()) }
         g.tts.whisper("Menyambung ke semua platform. Kamu mulai live.")
-        if (s.features.intro) playCinematic(intro = true) {}
+        startIntro(s)
         brain.goLive()
         syncSpeechSource()
         main.postDelayed(assistantTick, 5000)
@@ -309,6 +311,61 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
         }
     }
 
+    // ================================================================ layar pembuka menunggu YouTube tayang
+    /** Waktu layar pembuka selesai (0 = belum). */
+    @Volatile var introFinishedAt = 0L; private set
+    /** Sedang menunggu YouTube benar-benar mulai menayangkan. */
+    @Volatile var waitingForYouTube = false; private set
+    private val afterIntroActions = ArrayList<Pair<Long, () -> Unit>>()
+    private val introScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main)
+
+    /** Menjalankan [action] [extraMs] setelah layar pembuka selesai (langsung dijadwalkan kalau sudah selesai). */
+    fun afterIntro(extraMs: Long, action: () -> Unit) {
+        main.post { if (introFinishedAt > 0) main.postDelayed(action, extraMs) else afterIntroActions += extraMs to action }
+    }
+
+    private fun introFinished() {
+        if (introFinishedAt > 0) return
+        introFinishedAt = System.currentTimeMillis()
+        val l = afterIntroActions.toList(); afterIntroActions.clear()
+        l.forEach { (ms, a) -> main.postDelayed({ if (!stopping) a() }, ms) }
+    }
+
+    /**
+     * YouTube baru mulai menayangkan (dan merekam siaran) beberapa detik setelah gambar pertama diterima.
+     * Supaya layar pembuka tidak hilang di YouTube, aplikasi menunggu status siaran "live" dulu
+     * (selama itu tampil layar "Sebentar lagi dimulai"), baru layar pembuka diputar.
+     */
+    private fun startIntro(s: AppSettings) {
+        introFinishedAt = 0L
+        if (!s.features.intro) { main.post { introFinished() }; return }
+        val vid = s.youtubeVideoId
+        if (practice || !s.enableYouTube || vid.isBlank() || !s.features.waitYouTubeIntro) { playCinematic(intro = true) { introFinished() }; return }
+        waitingForYouTube = true
+        stageHost.stage.show("full_waiting", com.natan.streambynatan.overlay.WaitingStartItem(s.intro.title, com.natan.streambynatan.overlay.Brand.current()), 0)
+        g.tts.whisper("Menunggu YouTube mulai menayangkan. Layar pembuka diputar setelah YouTube tayang.")
+        LiveBus.feed("⏳ Menunggu YouTube tayang sebelum layar pembuka")
+        introScope.launch {
+            val deadline = System.currentTimeMillis() + 75_000L
+            var status = ""; var errors = 0
+            while (System.currentTimeMillis() < deadline && !stopping) {
+                val r = runCatching { g.ytApi.broadcastStatus(vid) }
+                if (r.isFailure) { if (++errors >= 4) break } else {
+                    status = r.getOrDefault("")
+                    // siaran lama yang sudah selesai: tidak perlu ditunggu
+                    if (status == "live" || status == "complete" || status == "revoked") break
+                }
+                kotlinx.coroutines.delay(3000)
+            }
+            if (status == "live") kotlinx.coroutines.delay(4000) // jeda kecil supaya penonton pertama sudah tersambung
+            waitingForYouTube = false
+            if (stopping) return@launch
+            stageHost.stage.hide("full_waiting")
+            g.tts.whisper(if (status == "live") "YouTube sudah tayang. Layar pembuka dimulai." else "Layar pembuka dimulai.")
+            playCinematic(intro = true) { introFinished() }
+        }
+    }
+
     fun playCinematic(intro: Boolean, done: () -> Unit) {
         val c = settings.intro
         val template = if (intro) c.introTemplate else c.outroTemplate
@@ -344,6 +401,7 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
     fun requestStop(onStopped: () -> Unit) {
         if (stopping) return
         stopping = true
+        runCatching { introScope.coroutineContext[kotlinx.coroutines.Job]?.cancelChildren() }
         if (settings.features.outro && !practice && !standby) playCinematic(intro = false) { stopNow(onStopped) } else stopNow(onStopped)
     }
 
@@ -594,6 +652,7 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
                 if (proj !== projection) shareProjection = proj
                 camera2 = null
                 mode = LiveMode.SCREEN
+                attachShareAudio(proj)
                 LiveBus.stats { it.copy(screenSharing = true) }
                 LiveBus.feed("Berbagi layar dimulai.")
                 true
@@ -604,6 +663,37 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
                 false
             },
         )
+    }
+
+    /** Audio internal yang dipasang karena berbagi layar di tengah live (dilepas lagi saat berhenti berbagi). */
+    private var shareAudioAttached = false
+
+    /** Saat berbagi layar dari kamera: suara aplikasi lain (video, musik) ikut tersiar bersama mikrofon. */
+    private fun attachShareAudio(proj: MediaProjection) {
+        if (Build.VERSION.SDK_INT < 29 || audioSource !is MicrophoneSource) return
+        runCatching {
+            val mix = MixAudioSource(proj)
+            effect?.let { mix.setAudioEffect(it) }
+            mix.microphoneVolume = settings.micFx.micVolume
+            mix.internalVolume = settings.micFx.internalVolume
+            stream.changeAudioSource(mix)
+            audioSource = mix
+            shareAudioAttached = true
+            LiveBus.stats { it.copy(shareAudioOn = true) }
+        }.onFailure { LiveBus.feed("Suara layar tidak ikut: ${it.message?.take(60)}") }
+    }
+
+    private fun detachShareAudio() {
+        if (!shareAudioAttached) return
+        shareAudioAttached = false
+        runCatching {
+            val mic = MicrophoneSource()
+            effect?.let { mic.setAudioEffect(it) }
+            mic.microphoneVolume = settings.micFx.micVolume
+            stream.changeAudioSource(mic)
+            audioSource = mic
+        }
+        LiveBus.stats { it.copy(shareAudioOn = false) }
     }
 
     /** Hentikan berbagi layar: kembali ke sumber sebelumnya (biasanya kamera), live tetap jalan. */
@@ -619,6 +709,7 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
             prevMode == LiveMode.USB -> change(CameraUvcSource())
             else -> toCamera2()
         }
+        detachShareAudio()
         shareProjection?.let { runCatching { it.stop() } }
         shareProjection = null
         LiveBus.stats { it.copy(screenSharing = false) }
@@ -658,6 +749,24 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
             tiktokState = if (settings.enableTikTok) "Siaga (internet putus)" else "Mati") }
         g.tts.whisper("Internet putus terlalu lama. Siaran dijeda dan masuk Siaga. Rekaman di HP tetap jalan.")
         LiveBus.announce("Siaran dijeda karena internet putus")
+    }
+
+    /**
+     * "Hentikan siaran sosial media": siaran ke YouTube, TikTok, dan platform lain dihentikan,
+     * tapi live di aplikasi TIDAK berhenti (kamera, rekaman, perintah suara tetap jalan).
+     * Bisa dilanjutkan lagi dengan "lanjutkan live".
+     */
+    fun stopPlatforms(): Boolean {
+        if (standby || stopping || practice) return false
+        standby = true; droppedLive = true
+        runCatching { stream.stopStream(MultiType.RTMP, ytIndex) }
+        runCatching { stream.stopStream(MultiType.RTMP, ttIndex) }
+        extraIndex.values.forEach { i -> runCatching { stream.stopStream(MultiType.RTMP, i) } }
+        LiveBus.stats { it.copy(standby = true, youtubeState = if (settings.enableYouTube) "Dihentikan" else "Mati",
+            tiktokState = if (settings.enableTikTok) "Dihentikan" else "Mati",
+            extraStates = it.extraStates.mapValues { "Dihentikan" }) }
+        LiveBus.feed("⏹️ Siaran ke sosial media dihentikan, live di aplikasi tetap jalan")
+        return true
     }
 
     /** "Lanjutkan live" setelah internet kembali. */

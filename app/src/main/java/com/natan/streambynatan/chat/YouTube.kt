@@ -209,6 +209,11 @@ class YouTubeApi(private val context: Context, private val http: OkHttpClient, p
     }
 
     /** Menyisipkan jeda iklan sekarang (kanal yang dimonetisasi). */
+    /** Status siaran: ready, testing, liveStarting, live, complete, revoked (kosong kalau tidak ditemukan). */
+    suspend fun broadcastStatus(broadcastId: String): String =
+        call("GET", "$base/liveBroadcasts?part=status&id=$broadcastId").optJSONArray("items")?.optJSONObject(0)
+            ?.optJSONObject("status")?.optString("lifeCycleStatus").orEmpty()
+
     suspend fun insertAdBreak(broadcastId: String, durationSecs: Int = 30) {
         call("POST", "$base/liveBroadcasts/cuepoint?id=$broadcastId", JSONObject()
             .put("cueType", "cueTypeAd").put("durationSecs", durationSecs))

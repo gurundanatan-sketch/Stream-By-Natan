@@ -431,3 +431,40 @@ class EmphasisTextItem(private val text: String, private val brand: Brand.Style?
         t.shader = null
     }
 }
+
+/** "SEBENTAR LAGI DIMULAI": tampil sambil menunggu YouTube mulai menayangkan, sebelum layar pembuka. */
+class WaitingStartItem(private val title: String, private val brand: Brand.Style?) : StageView.Item(fullScreen = true) {
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val big = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textAlign = Paint.Align.CENTER; letterSpacing = 0.12f }
+    private val small = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; letterSpacing = 0.06f }
+
+    override fun draw(c: Canvas, w: Int, h: Int, elapsedMs: Long) {
+        val unit = min(w, h).toFloat()
+        val gold = brand?.primary ?: 0xFFF4D27A.toInt()
+        val dark = brand?.secondary ?: 0xFF0B0F1E.toInt()
+        p.shader = RadialGradient(w / 2f, h * 0.45f, max(w, h) * 0.75f, intArrayOf(alpha(gold, 70), dark, Color.BLACK), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p); p.shader = null
+        // cincin berdenyut
+        val k = (elapsedMs % 2400) / 2400f
+        p.style = Paint.Style.STROKE
+        for (i in 0..2) {
+            val kk = (k + i / 3f) % 1f
+            p.strokeWidth = unit * 0.006f * (1 - kk) + 1
+            p.color = alpha(gold, (200 * (1 - kk)).toInt())
+            c.drawCircle(w / 2f, h * 0.4f, unit * (0.08f + 0.22f * kk), p)
+        }
+        p.style = Paint.Style.FILL
+        p.color = gold
+        c.drawCircle(w / 2f, h * 0.4f, unit * 0.035f * (1f + 0.15f * kotlin.math.sin(elapsedMs / 300f)), p)
+        // tulisan
+        big.typeface = brand?.title ?: Typeface.create(Typeface.SERIF, Typeface.BOLD)
+        big.textSize = unit * 0.07f
+        c.drawText("SEBENTAR LAGI DIMULAI", w / 2f, h * 0.62f, big)
+        small.typeface = brand?.body ?: Typeface.DEFAULT
+        small.textSize = unit * 0.04f; small.color = alpha(gold, 230)
+        if (title.isNotBlank()) c.drawText(title.take(40), w / 2f, h * 0.62f + unit * 0.08f, small)
+        val dots = ".".repeat(1 + ((elapsedMs / 500) % 3).toInt())
+        small.color = alpha(Color.WHITE, 200)
+        c.drawText("Menyambungkan siaran$dots", w / 2f, h * 0.62f + unit * 0.15f, small)
+    }
+}

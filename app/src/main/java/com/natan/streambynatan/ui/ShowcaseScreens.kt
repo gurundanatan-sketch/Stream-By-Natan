@@ -170,6 +170,7 @@ fun BrandPage(activity: MainActivity, s: AppSettings, up: UpS) {
             up { it.copy(intro = it.intro.copy(durationSec = v.toInt())) }
         }
         Text("Hitungan suara selalu di 10 detik terakhir.", color = Neon.Muted)
+        SwitchRow("Tunggu YouTube tayang dulu", s.features.waitYouTubeIntro, "YouTube baru mulai menayangkan beberapa detik setelah live dimulai. Selama menunggu tampil layar Sebentar lagi dimulai, lalu layar pembuka diputar setelah YouTube tayang, jadi tidak terpotong.") { v -> up { it.copy(features = it.features.copy(waitYouTubeIntro = v)) } }
     }
 
     CountdownVoicesCard(activity, s, up)

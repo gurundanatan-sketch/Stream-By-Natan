@@ -164,6 +164,9 @@ object Defaults {
         "screen_read_bottom" to listOf("baca bagian bawah", "baca layar bagian bawah"),
         "screen_read_more" to listOf("lanjut baca layar", "baca lanjutan layar", "baca layar berikutnya"),
         "screen_read_from" to listOf("baca layar dari"),
+        "screen_start" to listOf("mulai berbagi layar", "bagikan layar sekarang", "buka berbagi layar"),
+        "share_link" to listOf("bagikan link live", "kirim link live"),
+        "stop_platforms" to listOf("hentikan siaran sosial media", "matikan siaran sosial media", "hentikan siaran ke semua platform", "putuskan siaran sosial media"),
         "screen_stop" to listOf("hentikan berbagi layar", "tutup berbagi layar", "berhenti berbagi layar", "stop berbagi layar"),
         // ---------------- saran B-roll dari ucapan
         "broll_accept" to listOf("pasang saran", "terima saran", "pakai saran"),

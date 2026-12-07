@@ -201,7 +201,9 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     private fun handleShortcut(src: Intent?) {
         val i = src ?: return
         val action = i.action ?: return
-        if (action !in listOf(ACTION_START_LIVE, ACTION_PRACTICE, ACTION_GUIDES, ACTION_SETTINGS)) return
+        if (action !in listOf(ACTION_START_LIVE, ACTION_PRACTICE, ACTION_GUIDES, ACTION_SETTINGS, ACTION_SHARE_SCREEN, ACTION_SHARE_LINK)) return
+        if (action == ACTION_SHARE_SCREEN) { i.action = Intent.ACTION_MAIN; if (!locked.value) shareScreenDuringLive(); return }
+        if (action == ACTION_SHARE_LINK) { i.action = Intent.ACTION_MAIN; if (!locked.value) shareLiveLink(); return }
         if (locked.value) { pendingShortcut = Intent(i); i.action = Intent.ACTION_MAIN; return }
         when (action) {
             ACTION_START_LIVE, ACTION_PRACTICE -> {
@@ -210,7 +212,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                     message.value = "Mulai siaga sedang mati di Pengaturan. Buka tab Live lalu tekan Mulai live."; return
                 }
                 if (!basicPermissionsGranted()) { askBasicPermissions(); return }
-                startLive(LiveMode.CAMERA, action == ACTION_PRACTICE, true)
+                startLive(LiveMode.CAMERA, action == ACTION_PRACTICE, false)
             }
             ACTION_GUIDES -> shortcutPage.value = "guides"
             ACTION_SETTINGS -> shortcutPage.value = "settings"
@@ -297,20 +299,21 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         }
     }
 
-    private fun afterStart() {
+    /** Tidak ada lagi jendela berbagi link saat menekan Mulai live: link dibagikan dari dalam live (Alat / perintah suara). */
+    private fun afterStart() {}
+
+    /** Bagikan link live (YouTube & TikTok) lewat aplikasi lain, dari dalam live. */
+    fun shareLiveLink() {
         val s = Graph.settings.current
-        if (s.features.shareLink && !pendingPractice) {
-            val yt = when {
-                s.youtubeVideoId.isNotBlank() -> "https://youtube.com/watch?v=${s.youtubeVideoId}"
-                s.youtubeChannelUrl.isNotBlank() -> s.youtubeChannelUrl.trimEnd('/') + "/live"
-                else -> ""
-            }
-            val tt = if (s.tiktokUsername.isNotBlank()) "https://www.tiktok.com/@${s.tiktokUsername.removePrefix("@")}/live" else ""
-            val text = s.shareMessage.replace("{youtube}", yt).replace("{tiktok}", tt).trim()
-            window.decorView.postDelayed({
-                startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), "Bagikan link live"))
-            }, 4000)
+        val yt = when {
+            s.youtubeVideoId.isNotBlank() -> "https://youtube.com/watch?v=${s.youtubeVideoId}"
+            s.youtubeChannelUrl.isNotBlank() -> s.youtubeChannelUrl.trimEnd('/') + "/live"
+            else -> ""
         }
+        val tt = if (s.tiktokUsername.isNotBlank()) "https://www.tiktok.com/@${s.tiktokUsername.removePrefix("@")}/live" else ""
+        val text = s.shareMessage.replace("{youtube}", yt).replace("{tiktok}", tt).trim()
+        if (text.isBlank()) { message.value = "Belum ada link live. Isi pesan bagikan di Pengaturan."; return }
+        runCatching { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), "Bagikan link live")) }
     }
 
     fun stopLive() = LiveService.stop(this)
@@ -478,6 +481,9 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         const val ACTION_PRACTICE = "com.natan.streambynatan.PRACTICE"
         const val ACTION_GUIDES = "com.natan.streambynatan.GUIDES"
         const val ACTION_SETTINGS = "com.natan.streambynatan.SETTINGS"
+        /** Dari perintah suara saat live: mulai berbagi layar / bagikan link live. */
+        const val ACTION_SHARE_SCREEN = "com.natan.streambynatan.SHARE_SCREEN"
+        const val ACTION_SHARE_LINK = "com.natan.streambynatan.SHARE_LINK"
 
         /** Membaca link undangan (https://…/join/?room=…, streambynatan://join?room=…, …/guest/?room=…) atau kode ruang saja. */
         fun parseInvite(text: String): GuestInvite? {

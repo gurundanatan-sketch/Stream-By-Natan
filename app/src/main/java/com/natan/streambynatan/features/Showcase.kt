@@ -50,7 +50,7 @@ class Showcase(private val context: Context, private val engine: LiveEngine, pri
 
     fun goLive() {
         val vs = s.videoSchedule
-        if (vs.atStart && s.videos.isNotEmpty()) main.postDelayed({ playScheduled() }, if (s.features.intro) s.intro.durationSec * 1000L + 1500 else 1500)
+        if (vs.atStart && s.videos.isNotEmpty()) engine.afterIntro(1500) { playScheduled() }
         if (s.features.autoThumbnail && !engine.practice) scope.launch { autoThumbnail() }
     }
 
@@ -340,7 +340,8 @@ class Showcase(private val context: Context, private val engine: LiveEngine, pri
         val videoId = s.youtubeVideoId
         if (!s.enableYouTube || videoId.isBlank()) return
         // tunggu layar pembuka & beberapa detik siaran supaya wajah terlihat
-        delay((if (s.features.intro) s.intro.durationSec * 1000L else 0L) + 25_000L)
+        while (engine.introFinishedAt == 0L && scope.isActive) delay(1000)
+        delay(25_000L)
         val frames = ArrayList<Bitmap>()
         repeat(6) {
             if (!scope.isActive) return
