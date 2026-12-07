@@ -151,7 +151,11 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         // rekaman live yang tidak tercatat (aplikasi tertutup saat live diakhiri) dipulihkan
         if (LiveService.engine == null) Thread {
             val n = Graph.recordings.recoverOrphans()
-            if (n > 0) runOnUiThread { message.value = "$n rekaman live dipulihkan. Lihat di tab Rekaman." }
+            val broken = Graph.recordings.brokenFiles
+            if (n > 0 || broken > 0) runOnUiThread {
+                message.value = (if (n > 0) "$n rekaman live dipulihkan. Lihat di tab Rekaman. " else "") +
+                    (if (broken > 0) "$broken rekaman tidak bisa dibuka karena aplikasi tertutup mendadak saat merekam." else "")
+            }
         }.start()
         handleInvite(intent)
         if (Graph.settings.current.appLock.enabled) locked.value = true

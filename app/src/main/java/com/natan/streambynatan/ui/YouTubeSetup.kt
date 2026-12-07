@@ -276,7 +276,7 @@ fun YouTubeBroadcastCheckCard(activity: MainActivity) {
                                 (if (!b.recordFromStart) ", rekaman tidak disimpan" else "")
                             if (b.lifeCycle == "live" && com.natan.streambynatan.live.LiveService.engine == null) st += Triple(api, b.id, "$name: ${b.title.take(40)}")
                         }
-                    }.onFailure { e -> lines += "$name: gagal diperiksa (${e.message?.take(100)})" }
+                    }.onFailure { e -> lines += "$name: gagal diperiksa. ${e.message?.take(200)}" }
                 }
                 result = lines.joinToString("\n")
                 stuck = st

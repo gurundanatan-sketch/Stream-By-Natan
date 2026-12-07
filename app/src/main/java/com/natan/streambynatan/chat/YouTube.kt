@@ -124,7 +124,16 @@ class YouTubeApi(private val context: Context, private val http: OkHttpClient, p
             }
             http.newCall(b.build()).execute().use { r ->
                 val text = r.body?.string().orEmpty()
-                if (!r.isSuccessful) throw IllegalStateException("YouTube ${r.code}: " + text.take(300))
+                if (!r.isSuccessful) {
+                    val reason = runCatching { JSONObject(text).getJSONObject("error").getJSONArray("errors").getJSONObject(0).optString("reason") }.getOrDefault("")
+                    throw IllegalStateException(when (reason) {
+                        "quotaExceeded", "dailyLimitExceeded", "rateLimitExceeded" ->
+                            "Kuota harian YouTube aplikasi ini sudah habis (YouTube $reason). Kuota terisi lagi setiap pukul 16.00 WITA."
+                        "liveStreamingNotEnabled" -> "Fitur live di kanal ini belum aktif (perlu verifikasi nomor HP, tunggu sampai 24 jam)."
+                        "insufficientPermissions", "forbidden" -> "Izin YouTube kurang ($reason). Hubungkan ulang YouTube."
+                        else -> "YouTube ${r.code}${if (reason.isNotBlank()) " ($reason)" else ""}: " + text.take(300)
+                    })
+                }
                 if (text.isBlank()) JSONObject() else JSONObject(text)
             }
         }
@@ -312,14 +321,26 @@ class YouTubeChatClient(private val api: YouTubeApi, private val secondary: Bool
             }
             var page: String? = null
             var first = true
+            var quiet = 0
             while (isActive) {
                 val r = runCatching { api.chatPage(chatId, page, apiKey) }
-                r.onFailure { if (!secondary) LiveBus.stats { s -> s.copy(youtubeChat = "Galat: ${it.message?.take(60)}") }; delay(20_000) }
+                r.onFailure {
+                    if (!secondary) LiveBus.stats { s -> s.copy(youtubeChat = "Galat: ${it.message?.take(90)}") }
+                    // kuota habis: jangan terus mencoba (malah menghabiskan kuota kanal lain)
+                    delay(if (it.message?.contains("Kuota") == true) 600_000 else 20_000)
+                }
                 val js = r.getOrNull() ?: continue
                 page = js.optString("nextPageToken").ifBlank { page }
-                if (!first) handle(js.optJSONArray("items") ?: JSONArray())
+                val items = js.optJSONArray("items") ?: JSONArray()
+                if (!first) handle(items)
                 first = false // komentar lama sebelum aplikasi tersambung tidak dibacakan
-                delay(js.optLong("pollingIntervalMillis", 5000).coerceAtLeast(3000))
+                quiet = if (items.length() == 0) quiet + 1 else 0
+                // Setiap pembacaan komentar memakai kuota harian YouTube (5 unit). Dibuat hemat supaya
+                // live panjang di beberapa kanal sekaligus tidak menghabiskan kuota:
+                // kanal utama 8 detik (15 detik saat sepi), kanal tambahan 20 detik (40 detik saat sepi).
+                val base = if (secondary) 20_000L else 8_000L
+                val wait = if (quiet >= 3) base * 2 else base
+                delay(maxOf(js.optLong("pollingIntervalMillis", 5000), wait))
             }
         }
     }
@@ -353,7 +374,7 @@ class YouTubeChatClient(private val api: YouTubeApi, private val secondary: Bool
                 if (lastLikes >= 0 && likes > lastLikes) LiveBus.emit(LiveEvent.Like(Platform.YOUTUBE, "", "", (likes - lastLikes).toInt(), likes))
                 lastLikes = likes
             }
-            delay(30_000)
+            delay(60_000)
         }
     }
 
@@ -361,7 +382,7 @@ class YouTubeChatClient(private val api: YouTubeApi, private val secondary: Bool
         val seen = HashSet<String>()
         api.recentSubscribers().forEach { seen.add(it.first) }
         while (true) {
-            delay(60_000)
+            delay(120_000)
             for ((id, name) in api.recentSubscribers()) if (seen.add(id)) LiveBus.emit(LiveEvent.Subscribe(Platform.YOUTUBE, id, name))
         }
     }

@@ -145,8 +145,12 @@ class RecordingManager(private val context: Context, private val store: LocalSto
                 f.absolutePath, f.lastModified(), d)
         }
         if (entries.isNotEmpty()) store.addRecordings(entries)
+        brokenFiles = found.size - entries.size
         entries.size
     }.getOrDefault(0)
+
+    /** Jumlah file rekaman yang tidak bisa dipulihkan (aplikasi tertutup mendadak saat merekam). */
+    @Volatile var brokenFiles = 0; private set
 
     fun addTranscript(text: String) {
         if (text.isBlank()) return
