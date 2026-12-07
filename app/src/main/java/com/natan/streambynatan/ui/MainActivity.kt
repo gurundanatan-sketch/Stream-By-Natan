@@ -148,6 +148,11 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         com.natan.streambynatan.ui.theme.Neon.apply(Graph.settings.current.display)
         com.natan.streambynatan.features.I18n.apply(this, Graph.settings.current.language)
         if (Graph.settings.current.features.keepScreenOn) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        // rekaman live yang tidak tercatat (aplikasi tertutup saat live diakhiri) dipulihkan
+        if (LiveService.engine == null) Thread {
+            val n = Graph.recordings.recoverOrphans()
+            if (n > 0) runOnUiThread { message.value = "$n rekaman live dipulihkan. Lihat di tab Rekaman." }
+        }.start()
         handleInvite(intent)
         if (Graph.settings.current.appLock.enabled) locked.value = true
         if (guestInvite.value == null) askBasicPermissions()

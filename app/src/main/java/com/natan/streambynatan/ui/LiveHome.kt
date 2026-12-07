@@ -248,6 +248,7 @@ private fun GoLivePanel(activity: MainActivity, openAccount: (String) -> Unit) {
                 GhostButton("Cek monetisasi di YouTube Studio", icon = Icons.Filled.MonetizationOn) { openMonetizationCheck(activity) }
                 Text("Pastikan monetisasi siaran menyala sebelum live (Edit > Monetisasi > Aktif). Hanya untuk kanal yang sudah dimonetisasi.", color = Neon.Muted)
             }
+            if (settings.enableYouTube || settings.ytChannels.isNotEmpty()) YouTubeBroadcastCheckCard(activity)
             GhostButton("Tempel key TikTok dari clipboard", icon = Icons.Filled.ContentPaste) {
                 val t = activity.clipboardText()
                 if (t.isNullOrBlank()) activity.message.value = "Clipboard kosong."

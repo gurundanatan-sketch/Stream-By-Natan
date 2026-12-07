@@ -221,3 +221,78 @@ fun YouTubeChannelsCard(activity: MainActivity) {
         if (count >= 2) Text("$count kanal YouTube sekaligus butuh internet unggah sekitar ${count * 3} Mbps.", color = Neon.Amber)
     }
 }
+
+
+/** Arti status siaran YouTube dalam bahasa sehari-hari. */
+private fun lifeCycleText(s: String) = when (s) {
+    "created", "ready" -> "belum pernah tayang (menunggu)"
+    "testStarting", "testing" -> "menerima gambar tapi belum tayang ke penonton"
+    "liveStarting" -> "sedang mulai tayang"
+    "live" -> "sedang tayang"
+    "complete" -> "sudah selesai"
+    "revoked" -> "dihapus/dibatalkan YouTube"
+    else -> s
+}
+
+private fun recordingText(s: String) = when (s) {
+    "notRecording" -> "tidak direkam"
+    "recording" -> "sedang direkam"
+    "recorded" -> "sudah direkam jadi video"
+    else -> s
+}
+
+/**
+ * PERIKSA SIARAN YOUTUBE: menanyakan langsung ke YouTube status siaran-siaran terakhir di setiap kanal,
+ * lalu membacakannya. Siaran yang masih "sedang tayang" padahal live sudah selesai bisa diselesaikan di sini.
+ */
+@androidx.compose.runtime.Composable
+fun YouTubeBroadcastCheckCard(activity: MainActivity) {
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf("") }
+    var stuck by remember { mutableStateOf<List<Triple<com.natan.streambynatan.chat.YouTubeApi, String, String>>>(emptyList()) }
+    GlassCard {
+        SectionTitle("Periksa siaran YouTube")
+        Text("Kalau penonton hanya melihat Menunggu, tekan ini. Aplikasi menanyakan langsung ke YouTube status siaran terakhir di setiap kanal.", color = Neon.Muted)
+        GhostButton(if (busy) "Memeriksa…" else "Periksa siaran YouTube terakhir", icon = Icons.Filled.SmartDisplay) {
+            if (busy) return@GhostButton
+            busy = true; result = ""
+            scope.launch {
+                val s = Graph.settings.current
+                val accounts = buildList {
+                    if (activity.youtubeConnected.value) add(Triple(Graph.ytApi, s.ytMainTitle.ifBlank { "Kanal utama" }, ""))
+                    s.ytChannels.filter { it.account.isNotBlank() }.forEach { add(Triple(Graph.ytApi.forAccount(it.account), it.title.ifBlank { "Kanal tambahan" }, it.account)) }
+                }
+                val lines = ArrayList<String>(); val st = ArrayList<Triple<com.natan.streambynatan.chat.YouTubeApi, String, String>>()
+                for ((api, name, _) in accounts) {
+                    val r = withContext(Dispatchers.IO) { runCatching { api.recentBroadcasts(3) } }
+                    r.onSuccess { list ->
+                        lines += "$name:"
+                        if (list.isEmpty()) lines += "  Tidak ada siaran."
+                        list.forEach { b ->
+                            lines += "  ${b.title.take(50)}: ${lifeCycleText(b.lifeCycle)}, ${recordingText(b.recording)}, " +
+                                (if (b.actualStart.isBlank()) "belum pernah mulai" else "mulai ${b.actualStart.replace('T', ' ').take(16)} UTC") +
+                                (if (b.actualEnd.isNotBlank()) ", selesai ${b.actualEnd.replace('T', ' ').take(16)} UTC" else "") +
+                                (if (!b.recordFromStart) ", rekaman tidak disimpan" else "")
+                            if (b.lifeCycle == "live" && com.natan.streambynatan.live.LiveService.engine == null) st += Triple(api, b.id, "$name: ${b.title.take(40)}")
+                        }
+                    }.onFailure { e -> lines += "$name: gagal diperiksa (${e.message?.take(100)})" }
+                }
+                result = lines.joinToString("\n")
+                stuck = st
+                busy = false
+                Graph.tts.whisper(if (st.isNotEmpty()) "Ada ${st.size} siaran yang masih tayang padahal live sudah selesai. Tekan Selesaikan." else "Pemeriksaan selesai.")
+            }
+        }
+        if (result.isNotBlank()) Text(result, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        stuck.forEach { (api, id, label) ->
+            GhostButton("Selesaikan siaran: $label", icon = Icons.Filled.SmartDisplay) {
+                scope.launch {
+                    val r = withContext(Dispatchers.IO) { runCatching { api.transition(id, "complete") } }
+                    activity.message.value = if (r.isSuccess) "Siaran diselesaikan. Videonya sedang diproses YouTube." else "Gagal: ${r.exceptionOrNull()?.message?.take(120)}"
+                    if (r.isSuccess) stuck = stuck.filterNot { it.second == id }
+                }
+            }
+        }
+    }
+}

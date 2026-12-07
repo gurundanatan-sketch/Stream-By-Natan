@@ -103,24 +103,50 @@ class RecordingManager(private val context: Context, private val store: LocalSto
         if (!f.exists() || f.length() < 10_000) return 0
         val parent = RecordingEntry(sessionId, "Live " + SimpleDateFormat("d MMM yyyy HH:mm", Locale("id")).format(Date(f.lastModified())),
             f.absolutePath, System.currentTimeMillis(), durationOf(f))
-        val entries = mutableListOf(parent)
+        // rekaman utama langsung disimpan dulu, supaya tetap ada walau pemotongan klip gagal / aplikasi ditutup
+        store.addRecordings(listOf(parent))
+        val clips = ArrayList<RecordingEntry>()
         // review komentar selalu dipotong (satu komentar = satu klip); momen lain mengikuti pengaturan
         val toClip = if (clipsEnabled) moments.toList() else moments.filter { it.kind == "review" }
         if (toClip.isNotEmpty()) {
             val dir = File(f.parentFile, "clips_$sessionId").apply { mkdirs() }
             toClip.forEachIndexed { i, m ->
-                val name = safeTitle(m.title).ifBlank { "Momen ${i + 1}" }
-                val out = File(dir, "${i + 1}. $name.mp4")
-                onProgress("Memotong ${i + 1} dari ${toClip.size}: $name")
-                // FFmpeg dulu; kalau gagal, cadangan MediaMuxer bawaan Android
-                if (FFmpeg.clip(f, out, m.startMs, m.endMs) || Clipper.clip(f, out, m.startMs, m.endMs)) {
-                    entries += RecordingEntry(UUID.randomUUID().toString(), name, out.absolutePath, System.currentTimeMillis(), m.endMs - m.startMs, sessionId, "clip")
+                runCatching {
+                    val name = safeTitle(m.title).ifBlank { "Momen ${i + 1}" }
+                    val out = File(dir, "${i + 1}. $name.mp4")
+                    onProgress("Memotong ${i + 1} dari ${toClip.size}: $name")
+                    // FFmpeg dulu; kalau gagal, cadangan MediaMuxer bawaan Android
+                    if (FFmpeg.clip(f, out, m.startMs, m.endMs) || Clipper.clip(f, out, m.startMs, m.endMs)) {
+                        val e = RecordingEntry(UUID.randomUUID().toString(), name, out.absolutePath, System.currentTimeMillis(), m.endMs - m.startMs, sessionId, "clip")
+                        clips += e
+                        store.addRecordings(listOf(e))
+                    }
                 }
             }
         }
-        store.addRecordings(entries)
-        return entries.size - 1
+        return clips.size
     }
+
+    /**
+     * Memulihkan rekaman live yang filenya ada tapi tidak tercatat di tab Rekaman
+     * (misalnya aplikasi tertutup saat live diakhiri). Dipanggil saat aplikasi dibuka.
+     */
+    fun recoverOrphans(): Int = runCatching {
+        val known = store.recordings().map { it.path }.toHashSet()
+        val cur = currentFile?.absolutePath
+        val found = store.recordingsDir.listFiles { f -> f.isFile && f.name.startsWith("live_") && f.name.endsWith(".mp4") }.orEmpty()
+            .filter { it.absolutePath !in known && it.absolutePath != cur && it.length() > 100_000 && System.currentTimeMillis() - it.lastModified() > 60_000 }
+        val entries = found.mapNotNull { f ->
+            val d = durationOf(f)
+            if (d <= 0) return@mapNotNull null
+            val sid = f.nameWithoutExtension.substringAfterLast('_')
+            RecordingEntry(sid.ifBlank { UUID.randomUUID().toString().take(8) },
+                "Live " + SimpleDateFormat("d MMM yyyy HH:mm", Locale("id")).format(Date(f.lastModified())) + " (dipulihkan)",
+                f.absolutePath, f.lastModified(), d)
+        }
+        if (entries.isNotEmpty()) store.addRecordings(entries)
+        entries.size
+    }.getOrDefault(0)
 
     fun addTranscript(text: String) {
         if (text.isBlank()) return

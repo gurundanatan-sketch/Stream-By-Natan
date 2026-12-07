@@ -218,6 +218,20 @@ class YouTubeApi(private val context: Context, private val http: OkHttpClient, p
         call("POST", "$base/liveBroadcasts/transition?broadcastStatus=$status&id=$broadcastId&part=status")
     }
 
+    /** Siaran terakhir kanal ini, untuk pemeriksaan: id, judul, status siaran, status rekaman, mulai & selesai. */
+    data class BroadcastInfo(val id: String, val title: String, val lifeCycle: String, val recording: String, val privacy: String,
+                             val actualStart: String, val actualEnd: String, val recordFromStart: Boolean, val autoStart: Boolean)
+
+    suspend fun recentBroadcasts(max: Int = 4): List<BroadcastInfo> {
+        val items = call("GET", "$base/liveBroadcasts?part=snippet,status,contentDetails&mine=true&maxResults=$max").optJSONArray("items") ?: return emptyList()
+        return (0 until items.length()).map { i ->
+            val o = items.getJSONObject(i)
+            val sn = o.optJSONObject("snippet") ?: JSONObject(); val st = o.optJSONObject("status") ?: JSONObject(); val cd = o.optJSONObject("contentDetails") ?: JSONObject()
+            BroadcastInfo(o.optString("id"), sn.optString("title"), st.optString("lifeCycleStatus"), st.optString("recordingStatus"), st.optString("privacyStatus"),
+                sn.optString("actualStartTime"), sn.optString("actualEndTime"), cd.optBoolean("recordFromStart", true), cd.optBoolean("enableAutoStart", false))
+        }
+    }
+
     /** Menyisipkan jeda iklan sekarang (kanal yang dimonetisasi). */
     suspend fun insertAdBreak(broadcastId: String, durationSecs: Int = 30) {
         call("POST", "$base/liveBroadcasts/cuepoint?id=$broadcastId", JSONObject()
