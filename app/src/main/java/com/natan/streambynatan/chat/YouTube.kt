@@ -208,12 +208,17 @@ class YouTubeApi(private val context: Context, private val http: OkHttpClient, p
         return BroadcastResult(ingestion.getString("ingestionAddress"), ingestion.getString("streamName"), broadcastId, notes)
     }
 
-    /** Menyisipkan jeda iklan sekarang (kanal yang dimonetisasi). */
     /** Status siaran: ready, testing, liveStarting, live, complete, revoked (kosong kalau tidak ditemukan). */
     suspend fun broadcastStatus(broadcastId: String): String =
         call("GET", "$base/liveBroadcasts?part=status&id=$broadcastId").optJSONArray("items")?.optJSONObject(0)
             ?.optJSONObject("status")?.optString("lifeCycleStatus").orEmpty()
 
+    /** Memindahkan status siaran: "live" (mulai tayang) atau "complete" (selesai, jadi video yang bisa diputar). */
+    suspend fun transition(broadcastId: String, status: String) {
+        call("POST", "$base/liveBroadcasts/transition?broadcastStatus=$status&id=$broadcastId&part=status")
+    }
+
+    /** Menyisipkan jeda iklan sekarang (kanal yang dimonetisasi). */
     suspend fun insertAdBreak(broadcastId: String, durationSecs: Int = 30) {
         call("POST", "$base/liveBroadcasts/cuepoint?id=$broadcastId", JSONObject()
             .put("cueType", "cueTypeAd").put("durationSecs", durationSecs))

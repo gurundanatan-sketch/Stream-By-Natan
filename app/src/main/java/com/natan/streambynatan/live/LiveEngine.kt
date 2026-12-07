@@ -294,6 +294,58 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
             else LiveBus.stats { it.copy(youtubeState = if (s.enableYouTube) "Stream key kosong" else "Mati") }
             if (s.enableTikTok && ttKey.isNotBlank() && s.tiktokServer.isNotBlank()) stream.startStream(MultiType.RTMP, ttIndex, join(s.tiktokServer, ttKey))
             else LiveBus.stats { it.copy(tiktokState = if (s.enableTikTok) "Server/key TikTok kosong" else "Mati") }
+            ensureYouTubeLive(s)
+        }
+    }
+
+    /** Siaran YouTube yang dibuat aplikasi untuk live ini: (api akun, id siaran, nama kanal). */
+    private fun youTubeBroadcasts(s: AppSettings): List<Triple<com.natan.streambynatan.chat.YouTubeApi, String, String>> {
+        val out = ArrayList<Triple<com.natan.streambynatan.chat.YouTubeApi, String, String>>()
+        if (s.enableYouTube && s.youtubeVideoId.isNotBlank()) out += Triple(g.ytApi, s.youtubeVideoId, s.ytMainTitle.ifBlank { "kanal utama" })
+        s.ytChannels.filter { it.enabled && it.account.isNotBlank() && it.videoId.isNotBlank() }
+            .forEach { out += Triple(g.ytApi.forAccount(it.account), it.videoId, it.title.ifBlank { "kanal tambahan" }) }
+        return out
+    }
+
+    /**
+     * YouTube kadang tidak memulai siaran sendiri walau gambar sudah masuk: penonton hanya melihat "Menunggu …"
+     * dan videonya tidak bisa diputar. Setelah gambar terkirim, setiap siaran dicek; kalau masih menunggu,
+     * aplikasi memulainya sendiri (status "live").
+     */
+    private fun ensureYouTubeLive(s: AppSettings) {
+        val list = youTubeBroadcasts(s)
+        if (list.isEmpty()) return
+        introScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            kotlinx.coroutines.delay(20_000L)
+            val pending = list.toMutableList()
+            var tries = 0
+            while (pending.isNotEmpty() && tries++ < 15 && !stopping) {
+                val it_ = pending.iterator()
+                while (it_.hasNext()) {
+                    val (api, id, name) = it_.next()
+                    val st = runCatching { api.broadcastStatus(id) }.getOrNull() ?: continue
+                    when (st) {
+                        "live", "complete", "revoked", "" -> it_.remove()
+                        "ready", "testing" -> runCatching { api.transition(id, "live") }
+                            .onSuccess { LiveBus.feed("▶️ YouTube $name dimulai oleh aplikasi") }
+                            .onFailure { e -> if (tries == 15) LiveBus.feed("YouTube $name belum tayang: ${e.message?.take(80)}") }
+                        else -> {} // liveStarting / testStarting: tunggu
+                    }
+                }
+                kotlinx.coroutines.delay(6000)
+            }
+        }
+    }
+
+    /** Saat live diakhiri: semua siaran YouTube ditutup dengan benar supaya langsung jadi video yang bisa diputar. */
+    private fun completeYouTube(s: AppSettings) {
+        val list = youTubeBroadcasts(s)
+        if (list.isEmpty() || practice) return
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
+            kotlinx.coroutines.delay(4000)
+            for ((api, id, _) in list) runCatching {
+                if (api.broadcastStatus(id) == "live") api.transition(id, "complete")
+            }
         }
     }
 
@@ -409,9 +461,11 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
         main.removeCallbacks(assistantTick)
         brain.stop()
         bgReplacer?.stop()
+        val wasOnAir = !standby && !practice
         runCatching { stream.stopStream(MultiType.RTMP, ytIndex) }
         runCatching { stream.stopStream(MultiType.RTMP, ttIndex) }
         extraIndex.values.forEach { i -> runCatching { stream.stopStream(MultiType.RTMP, i) } }
+        if (wasOnAir || droppedLive) completeYouTube(settings)
         runCatching { if (stream.isOnPreview) stream.stopPreview() }
         val wasRecording = stream.isRecording
         runCatching { if (wasRecording) stream.stopRecord() }
