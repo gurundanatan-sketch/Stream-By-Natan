@@ -127,17 +127,9 @@ class Audience(private val context: Context, private val engine: LiveEngine, pri
         if (now - (botUserLast[key] ?: 0L) < 20_000) return // satu penonton tidak bisa membanjiri bot
         botUserLast[key] = now
         LiveBus.feed("🤖 Bot → ${e.name}: $text")
-        when (e.platform) {
-            Platform.YOUTUBE -> {
-                if (!s.features.botYouTubeReply || e.channel.isNotBlank()) return
-                if (botReplies >= s.botMaxReplies) return
-                if (now - lastBotAt < 4000) return
-                val chat = g.ytChat.chatId ?: return
-                botReplies++; lastBotAt = now
-                scope.launch { runCatching { withContext(Dispatchers.IO) { g.ytApi.sendChat(chat, text) } } }
-            }
-            else -> if (s.features.botTikTokSpeak) brain.publicSay(text)
-        }
+        // Bot tidak lagi menulis balasan di chat YouTube (setiap balasan memakai 50 poin kuota harian).
+        // Jawaban bot diucapkan di siaran kalau dinyalakan, untuk YouTube maupun TikTok.
+        if (s.features.botTikTokSpeak && now - lastBotAt >= 4000) { lastBotAt = now; brain.publicSay(text) }
     }
 
     // ================================================================ notifikasi & hati

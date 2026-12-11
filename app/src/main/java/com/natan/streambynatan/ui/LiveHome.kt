@@ -1081,7 +1081,6 @@ private fun MoreSheet(activity: MainActivity, openAccount: (String) -> Unit, ope
     SwitchRow("Peringatan baterai & suhu", s.features.batteryWarning) { v -> feat { it.copy(batteryWarning = v) } }
     SwitchRow("Pengingat minum & istirahat", s.features.drinkReminder, "Setiap ${s.drinkReminderMinutes} menit") { v -> feat { it.copy(drinkReminder = v) } }
     SwitchRow("Peringatan live sepi", s.features.quietWarning, "Kalau ${s.quietWarnMinutes} menit tidak ada komentar") { v -> feat { it.copy(quietWarning = v) } }
-    SwitchRow("Balas komentar YouTube pakai suara", s.features.voiceReply, "Ucapkan: ${s.voiceReplyTrigger} nama pesan") { v -> feat { it.copy(voiceReply = v) } }
     SwitchRow("Mode pembaca layar (tunanetra)", s.a11y.voiceAids) { v -> Graph.settings.update { it.copy(a11y = it.a11y.copy(voiceAids = v, chosen = true)) } }
 
     SectionTitle("Platform tujuan")

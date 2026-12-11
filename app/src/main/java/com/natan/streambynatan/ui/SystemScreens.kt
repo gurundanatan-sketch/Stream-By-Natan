@@ -134,9 +134,7 @@ fun AudiencePage(activity: MainActivity, s: AppSettings, up: Upd) {
     GlassCard {
         SectionTitle("Bot perintah di komentar")
         SwitchRow("Bot perintah", f.bot, "Penonton mengetik !perintah, !tanya, !doa, !salam, atau perintah buatanmu") { v -> feat { it.copy(bot = v) } }
-        SwitchRow("Balas di chat YouTube", f.botYouTubeReply, "Memakai akun YouTube yang terhubung, maksimal ${s.botMaxReplies} balasan per live") { v -> feat { it.copy(botYouTubeReply = v) } }
-        SwitchRow("Balasan untuk penonton TikTok dibacakan", f.botTikTokSpeak, "TikTok tidak bisa dibalas lewat aplikasi, jadi balasannya diucapkan TTS") { v -> feat { it.copy(botTikTokSpeak = v) } }
-        NumberField("Batas balasan YouTube per live", s.botMaxReplies) { v -> up { it.copy(botMaxReplies = v.coerceIn(0, 300)) } }
+        SwitchRow("Jawaban bot diucapkan di siaran", f.botTikTokSpeak, "Untuk penonton YouTube dan TikTok. Bot tidak menulis di chat YouTube supaya kuota YouTube hemat.") { v -> feat { it.copy(botTikTokSpeak = v) } }
         Text("Bawaan: !perintah (daftar perintah), !tanya (masuk antrean pertanyaan), !doa (permohonan doa), !salam (kartu ucapan), !ultah (kartu ulang tahun), !beli (pesan produk). {nama} diganti nama penonton.", color = Neon.Muted)
         s.botCommands.forEachIndexed { i, c ->
             fun set(n: BotCommand) = up { st -> st.copy(botCommands = st.botCommands.mapIndexed { j, x -> if (j == i) n else x }) }

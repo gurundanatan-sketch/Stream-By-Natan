@@ -40,7 +40,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 /**
  * Fitur live tambahan (semuanya opsional, bisa dinyalakan di Pengaturan > Fitur):
  * giveaway, kuis, daftar lagu permintaan, peringatan live sepi, pengingat minum & istirahat,
- * peringatan baterai & suhu, susunan acara, TEMA otomatis lewat suara, balas komentar YouTube pakai suara,
+ * peringatan baterai & suhu, susunan acara, TEMA otomatis lewat suara,
  * komentar di layar siaran, papan nama, teks layar, overlay gambar/video, penanda getar/suara/ucapan,
  * laporan latihan Catatan live, dan perintah dari moderator.
  */
@@ -251,18 +251,6 @@ class LiveExtras(private val context: Context, private val engine: LiveEngine, p
                 return true
             }
         }
-        // balas komentar YouTube pakai suara: "balas Budi terima kasih sudah bergabung"
-        val rt = TextTools.normalize(s.voiceReplyTrigger.ifBlank { "balas" })
-        if (final && s.features.voiceReply && n.startsWith("$rt ")) {
-            val rest = text.trim().substring(minOf(text.trim().length, s.voiceReplyTrigger.length)).trim()
-            val names = synchronized(ytCommenters) { ytCommenters.toList() }
-            val who = names.firstOrNull { rest.lowercase().startsWith(it.lowercase()) }
-                ?: names.firstOrNull { nm -> TextTools.normalize(rest).startsWith(TextTools.normalize(nm).split(" ").first()) }
-            if (who == null) { g.tts.whisper("Nama penonton YouTube tidak ditemukan."); return true }
-            val msg = rest.substring(minOf(rest.length, who.length)).trim().ifBlank { rest }
-            replyYouTube(who, msg)
-            return true
-        }
         return false
     }
 
@@ -272,15 +260,6 @@ class LiveExtras(private val context: Context, private val engine: LiveEngine, p
             if (b == null) { g.tts.whisper("Gambar tema ${t.title} tidak bisa dibuka."); return@launch }
             stage.show("full_theme", ImageItem(b, "full", "center", t.title), s.themeDurationSec.coerceAtLeast(3) * 1000L)
             LiveBus.announce("Tema ${t.title} ditampilkan")
-        }
-    }
-
-    fun replyYouTube(name: String, message: String) {
-        val chat = g.ytChat.chatId ?: run { g.tts.whisper("Live chat YouTube belum tersambung."); return }
-        scope.launch {
-            runCatching { withContext(Dispatchers.IO) { g.ytApi.sendChat(chat, "@$name $message") } }
-                .onSuccess { g.tts.whisper("Balasan untuk $name terkirim."); LiveBus.feed("↩️ Kamu → $name: $message") }
-                .onFailure { g.tts.whisper("Balasan gagal. Pastikan YouTube sudah dihubungkan.") }
         }
     }
 

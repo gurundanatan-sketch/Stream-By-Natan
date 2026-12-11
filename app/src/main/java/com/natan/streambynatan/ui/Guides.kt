@@ -79,7 +79,7 @@ object Guides {
             "Judul bingkai" to "Judul di atas video diisi di kolom Judul di atas video. Kalau dikosongkan, aplikasi memakai judul siaran YouTube. Saat live, judul bisa diganti di Lainnya, bagian Bingkai TikTok.",
         )),
         Guide("youtube_connect", "Menghubungkan YouTube", "YouTube", listOf(
-            "Kenapa perlu" to "Kalau YouTube dihubungkan, aplikasi bisa membuat siaran lengkap dengan judul dan thumbnail, mengambil stream key otomatis, membaca komentar YouTube, dan membalas komentar pakai suara.",
+            "Kenapa perlu" to "Kalau YouTube dihubungkan, aplikasi bisa membuat siaran lengkap dengan judul dan thumbnail, mengambil stream key otomatis, dan membaca komentar YouTube dari kanal utama.",
             "Caranya" to "1. Buka tab Pengaturan, lalu Stream key & server.\n2. Tekan Hubungkan YouTube (login Google).\n3. Pilih akun Google yang punya kanal YouTube-mu.\n4. Kalau muncul tulisan Google belum memverifikasi aplikasi ini, tekan Lanjutan, lalu Buka Natara Studio Live.\n5. Centang semua izin, lalu tekan Lanjutkan.\nTombolnya berubah menjadi YouTube terhubung.",
             "Kalau gagal" to "Pastikan akun Google itu memang punya kanal YouTube dan fitur live sudah aktif (sudah verifikasi nomor HP). Coba lagi setelah beberapa menit.",
         )),
@@ -224,10 +224,10 @@ object Guides {
 
         // ---------------------------------------------------------------- Update 2C
         Guide("bot", "Bot perintah di komentar", "Komentar", listOf(
-            "Fungsi" to "Penonton mengetik perintah yang diawali tanda seru. Di YouTube, bot membalas di chat memakai akun YouTube-mu. Penonton TikTok tidak bisa dibalas lewat aplikasi, tapi balasannya bisa dibacakan.",
+            "Fungsi" to "Penonton YouTube dan TikTok mengetik perintah yang diawali tanda seru. Bot tidak menulis balasan di chat YouTube, supaya kuota YouTube hemat. Kalau Jawaban bot diucapkan di siaran dinyalakan, jawabannya dibacakan untuk semua penonton.",
             "Perintah bawaan" to "!perintah untuk daftar perintah, !tanya lalu pertanyaan (masuk antrean), !doa lalu permohonan (masuk daftar doa), !salam lalu pesan (kartu ucapan di layar), !ultah lalu nama (kartu ulang tahun), dan !beli lalu kode produk.",
             "Perintah buatan sendiri" to "Pengaturan, Penonton & jualan, Tambah perintah bot. Contoh: !jadwal dengan balasan Live setiap Minggu jam 7 malam. Tulis {nama} untuk menyebut nama penonton.",
-            "Batas" to "Supaya kuota YouTube aman, bot membalas paling banyak 60 kali per live (bisa diubah), dan satu penonton hanya dibalas sekali dalam 20 detik.",
+            "Batas" to "Satu penonton hanya dijawab sekali dalam 20 detik, dan jawaban berjarak minimal 4 detik.",
         )),
         Guide("audience_show", "Notifikasi, hati, target, dan perayaan", "Tampilan siaran", listOf(
             "Animasi notifikasi" to "Follow, subscribe, hadiah, Super Chat, dan member baru muncul sebagai kartu berkilau di atas layar, bergantian kalau datang bersamaan.",
@@ -291,12 +291,7 @@ object Guides {
             "Kuota harian" to "Membaca komentar, memulai dan menutup siaran, dan memasang thumbnail memakai jatah harian YouTube untuk aplikasi ini. Jatahnya terisi lagi setiap pukul 16.00 WITA. Aplikasi sudah dibuat hemat, tapi live lama di banyak kanal YouTube sekaligus tetap bisa menghabiskannya.",
             "Kalau jatah habis" to "Headsetmu membisikkan Kuota YouTube hari ini habis. Komentar YouTube tidak dibacakan lagi sampai jatah terisi.",
             "Chat cadangan" to "Ucapkan buka chat youtube, atau buka Alat lalu tekan Buka chat YouTube. Halaman chat YouTube terbuka di dalam aplikasi tanpa memakai jatah. Geser dengan TalkBack untuk membaca komentar. Tekan Tutup chat YouTube untuk kembali.",
-            "Tips" to "Supaya hemat, baca komentar dari kanal utama saja, dan mulai live setelah pukul 16.00 WITA kalau sebelumnya banyak live.",
-        )),
-        Guide("voice_reply", "Balas komentar YouTube pakai suara", "Komentar", listOf(
-            "Syarat" to "YouTube sudah dihubungkan, dan fitur Balas komentar YouTube pakai suara dinyalakan (Lainnya, Penanda & bantuan, atau Pengaturan, Alat live).",
-            "Cara" to "Ucapkan kata pemicu (bawaannya balas), nama penonton, lalu pesannya. Contoh: balas Budi terima kasih sudah bergabung. Balasan terkirim ke live chat YouTube dari akunmu.",
-            "Mengubah kata pemicu" to "Pengaturan, Alat live, bagian Balas komentar YouTube dengan suara, kolom Kata pemicu.",
+            "Hemat otomatis" to "Komentar YouTube hanya dibaca dari kanal utama, dan baru dibaca setelah siaran benar-benar tayang. Kanal YouTube tambahan hanya menyiarkan, komentarnya bisa dibaca lewat chat cadangan. Bot dan balasan tidak menulis di chat YouTube. Dengan begitu live ke banyak akun YouTube sekaligus hampir sehemat satu akun.",
         )),
 
         // ---------------------------------------------------------------- Sempurnakan

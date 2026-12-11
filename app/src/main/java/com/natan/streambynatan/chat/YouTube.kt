@@ -138,15 +138,6 @@ class YouTubeApi(private val context: Context, private val http: OkHttpClient, p
             }
         }
 
-    /** Mengirim pesan ke live chat YouTube dari akun yang terhubung (balas komentar pakai suara). */
-    suspend fun sendChat(chatId: String, text: String) {
-        val body = JSONObject().put("snippet", JSONObject()
-            .put("liveChatId", chatId)
-            .put("type", "textMessageEvent")
-            .put("textMessageDetails", JSONObject().put("messageText", text.take(200))))
-        call("POST", "$base/liveChat/messages?part=snippet", body)
-    }
-
     /**
      * Menambahkan daftar bab (00:00 Pembukaan …) ke deskripsi video YouTube.
      * Bab lama dari aplikasi (setelah penanda) diganti, isi deskripsi lainnya tetap.
@@ -261,7 +252,10 @@ class YouTubeApi(private val context: Context, private val http: OkHttpClient, p
     suspend fun activeChatId(videoId: String, apiKey: String): Pair<String, String>? {
         if (videoId.isNotBlank()) {
             val v = call("GET", "$base/videos?part=liveStreamingDetails&id=$videoId", apiKey = apiKey)
-            val chat = v.optJSONArray("items")?.optJSONObject(0)?.optJSONObject("liveStreamingDetails")?.optString("activeLiveChatId")
+            val details = v.optJSONArray("items")?.optJSONObject(0)?.optJSONObject("liveStreamingDetails")
+            val chat = details?.optString("activeLiveChatId")
+            // kolom chat sudah ada sejak siaran dibuat; komentar baru dibaca setelah siaran benar-benar tayang
+            if (details?.optString("actualStartTime").isNullOrBlank()) return null
             if (!chat.isNullOrBlank()) return chat to videoId
         }
         if (YouTubeAuth.silentToken(context, account) != null) {
@@ -307,10 +301,12 @@ class YouTubeChatClient(private val api: YouTubeApi, private val secondary: Bool
         job = scope.launch {
             if (!secondary) LiveBus.stats { it.copy(youtubeChat = "Mencari siaran aktif…") }
             var found: Pair<String, String>? = null
-            for (attempt in 0 until 40) {
+            // menunggu siaran tayang (sampai sekitar 30 menit), dicek setiap 20 detik (1 poin per cek)
+            for (attempt in 0 until 90) {
                 found = runCatching { api.activeChatId(videoId, apiKey) }.getOrNull()
                 if (found != null) break
-                delay(15_000)
+                if (!secondary && attempt == 0) LiveBus.stats { it.copy(youtubeChat = "Menunggu siaran YouTube tayang…") }
+                delay(20_000)
             }
             val (chatId, vid) = found ?: run { if (!secondary) LiveBus.stats { it.copy(youtubeChat = "Siaran aktif tidak ditemukan") }; return@launch }
             this@YouTubeChatClient.chatId = chatId

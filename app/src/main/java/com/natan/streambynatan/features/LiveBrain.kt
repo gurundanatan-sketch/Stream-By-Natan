@@ -200,7 +200,7 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
         // komentar & kejadian
         scope.launch { LiveBus.events.collect { runCatching { handle(it) } } }
         // pengenal suara
-        val needSpeech = f.subtitles || f.voiceCommands || f.notesWhisper || f.verseFromScript || f.verseFromVoice || f.lyrics || f.transcript || f.themes || f.voiceReply
+        val needSpeech = f.subtitles || f.voiceCommands || f.notesWhisper || f.verseFromScript || f.verseFromVoice || f.lyrics || f.transcript || f.themes
         if (needSpeech) { g.speech.addListener(speechListener); g.speech.start() }
         loadScript()
         showcase.start()
@@ -242,12 +242,9 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
                 else g.tiktok.connect(s.tiktokUsername)
             }
             if (s.enableYouTube) g.ytChat.start(s.youtubeVideoId, g.secure.get(SecureStore.YOUTUBE_API_KEY))
-            // komentar dari kanal YouTube tambahan ikut masuk (siaran yang dibuat aplikasi)
+            // Hemat kuota: komentar YouTube hanya dibaca dari kanal utama. Kanal tambahan cukup menyiarkan;
+            // komentarnya bisa dibaca lewat halaman chat YouTube (tanpa kuota).
             extraYtChats.forEach { it.stop() }; extraYtChats.clear()
-            s.ytChannels.filter { it.enabled && it.account.isNotBlank() && it.videoId.isNotBlank() }.forEach { ch ->
-                extraYtChats += com.natan.streambynatan.chat.YouTubeChatClient(g.ytApi.forAccount(ch.account), secondary = true)
-                    .also { it.start(ch.videoId, "") }
-            }
         }
     }
 

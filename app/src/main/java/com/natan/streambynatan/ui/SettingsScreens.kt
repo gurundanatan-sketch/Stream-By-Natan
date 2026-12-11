@@ -263,7 +263,6 @@ private val featureLabels: List<Triple<String, String, (FeatureToggles) -> Boole
     Triple("quietWarning", "Peringatan saat live sepi", { it.quietWarning }),
     Triple("drinkReminder", "Pengingat minum", { it.drinkReminder }),
     Triple("batteryWarning", "Peringatan baterai & suhu HP", { it.batteryWarning }),
-    Triple("voiceReply", "Balas komentar YouTube dengan suara", { it.voiceReply }),
     Triple("pauseButton", "Tombol jeda layar", { it.pauseButton }),
     Triple("rundown", "Rundown acara", { it.rundown }),
     Triple("practiceReport", "Laporan latihan Catatan live", { it.practiceReport }),
@@ -849,11 +848,6 @@ private fun LiveToolsPage(activity: MainActivity, s: AppSettings, up: Up) {
         SwitchRow("Peringatan baterai & suhu", s.features.batteryWarning) { v -> up { it.copy(features = it.features.copy(batteryWarning = v)) } }
         NumberField("Peringatan baterai di bawah (%)", s.batteryWarnPercent) { v -> up { it.copy(batteryWarnPercent = v) } }
         NumberField("Peringatan suhu di atas (°C)", s.temperatureWarnC) { v -> up { it.copy(temperatureWarnC = v) } }
-    }
-    GlassCard {
-        SectionTitle("Balas komentar YouTube dengan suara")
-        SwitchRow("Aktifkan", s.features.voiceReply, "Ucapkan kata pemicu lalu isi balasan, contoh: balas terima kasih semuanya") { v -> up { it.copy(features = it.features.copy(voiceReply = v)) } }
-        Field("Kata pemicu", s.voiceReplyTrigger) { v -> up { it.copy(voiceReplyTrigger = v.trim()) } }
     }
     GlassCard {
         SectionTitle("Papan nama")

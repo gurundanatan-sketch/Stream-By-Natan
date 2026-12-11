@@ -341,7 +341,7 @@ private fun PrivacyPage(activity: MainActivity, onBack: () -> Unit) {
             "Profil publik" to "Nama, username, bio, tautan, status live, dan jadwal tampil di halaman profilmu.",
             "Stream key & API key" to "Disimpan terenkripsi di HP, tidak dikirim ke server kami.",
             "Rekaman" to "Disimpan di dalam aplikasi di HP-mu, tidak diunggah.",
-            "Data YouTube" to "Dipakai hanya untuk fitur yang kamu minta: membuat siaran, membaca dan membalas komentar, statistik live, dan jeda iklan. Tidak dijual, tidak dibagikan, dan tidak dipakai untuk iklan atau melatih AI. Akses bisa dicabut kapan saja di halaman izin akun Google.",
+            "Data YouTube" to "Dipakai hanya untuk fitur yang kamu minta: membuat siaran, membaca komentar, statistik live, dan jeda iklan. Tidak dijual, tidak dibagikan, dan tidak dipakai untuk iklan atau melatih AI. Akses bisa dicabut kapan saja di halaman izin akun Google.",
             "Saran" to "Isi saran, email, versi aplikasi, dan model HP dikirim ke pembuat aplikasi.",
             "Hapus data" to "Hapus akun kapan saja dari menu Akun, Hapus akun.",
         ).forEach { (t, b) -> GlassCard { Text(t, style = MaterialTheme.typography.titleMedium); Text(b) } }
