@@ -152,7 +152,7 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
             mode == LiveMode.SCREEN && proj != null -> ScreenSource(context, proj)
             mode == LiveMode.USB -> CameraUvcSource()
             mode == LiveMode.AUDIO_ONLY || s.features.audioOnly -> CanvasVideoSource(loadImage(s.audioOnlyImage) ?: defaultCover()).also { canvasSource = it }
-            s.features.backgroundReplace || s.features.guests || s.features.faceFollow || frameMode -> CanvasVideoSource().also { canvasSource = it }
+            s.features.backgroundReplace || s.features.guests || frameMode -> CanvasVideoSource().also { canvasSource = it }
             else -> Camera2Source(context).also { camera2 = it }
         }
         // Mikrofon + audio internal (Android 10+) kalau ada izin rekam layar, selain itu mikrofon saja.
@@ -173,14 +173,8 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
         // tegak (9:16) atau mendatar (16:9); bingkai tegak TikTok tetap dikirim tegak
         val encoderPortrait = v.portrait || frameMode
         val rotation = if (encoderPortrait) 90 else 0
-        // Rekaman kualitas tinggi terpisah: encoder kedua untuk rekaman (1080p) dengan perbandingan sisi yang sama
-        val hq = s.features.hqRecording && s.video.recordWhileLive && !practice && long < 1920 && (1920L * short) % long == 0L
-        var okV = false
-        if (hq) okV = runCatching {
-            stream.prepareVideo(long, short, v.bitrateKbps * 1000, v.fps, 2, rotation, -1, -1, 1920, (1920L * short / long).toInt(), 8_000_000)
-        }.getOrDefault(false)
-        if (okV) LiveBus.feed("🎞️ Rekaman kualitas tinggi 1080p aktif")
-        else okV = stream.prepareVideo(long, short, v.bitrateKbps * 1000, v.fps, 2, rotation)
+        // Satu encoder saja: siaran & rekaman di HP memakai video yang sama (ringan, tidak panas)
+        val okV = stream.prepareVideo(long, short, v.bitrateKbps * 1000, v.fps, 2, rotation)
         val okA = stream.prepareAudio(44100, true, v.audioBitrateKbps * 1000, echoCanceler = false, noiseSuppressor = s.micFx.noiseSuppressor)
         if (!okV || !okA) throw IllegalStateException("HP ini tidak mendukung pengaturan video/audio tersebut. Coba turunkan resolusi.")
         bitrateAdapter.setMaxBitrate(v.bitrateKbps * 1000)
@@ -228,7 +222,7 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
             extraStates = s.extraTargets().filter { t -> t.enabled }.associate { t -> t.id to "Siaga" }) }
         // Kamera depan sebagai bawaan
         camera2?.let { cam -> main.postDelayed({ if (cam.getCameraFacing() == CameraHelper.Facing.BACK) runCatching { cam.switchCamera() } }, 600) }
-        if (mode == LiveMode.CAMERA && canvasSource != null && (s.features.backgroundReplace || s.features.guests || s.features.faceFollow || frameMode)) {
+        if (mode == LiveMode.CAMERA && canvasSource != null && (s.features.backgroundReplace || s.features.guests || frameMode)) {
             compositor.hostName = g.firebase.displayName ?: "Host"
             bgReplacer = BackgroundReplacer(context, replace = s.features.backgroundReplace) { bmp -> onHostFrame(bmp) }.also { it.start(owner, s.background) }
         }
@@ -392,28 +386,42 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
         introFinishedAt = 0L
         if (!s.features.intro) { main.post { introFinished() }; return }
         val vid = s.youtubeVideoId
-        if (practice || !s.enableYouTube || vid.isBlank() || !s.features.waitYouTubeIntro) { playCinematic(intro = true) { introFinished() }; return }
+        val waitYt = s.enableYouTube && vid.isNotBlank()
+        // TikTok (langsung atau lewat Restream) baru tayang beberapa detik setelah siaran masuk.
+        // Tandanya: pembaca komentar TikTok (Euler / halaman live) berhasil tersambung ke live.
+        val waitTt = s.enableTikTok && s.tiktokUsername.isNotBlank()
+        if (practice || !s.features.waitYouTubeIntro || (!waitYt && !waitTt)) { playCinematic(intro = true) { introFinished() }; return }
         waitingForYouTube = true
         stageHost.stage.show("full_waiting", com.natan.streambynatan.overlay.WaitingStartItem(s.intro.title, com.natan.streambynatan.overlay.Brand.current()), 0)
-        g.tts.whisper("Menunggu YouTube mulai menayangkan. Layar pembuka diputar setelah YouTube tayang.")
-        LiveBus.feed("⏳ Menunggu YouTube tayang sebelum layar pembuka")
+        val names = listOfNotNull(if (waitYt) "YouTube" else null, if (waitTt) "TikTok" else null).joinToString(" dan ")
+        g.tts.whisper("Menunggu $names mulai menayangkan. Layar pembuka diputar setelah tayang.")
+        LiveBus.feed("⏳ Menunggu $names tayang sebelum layar pembuka")
         introScope.launch {
-            val deadline = System.currentTimeMillis() + 75_000L
-            var status = ""; var errors = 0
-            while (System.currentTimeMillis() < deadline && !stopping) {
-                val r = runCatching { g.ytApi.broadcastStatus(vid) }
-                if (r.isFailure) { if (++errors >= 4) break } else {
-                    status = r.getOrDefault("")
-                    // siaran lama yang sudah selesai: tidak perlu ditunggu
-                    if (status == "live" || status == "complete" || status == "revoked") break
+            val started = System.currentTimeMillis()
+            val deadline = started + 75_000L
+            var ytStatus = ""; var errors = 0
+            var ytDone = !waitYt
+            var ttDone = !waitTt
+            while (System.currentTimeMillis() < deadline && !stopping && !(ytDone && ttDone)) {
+                if (!ytDone) {
+                    val r = runCatching { g.ytApi.broadcastStatus(vid) }
+                    if (r.isFailure) { if (++errors >= 4) ytDone = true } else {
+                        ytStatus = r.getOrDefault("")
+                        // siaran lama yang sudah selesai: tidak perlu ditunggu
+                        if (ytStatus == "live" || ytStatus == "complete" || ytStatus == "revoked") ytDone = true
+                    }
                 }
-                kotlinx.coroutines.delay(3000)
+                if (!ttDone && LiveBus.stats.value.tiktokChat.startsWith("Tersambung")) ttDone = true
+                // YouTube sudah tayang: TikTok ditunggu paling lama 25 detik lagi supaya YouTube tidak terlalu lama menunggu
+                if (ytDone && !ttDone && waitYt && System.currentTimeMillis() - started > 45_000L) ttDone = true
+                if (!(ytDone && ttDone)) kotlinx.coroutines.delay(3000)
             }
-            if (status == "live") kotlinx.coroutines.delay(4000) // jeda kecil supaya penonton pertama sudah tersambung
+            val ok = (!waitYt || ytStatus == "live") && (!waitTt || LiveBus.stats.value.tiktokChat.startsWith("Tersambung"))
+            kotlinx.coroutines.delay(4000) // jeda kecil supaya penonton pertama sudah tersambung
             waitingForYouTube = false
             if (stopping) return@launch
             stageHost.stage.hide("full_waiting")
-            g.tts.whisper(if (status == "live") "YouTube sudah tayang. Layar pembuka dimulai." else "Layar pembuka dimulai.")
+            g.tts.whisper(if (ok) "$names sudah tayang. Layar pembuka dimulai." else "Layar pembuka dimulai.")
             playCinematic(intro = true) { introFinished() }
         }
     }
@@ -952,7 +960,7 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
     /** Tamu disusun bersama host (ukuran sama / pembicara penuh layar) hanya di mode kamera. */
     val composesGuests: Boolean get() = mode == LiveMode.CAMERA && bgReplacer != null
 
-    // ---------------------------------------------------------------- kamera tambahan: sutradara AI, gambar dalam gambar, ikut wajah
+    // ---------------------------------------------------------------- kamera tambahan: sutradara AI, gambar dalam gambar
     /** Gambar utama: null = kamera host, id kamera tambahan, atau [SPLIT] (dua kamera sama besar). */
     @Volatile var mainCameraId: String? = null
     /** Host memilih kamera sendiri: sutradara AI diam sampai diucapkan "sutradara otomatis". */
@@ -962,7 +970,6 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
     private var candidate: String? = null
     private var candidateSince = 0L
     private var suggested: String? = null
-    private val faceFollower by lazy { com.natan.streambynatan.features.FaceFollower() }
     private val pipBuffers = arrayOfNulls<Bitmap>(2)
     private var pipIndex = 0
     private val pipPaint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG or android.graphics.Paint.ANTI_ALIAS_FLAG)
@@ -1098,7 +1105,7 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
     private fun onHostFrame(bmp: Bitmap) {
         val src = canvasSource ?: return
         val s = settings
-        val host = if (s.features.faceFollow && mode == LiveMode.CAMERA) runCatching { faceFollower.process(bmp) }.getOrDefault(bmp) else bmp
+        val host = bmp
         fullFrameRequest?.let { r -> fullFrameRequest = null; runCatching { r(host.copy(Bitmap.Config.ARGB_8888, false)) } }
         val nowMs = System.currentTimeMillis()
         if (nowMs - hostPreviewAt < 1500 && nowMs - lastHostFrameAt > 200) {

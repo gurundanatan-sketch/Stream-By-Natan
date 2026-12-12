@@ -99,8 +99,6 @@ object Defaults {
         "director_reject" to listOf("jangan pindah", "abaikan saran"),
         "pip_on" to listOf("tampilkan kamera kecil", "gambar dalam gambar"),
         "pip_off" to listOf("tutup kamera kecil"),
-        "face_on" to listOf("ikuti wajahku", "ikuti wajah"),
-        "face_off" to listOf("berhenti ikuti wajah"),
         "voice_change" to listOf("ubah suara jadi", "ganti suara jadi"),
         "studio_voice" to listOf("pakai suara"),
         "monitor_on" to listOf("dengar suara siaran"),

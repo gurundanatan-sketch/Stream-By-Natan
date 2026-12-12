@@ -24,7 +24,7 @@ class CanvasVideoSource(private val placeholder: Bitmap? = null) : VideoSource()
     @Volatile private var frame: Bitmap? = null
     @Volatile private var running = false
     private var thread: Thread? = null
-    private val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+    private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
     var outW = 0; private set
     var outH = 0; private set
 
@@ -40,27 +40,37 @@ class CanvasVideoSource(private val placeholder: Bitmap? = null) : VideoSource()
         running = true
         thread = Thread({
             val delay = 1000L / max(1, fps)
+            // Digambar dengan GPU (hardware canvas): jauh lebih ringan daripada menggambar di CPU.
+            // Kalau HP tidak mendukung, otomatis kembali ke cara lama.
+            var hardware = true
+            var lastDrawn: Bitmap? = null
+            var lastDrawAt = 0L
             while (running) {
                 val start = System.currentTimeMillis()
-                runCatching {
+                val b = frame ?: placeholder
+                // gambar yang sama tidak perlu digambar ulang terus; cukup disegarkan tiap 200 ms supaya video tetap mengalir
+                if (b !== lastDrawn || start - lastDrawAt >= 200) runCatching {
                     val s = surface ?: return@runCatching
-                    val c: Canvas = s.lockCanvas(null)
-                    try { drawFrame(c) } finally { s.unlockCanvasAndPost(c) }
+                    val c: Canvas = if (hardware) runCatching { s.lockHardwareCanvas() }.getOrElse { hardware = false; s.lockCanvas(null) } else s.lockCanvas(null)
+                    try { drawFrame(c, b) } finally { s.unlockCanvasAndPost(c) }
+                    lastDrawn = b; lastDrawAt = start
                 }
                 val spent = System.currentTimeMillis() - start
                 if (spent < delay) Thread.sleep(delay - spent)
             }
-        }, "CanvasVideoSource").apply { start() }
+        }, "CanvasVideoSource").apply { priority = Thread.MAX_PRIORITY - 1; start() }
     }
 
-    private fun drawFrame(c: Canvas) {
+    private val dst = RectF()
+
+    private fun drawFrame(c: Canvas, b: Bitmap?) {
         c.drawColor(Color.BLACK)
-        val b = frame ?: placeholder ?: return
-        if (b.isRecycled) return
+        if (b == null || b.isRecycled) return
         // isi penuh (crop tengah) supaya tidak ada garis hitam
         val s = max(outW / b.width.toFloat(), outH / b.height.toFloat())
         val dw = b.width * s; val dh = b.height * s
-        c.drawBitmap(b, null, RectF((outW - dw) / 2, (outH - dh) / 2, (outW + dw) / 2, (outH + dh) / 2), paint)
+        dst.set((outW - dw) / 2, (outH - dh) / 2, (outW + dw) / 2, (outH + dh) / 2)
+        c.drawBitmap(b, null, dst, paint)
     }
 
     fun submit(bitmap: Bitmap) { frame = bitmap }

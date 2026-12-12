@@ -170,7 +170,7 @@ fun BrandPage(activity: MainActivity, s: AppSettings, up: UpS) {
             up { it.copy(intro = it.intro.copy(durationSec = v.toInt())) }
         }
         Text("Hitungan suara selalu di 10 detik terakhir.", color = Neon.Muted)
-        SwitchRow("Tunggu YouTube tayang dulu", s.features.waitYouTubeIntro, "YouTube baru mulai menayangkan beberapa detik setelah live dimulai. Selama menunggu tampil layar Sebentar lagi dimulai, lalu layar pembuka diputar setelah YouTube tayang, jadi tidak terpotong.") { v -> up { it.copy(features = it.features.copy(waitYouTubeIntro = v)) } }
+        SwitchRow("Tunggu YouTube & TikTok tayang dulu", s.features.waitYouTubeIntro, "YouTube dan TikTok (termasuk lewat Restream) baru mulai menayangkan beberapa detik setelah live dimulai. Selama menunggu tampil layar Sebentar lagi dimulai, lalu layar pembuka diputar setelah tayang, jadi tidak terpotong. TikTok dianggap tayang saat pembaca komentar TikTok tersambung, jadi isi username TikTok di pengaturan.") { v -> up { it.copy(features = it.features.copy(waitYouTubeIntro = v)) } }
     }
 
     CountdownVoicesCard(activity, s, up)
@@ -387,7 +387,7 @@ fun MediaPage(activity: MainActivity, s: AppSettings, up: UpS) {
         ChoiceRow("Cara membaca", listOf("follow" to "Ikuti aku: tunggu aku selesai mengucapkan", "continuous" to "Terus membaca dengan jeda"), s.presentation.readMode) { v -> up { it.copy(presentation = it.presentation.copy(readMode = v)) } }
         if (s.presentation.readMode == "continuous") ChoiceRow("Jeda antar kalimat", listOf("1.0" to "1 detik", "1.5" to "1,5 detik", "2.5" to "2,5 detik", "4.0" to "4 detik"),
             String.format(java.util.Locale.US, "%.1f", s.presentation.readGapSec)) { v -> up { it.copy(presentation = it.presentation.copy(readGapSec = v.toFloat())) } }
-        SwitchRow("Wajahmu kecil di pojok", s.presentation.hostPip, "Berlaku saat ganti latar, ikut wajah, atau tamu menyala") { b -> up { it.copy(presentation = it.presentation.copy(hostPip = b)) } }
+        SwitchRow("Wajahmu kecil di pojok", s.presentation.hostPip, "Berlaku saat ganti latar atau tamu menyala") { b -> up { it.copy(presentation = it.presentation.copy(hostPip = b)) } }
         ChoiceRow("Ganti halaman otomatis", listOf("0" to "Tidak", "10" to "Tiap 10 detik", "20" to "Tiap 20 detik", "30" to "Tiap 30 detik", "60" to "Tiap 1 menit"),
             s.presentation.autoSeconds.toString()) { v -> up { it.copy(presentation = it.presentation.copy(autoSeconds = v.toInt())) } }
     }

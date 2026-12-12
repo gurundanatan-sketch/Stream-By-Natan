@@ -232,7 +232,6 @@ fun SmartPage(activity: MainActivity, s: AppSettings, up: Upd) {
         SectionTitle("Rekaman & YouTube")
         SwitchRow("Klip sorotan otomatis", f.highlights, "Momen ramai, banjir like, hadiah besar, atau ucapkan: tandai momen") { v -> feat { it.copy(highlights = v) } }
         SwitchRow("Bab YouTube otomatis", f.ytChapters, "Setelah live, daftar bab (acara, adegan, video, presentasi) ditulis ke deskripsi video") { v -> feat { it.copy(ytChapters = v) } }
-        SwitchRow("Rekaman kualitas tinggi terpisah", f.hqRecording, "Rekaman di HP 1080p walau siaran lebih rendah. Lebih berat & panas, rekam saat live harus menyala") { v -> feat { it.copy(hqRecording = v) } }
     }
 
     GlassCard {

@@ -213,7 +213,7 @@ object Guides {
         Guide("presentation", "Mode presentasi PDF", "Alat", listOf(
             "Membuka" to "Saat live, buka Alat, Pilih file PDF dan tampilkan. File boleh dari mana saja di HP.",
             "Perintah suara" to "Halaman berikutnya, halaman sebelumnya, ke halaman 5, halaman pertama, halaman terakhir, geser ke bawah, geser ke atas, halaman berapa, dan tutup presentasi. Posisi halaman dibisikkan ke headset.",
-            "Lainnya" to "Halaman bisa berganti otomatis, digerakkan dengan tombol, atau oleh operator jarak jauh. Wajahmu tampil kecil di pojok kalau ganti latar, ikut wajah, atau tamu menyala.",
+            "Lainnya" to "Halaman bisa berganti otomatis, digerakkan dengan tombol, atau oleh operator jarak jauh. Wajahmu tampil kecil di pojok kalau ganti latar atau tamu menyala.",
         )),
         Guide("sponsor_thumb", "Sponsor, thumbnail otomatis, hitung mundur acara", "Tampilan siaran", listOf(
             "Sponsor" to "Tambahkan logo sponsor di Paket brand. Logo bisa tampil bergantian di kanan bawah. Ucapkan jeda sponsor untuk memutar video sponsor atau logo besar.",
@@ -264,7 +264,6 @@ object Guides {
             "Internet putus" to "Kalau internet putus lebih dari 20 detik, siaran dijeda dan masuk Siaga. Rekaman di HP tetap jalan. Saat internet kembali, kamu ditanya: lanjutkan live? Ucapkan lanjutkan live, atau tekan Lanjutkan live di menu Alat.",
             "Data seluler" to "Kalau Wi-Fi tidak ada internet, siaran pindah ke data seluler. Pemakaian dihitung, dan saat mencapai batas kualitas video diturunkan.",
             "Kunci Aplikasi" to "Pengaturan, Kunci Aplikasi. Pilih sidik jari atau wajah (dengan PIN cadangan), PIN, atau kata sandi. Bawaan mati.",
-            "Rekaman kualitas tinggi" to "Pengaturan, Kecerdasan & koneksi. Rekaman di HP dibuat 1080p walau siaran lebih rendah. Lebih berat dan panas.",
             "Pintasan ikon" to "Tekan lama ikon aplikasi di layar utama HP: Mulai live, Live latihan, Panduan, Pengaturan.",
             "Jadwal live" to "Pemberitahuan jadwal muncul 10 menit sebelumnya. Ketuk pemberitahuannya, aplikasi terbuka dan langsung masuk Siaga.",
             "Saran tema" to "Di halaman Live muncul saran tema musiman sesuai bulan. Bisa dipakai atau ditolak.",
@@ -370,7 +369,7 @@ object Guides {
             "Gambar dalam gambar" to "Menu Tamu, bagian Kamera tambahan, nyalakan Gambar dalam gambar. Kamera lain tampil kecil di pojok kanan bawah siaran. Ucapkan tampilkan kamera kecil atau tutup kamera kecil.",
             "Sutradara AI" to "Nyalakan Sutradara AI di bagian yang sama. Satu orang bicara di dekat sebuah kamera, kamera itu tampil besar. Dua orang bicara bersamaan, keduanya tampil sama besar. Kamera yang sedang berbagi layar diperbesar. Kamera baru berpindah setelah orangnya bicara sekitar 3 detik.\nKalau Hanya saran menyala, sutradara berbisik dulu dan menampilkan tombol Pindah dan Abaikan. Bisa juga diucapkan ya pindah atau jangan pindah.\nKalau kamu memilih kamera sendiri, sutradara diam. Ucapkan sutradara otomatis untuk menyalakannya lagi.",
             "Suara HP kamera tambahan" to "HP kamera tambahan tidak pernah mengirim suara mikrofonnya, hanya angka tingkat suara untuk sutradara AI. Saat HP kamera berbagi layar dan memutar video, suara videonya ikut tersiar. Suara pembaca layar tidak pernah ikut. HP kamera memberi peringatan suara dan getar kalau headset tidak tersambung atau terlepas.",
-            "Kamera ikut wajah" to "Nyalakan Kamera ikut wajah. Gambarmu digeser dan diperbesar halus supaya wajahmu selalu di tengah walaupun HP diam di tripod. Kalau wajah tidak terlihat lebih dari 2 detik, gambar kembali utuh. Ucapkan ikuti wajah atau berhenti ikuti wajah.",
+            "Posisi kamera dibacakan" to "Aplikasi memeriksa posisi wajahmu di kamera dan membisikkan sarannya lewat headset, misalnya wajahmu terlalu ke kiri, terlalu dekat, atau posisi sudah pas. Gambar siaran tidak diubah, jadi HP tetap ringan.",
             "Suara tamu disamakan" to "Samakan keras suara tamu (menyala bawaan): tamu yang suaranya pelan dikeraskan, yang keras dipelankan, pelan-pelan tanpa terasa.",
         )),
         Guide("giveaway", "Giveaway", "Alat", listOf(

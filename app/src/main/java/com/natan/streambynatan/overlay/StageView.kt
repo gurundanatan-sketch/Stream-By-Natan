@@ -304,8 +304,11 @@ class StageView(context: Context) : View(context) {
             val exit = if (e.exitStart > 0) min(1f, (now - e.exitStart).toFloat() / dur) else 0f
             if (exit >= 1f) { entries.remove(id); onChange?.invoke(entries.keys.toList()); continue }
             val p = Transitions.ease(enter) * (1f - Transitions.ease(exit))
-            val save = canvas.saveLayerAlpha(0f, 0f, w.toFloat(), h.toFloat(), (255 * Transitions.alphaFor(transition.style, p)).toInt())
-            Transitions.apply(canvas, transition.style, p, w, h)
+            // Lapisan transparan (saveLayer) itu berat; hanya dipakai saat sedang muncul/menghilang.
+            // Setelah tampil penuh, item digambar langsung supaya siaran tetap ringan.
+            val save = if (p >= 0.999f) canvas.save()
+                else canvas.saveLayerAlpha(0f, 0f, w.toFloat(), h.toFloat(), (255 * Transitions.alphaFor(transition.style, p)).toInt())
+            if (p < 0.999f) Transitions.apply(canvas, transition.style, p, w, h)
             e.item.draw(canvas, w, h, now - e.shownAt)
             canvas.restoreToCount(save)
         }

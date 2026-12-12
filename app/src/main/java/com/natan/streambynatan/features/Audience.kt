@@ -142,9 +142,9 @@ class Audience(private val context: Context, private val engine: LiveEngine, pri
             is LiveEvent.Like -> if (f.flyingHearts) stage.hearts.add(maxOf(1, e.count / 5))
             is LiveEvent.Follow -> if (f.alerts) queueAlert("➕", "Follow baru", e.name)
             is LiveEvent.Subscribe -> if (f.alerts) queueAlert("🔔", "Subscriber baru", e.name)
-            is LiveEvent.Share -> if (f.alerts) queueAlert("📣", "Membagikan live", e.name)
+            is LiveEvent.Share -> if (f.alerts) queueAlert("📣", "Membagikan live", e.name.ifBlank { "Seseorang" })
             is LiveEvent.Member -> if (f.alerts) queueAlert("⭐", "Member baru", e.name)
-            is LiveEvent.Gift -> if (f.alerts && e.totalCoins >= 1) queueAlert("🎁", "${e.count}× ${e.giftName}", e.name)
+            is LiveEvent.Gift -> if (f.alerts && e.totalCoins >= 1) queueAlert("🎁", "${e.count}× ${e.giftName}", e.name.ifBlank { "Seseorang" })
             is LiveEvent.SuperChat -> if (f.alerts) queueAlert("💲", "Super Chat ${e.amountText}", e.name)
             is LiveEvent.Donation -> {
                 if (f.greetingCards && isBirthday(e.message)) birthdayCard(birthdayName(e.message) ?: e.name, from = e.name, amount = e.amountText)

@@ -303,6 +303,9 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
         if (s.features.commentsToBroadcast) g.tts.speakPublic(clean) else g.tts.whisper(clean)
     }
 
+    /** Nama penonton untuk diucapkan; kalau TikTok tidak mengirim nama, pakai "seseorang". */
+    private fun who(name: String): String = name.trim().ifBlank { "seseorang" }
+
     private fun thank(text: String) { g.tts.speakPublic(TextTools.expand(text, s.abbreviations)) }
 
     private fun sfx(id: String) { if (s.features.giftSfx && id.isNotBlank()) g.sounds.play(id, s.giftSfx.volume, s.customSounds) }
@@ -314,12 +317,13 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
         when (e) {
             is LiveEvent.Comment -> onComment(e)
             is LiveEvent.Gift -> {
+                val nm = who(e.name)
                 LiveBus.stats { it.copy(coins = it.coins + e.totalCoins) }
-                supporters.merge(e.name, e.totalCoins.toLong(), Long::plus)
-                LiveBus.feed("🎁 ${e.name}: ${e.count}× ${e.giftName} (${e.totalCoins} koin)")
+                if (e.name.isNotBlank()) supporters.merge(e.name, e.totalCoins.toLong(), Long::plus)
+                LiveBus.feed("🎁 $nm: ${e.count}× ${e.giftName} (${e.totalCoins} koin)")
                 sfx(if (e.totalCoins >= s.giftSfx.bigThresholdCoins) s.giftSfx.bigSound else s.giftSfx.smallSound)
-                if (e.totalCoins >= s.giftSfx.bigThresholdCoins) extras.cue("gift_big", "Hadiah besar dari ${e.name}: ${e.giftName}")
-                if (f.thanksGift) thank(TextTools.fill(s.templates.gift, "nama" to e.name, "hadiah" to e.giftName, "jumlah" to e.count, "koin" to e.totalCoins))
+                if (e.totalCoins >= s.giftSfx.bigThresholdCoins) extras.cue("gift_big", "Hadiah besar dari $nm: ${e.giftName}")
+                if (f.thanksGift) thank(TextTools.fill(s.templates.gift, "nama" to nm, "hadiah" to e.giftName, "jumlah" to e.count, "koin" to e.totalCoins))
                 checkTargets()
             }
             is LiveEvent.Like -> {
@@ -329,10 +333,10 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
             }
             is LiveEvent.Follow -> {
                 LiveBus.stats { it.copy(follows = it.follows + 1) }
-                LiveBus.feed("➕ ${e.name} follow")
-                if (s.cues["follow"]?.let { it.vibrate || it.speak || it.sound.isNotBlank() } == true) extras.cue("follow", "${e.name} follow")
+                LiveBus.feed("➕ ${who(e.name)} follow")
+                if (s.cues["follow"]?.let { it.vibrate || it.speak || it.sound.isNotBlank() } == true) extras.cue("follow", "${who(e.name)} follow")
                 sfx(s.giftSfx.followSound)
-                if (f.thanksFollow) thank(TextTools.fill(s.templates.follow, "nama" to e.name))
+                if (f.thanksFollow) thank(TextTools.fill(s.templates.follow, "nama" to who(e.name)))
             }
             is LiveEvent.Subscribe -> {
                 LiveBus.stats { it.copy(subscribes = it.subscribes + 1) }
@@ -343,7 +347,8 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
             is LiveEvent.Share -> {
                 LiveBus.stats { it.copy(shares = it.shares + 1) }
                 sfx(s.giftSfx.shareSound)
-                if (f.thanksShare) thank(TextTools.fill(s.templates.share, "nama" to e.name))
+                LiveBus.feed("📣 ${who(e.name)} membagikan live")
+                if (f.thanksShare) thank(TextTools.fill(s.templates.share, "nama" to who(e.name)))
             }
             is LiveEvent.SuperChat -> {
                 supporters.merge(e.name, e.micros / 1_000_000L * 10, Long::plus)
@@ -903,8 +908,6 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
             "director_reject" -> { engine.dismissDirectorSuggestion(); ok("Saran diabaikan.") }
             "pip_on" -> { feature { it.copy(pipCameras = true) }; ok("Kamera kecil ditampilkan.") }
             "pip_off" -> { feature { it.copy(pipCameras = false) }; ok("Kamera kecil ditutup.") }
-            "face_on" -> { feature { it.copy(faceFollow = true) }; ok(if (engine.composesGuests) "Kamera mengikuti wajahmu." else "Kamera ikut wajah aktif mulai live berikutnya.") }
-            "face_off" -> { feature { it.copy(faceFollow = false) }; ok("Kamera berhenti mengikuti wajah.") }
             "voice_change" -> {
                 val map = linkedMapOf("perempuan" to "female", "wanita" to "female", "cewek" to "female", "laki" to "male", "pria" to "male", "cowok" to "male",
                     "anak" to "child", "kakek" to "grandpa", "nenek" to "grandma", "bapak" to "father", "ayah" to "father", "ibu" to "mother", "mama" to "mother",

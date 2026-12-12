@@ -411,8 +411,6 @@ data class FeatureToggles(
     /** Cek kesiapan dibacakan TTS sebelum live. */
     val readinessVoice: Boolean = true,
     // ---------------- Update 2A
-    /** Kamera ikut wajah: gambar host otomatis digeser & diperbesar supaya wajah selalu di tengah. */
-    val faceFollow: Boolean = false,
     /** Sutradara AI: memilih kamera tambahan yang tayang sesuai siapa yang berbicara. */
     val director: Boolean = false,
     /** Sutradara AI hanya memberi saran (host menekan tombol konfirmasi), tidak mengganti sendiri. */
@@ -467,7 +465,6 @@ data class FeatureToggles(
     val pollResultsPublic: Boolean = true,
     val reconnectConfirm: Boolean = true,
     val mobileDataGuard: Boolean = true,
-    val hqRecording: Boolean = false,
     val themeSuggest: Boolean = true,
     /** Moderator yang tampil tidak diperbesar otomatis saat bicara (beda dengan tamu biasa). */
     val moderatorNoZoom: Boolean = true,

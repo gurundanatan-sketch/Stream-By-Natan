@@ -176,7 +176,7 @@ fun GuestInviteCard(activity: MainActivity) {
 }
 
 
-/** Kamera tambahan: daftar kamera, sutradara AI, gambar dalam gambar, kamera ikut wajah. */
+/** Kamera tambahan: daftar kamera, sutradara AI, gambar dalam gambar. */
 @Composable
 private fun CameraDirectorCard() {
     val gm = Graph.guests
@@ -201,7 +201,6 @@ private fun CameraDirectorCard() {
         if (s.features.director) SwitchRow("Hanya saran (minta konfirmasi)", s.features.directorSuggestOnly,
             "Sutradara berbisik dulu dan menampilkan tombol Pindah. Kamu yang memutuskan.") { v -> feat { it.copy(directorSuggestOnly = v) } }
         SwitchRow("Gambar dalam gambar", s.features.pipCameras, "Kamera lain tampil kecil di pojok kanan bawah siaran") { v -> feat { it.copy(pipCameras = v) } }
-        SwitchRow("Kamera ikut wajah", s.features.faceFollow, "Gambarmu digeser dan diperbesar halus supaya wajahmu selalu di tengah. Kalau live dimulai tanpa fitur ini, aktif di live berikutnya.") { v -> feat { it.copy(faceFollow = v) } }
         SwitchRow("Samakan keras suara tamu", s.features.guestLeveling, "Tamu yang suaranya pelan dikeraskan, yang keras dipelankan") { v -> feat { it.copy(guestLeveling = v) } }
         Text("HP kamera tambahan tidak pernah mengirim suara mikrofonnya. Yang terkirim hanya suara video dari layar yang dibagikan. Suara pembaca layar tidak pernah ikut.", color = Neon.Muted)
     }

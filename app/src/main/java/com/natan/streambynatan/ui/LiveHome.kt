@@ -527,6 +527,8 @@ private fun ToolsSheet(activity: MainActivity) {
     }
     GhostButton("Bagikan link live", icon = Icons.Filled.Share) { activity.shareLiveLink() }
     val ytChatState = LiveBus.stats.collectAsState().value.youtubeChat
+    val ttChatState = LiveBus.stats.collectAsState().value.tiktokChat
+    if (s.enableTikTok) Text("Pembaca komentar TikTok: $ttChatState", color = Neon.Muted)
     GhostButton(if (ytChatState.contains("Kuota")) "Kuota YouTube habis: buka chat YouTube (tanpa kuota)" else "Buka chat YouTube (halaman web, tanpa kuota)", icon = Icons.Filled.Forum) { activity.ytWebChat.value = true }
     ReviewScreenLiveTools(activity, engine)
     BrollLiveTools(engine)

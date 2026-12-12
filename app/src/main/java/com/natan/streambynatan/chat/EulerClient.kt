@@ -81,11 +81,35 @@ class EulerClient(private val http: OkHttpClient) {
         for (i in 0 until msgs.length()) handle(msgs.getJSONObject(i))
     }
 
+    /**
+     * Nama & id penonton. Bentuk data TikTok berbeda-beda per jenis kejadian (komentar, hadiah, bagikan,
+     * ikuti, bergabung), jadi nama dicari di beberapa tempat: objek user/fromUser/sender/member, kolom
+     * nama di data itu sendiri, lalu potongan teks bawaan TikTok ("{0:user} membagikan LIVE").
+     */
     private fun userOf(d: JSONObject): Pair<String, String> {
-        val u = d.optJSONObject("user") ?: JSONObject()
-        val id = u.optString("uniqueId").ifBlank { u.optString("userId") }
-        val name = u.optString("nickname").ifBlank { id }
-        return id to name
+        fun str(o: JSONObject?, vararg keys: String): String {
+            if (o == null) return ""
+            for (k in keys) { val v = o.optString(k).trim(); if (v.isNotBlank() && v != "null") return v }
+            return ""
+        }
+        fun pick(u: JSONObject?): Pair<String, String>? {
+            if (u == null) return null
+            val id = str(u, "uniqueId", "displayId", "display_id", "unique_id", "username", "userId", "id", "secUid")
+            val name = str(u, "nickname", "nickName", "nick_name", "displayName", "name")
+            return if (id.isBlank() && name.isBlank()) null else id to name.ifBlank { id }
+        }
+        val candidates = listOf("user", "fromUser", "from_user", "sender", "member", "author", "userInfo", "user_info")
+        for (k in candidates) pick(d.optJSONObject(k))?.let { return it }
+        pick(d)?.takeIf { str(d, "nickname", "nickName", "uniqueId", "displayId").isNotBlank() }?.let { return it }
+        // Teks bawaan TikTok: common.displayText.pieces[].userValue.user
+        val pieces = d.optJSONObject("common")?.optJSONObject("displayText")?.optJSONArray("pieces")
+            ?: d.optJSONObject("displayText")?.optJSONArray("pieces")
+        if (pieces != null) for (i in 0 until pieces.length()) {
+            val p = pieces.optJSONObject(i) ?: continue
+            val uv = p.optJSONObject("userValue") ?: p.optJSONObject("user_value")
+            pick(uv?.optJSONObject("user") ?: uv)?.let { return it }
+        }
+        return "" to ""
     }
 
     private fun handle(m: JSONObject) {

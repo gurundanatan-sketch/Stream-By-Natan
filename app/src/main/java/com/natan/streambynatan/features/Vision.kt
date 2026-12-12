@@ -67,13 +67,7 @@ class BackgroundReplacer(private val context: Context, @Volatile var replace: Bo
                 .build()
             analysis.setAnalyzer(exec) { proxy ->
                 try {
-                    val raw = proxy.toBitmap()
-                    val m = Matrix().apply {
-                        postRotate(proxy.imageInfo.rotationDegrees.toFloat())
-                        if (front) postScale(-1f, 1f)
-                    }
-                    val frame = Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, m, true)
-                    onFrame(composite(frame))
+                    onFrame(composite(orient(proxy)))
                 } catch (_: Exception) {
                 } finally { proxy.close() }
             }
@@ -82,6 +76,36 @@ class BackgroundReplacer(private val context: Context, @Volatile var replace: Bo
                 p.bindToLifecycle(owner, if (front) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA, analysis)
             }
         }, ContextCompat.getMainExecutor(context))
+    }
+
+    // ---------------------------------------------------------------- gambar kamera tanpa membuat bitmap baru tiap frame
+    // Dulu setiap frame membuat 2 bitmap baru (salin + putar), sehingga memori cepat penuh dan HP sering
+    // "tersendat" saat membersihkan memori. Sekarang bitmap dipakai ulang secara bergiliran.
+    private var rawBmp: Bitmap? = null
+    private val turned = arrayOfNulls<Bitmap>(3)
+    private var turnIndex = 0
+    private val turnMatrix = Matrix()
+    private val turnPaint = Paint(Paint.FILTER_BITMAP_FLAG)
+
+    private fun orient(proxy: androidx.camera.core.ImageProxy): Bitmap {
+        val w = proxy.width; val h = proxy.height
+        val plane = proxy.planes[0]
+        val raw: Bitmap = if (plane.pixelStride == 4 && plane.rowStride == w * 4) {
+            val b = rawBmp?.takeIf { it.width == w && it.height == h } ?: Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { rawBmp = it }
+            plane.buffer.rewind(); b.copyPixelsFromBuffer(plane.buffer); b
+        } else proxy.toBitmap()
+        val deg = proxy.imageInfo.rotationDegrees
+        val rot = deg == 90 || deg == 270
+        val ow = if (rot) h else w; val oh = if (rot) w else h
+        val out = turned[turnIndex]?.takeIf { it.width == ow && it.height == oh } ?: Bitmap.createBitmap(ow, oh, Bitmap.Config.ARGB_8888).also { turned[turnIndex] = it }
+        turnIndex = (turnIndex + 1) % turned.size
+        turnMatrix.reset()
+        turnMatrix.postTranslate(-w / 2f, -h / 2f)
+        turnMatrix.postRotate(deg.toFloat())
+        if (front) turnMatrix.postScale(-1f, 1f)
+        turnMatrix.postTranslate(ow / 2f, oh / 2f)
+        Canvas(out).drawBitmap(raw, turnMatrix, turnPaint)
+        return out
     }
 
     private fun loadBackground() {

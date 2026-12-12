@@ -25,6 +25,9 @@ val AppJson = Json {
 }
 
 /** Menyimpan pengaturan sebagai JSON di DataStore, dan menyediakannya sebagai StateFlow. */
+/** Perintah suara untuk fitur yang sudah dihapus (kamera ikut wajah). */
+private val removedCommands = setOf("face_on", "face_off")
+
 class SettingsRepository(private val context: Context) {
     private val key = stringPreferencesKey("app_settings_json")
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -49,7 +52,7 @@ class SettingsRepository(private val context: Context) {
         },
         cues = Defaults.cues + s.cues,
         // perintah suara baru dari pembaruan ikut masuk tanpa menghapus kalimat buatan pengguna
-        voiceCommands = Defaults.voiceCommands + s.voiceCommands,
+        voiceCommands = (Defaults.voiceCommands + s.voiceCommands).filterKeys { it !in removedCommands },
         extraPlatforms = Defaults.extraPlatforms.map { d -> s.extraPlatforms.firstOrNull { it.id == d.id } ?: d } +
             s.extraPlatforms.filter { e -> Defaults.extraPlatforms.none { it.id == e.id } },
     )
