@@ -54,6 +54,8 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
     private val s: AppSettings get() = g.settings.current
     private val stage: StageView get() = host.stage
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val pendingLikes = HashMap<Platform, LiveEvent.Like>()
+    private val pendingViewers = HashMap<Platform, LiveEvent.Viewers>()
     private val main = Handler(Looper.getMainLooper())
 
     // ------------------------------------------------ antrean pertanyaan
@@ -198,7 +200,29 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
             }
         }
         // komentar & kejadian
-        scope.launch { LiveBus.events.collect { runCatching { handle(it) } } }
+        // Like & jumlah penonton datang puluhan kali per detik di TikTok. Kalau setiap kejadian langsung
+        // mengubah layar, HP sibuk menggambar ulang dan siaran jadi patah-patah. Jadi keduanya
+        // dikumpulkan dulu, lalu diproses sekali per detik. Komentar, hadiah, follow, dll tetap langsung.
+        scope.launch { LiveBus.events.collect { e ->
+            when (e) {
+                is LiveEvent.Like -> {
+                    if (e.name.isNotBlank() && s.mutedViewers.none { it.equals(e.name, true) || it.equals(e.userId, true) }) likesBy.merge(e.name, e.count.toLong(), Long::plus)
+                    val prev = pendingLikes[e.platform]
+                    pendingLikes[e.platform] = if (prev == null) e.copy(userId = "", name = "") else prev.copy(count = prev.count + e.count, total = maxOf(prev.total, e.total))
+                }
+                is LiveEvent.Viewers -> pendingViewers[e.platform] = e
+                else -> runCatching { handle(e) }
+            }
+        } }
+        scope.launch {
+            while (true) {
+                kotlinx.coroutines.delay(1000)
+                val likes = pendingLikes.values.toList(); pendingLikes.clear()
+                val views = pendingViewers.values.toList(); pendingViewers.clear()
+                likes.forEach { runCatching { handle(it) } }
+                views.forEach { runCatching { handle(it) } }
+            }
+        }
         // pengenal suara
         val needSpeech = f.subtitles || f.voiceCommands || f.notesWhisper || f.verseFromScript || f.verseFromVoice || f.lyrics || f.transcript || f.themes
         if (needSpeech) { g.speech.addListener(speechListener); g.speech.start() }
