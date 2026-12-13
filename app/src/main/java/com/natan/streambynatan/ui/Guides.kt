@@ -66,7 +66,7 @@ object Guides {
     val features: List<Guide> = listOf(
         // ---------------------------------------------------------------- AI
         Guide("gemini_key", "Cara membuat Gemini API key (gratis)", "Asisten AI", listOf(
-            "Untuk apa" to "Gemini API key adalah kunci pribadimu untuk memakai kecerdasan buatan Google Gemini. Di Natara Studio Live kunci ini dipakai untuk asisten Hallo Natara, pembuat thumbnail, judul dan deskripsi YouTube, dan saran B-roll yang lebih tepat. Setiap pengguna memakai kuncinya sendiri. Kunci disimpan terenkripsi hanya di HP ini, tidak dikirim ke server Natara dan tidak ikut cadangan Firebase.",
+            "Untuk apa" to "Gemini API key adalah kunci pribadimu untuk memakai kecerdasan buatan Google Gemini. Di Natara Studio Live kunci ini dipakai untuk asisten Hallo Natara, judul dan deskripsi YouTube, perintah edit thumbnail, dan saran B-roll dari Gemini. Pembuat latar thumbnail tidak butuh kunci ini. Setiap pengguna memakai kuncinya sendiri. Kunci disimpan terenkripsi hanya di HP ini, tidak dikirim ke server Natara dan tidak ikut cadangan Firebase.",
             "Yang perlu disiapkan" to "1. Akun Google (Gmail) yang sudah login di Chrome HP.\n2. Internet.\nTidak perlu kartu kredit. Kunci gratis punya batas pemakaian harian; kalau habis, tunggu besok atau coba beberapa menit lagi.",
             "Langkah 1: buka halaman kunci" to "Buka Chrome, ketuk kolom alamat di bagian atas, ketik aistudio.google.com/apikey lalu tekan Enter atau tombol Buka di keyboard. Kalau diminta login, pilih akun Google-mu. Kalau pertama kali, akan muncul halaman persetujuan: geser ke bawah, centang kotak persetujuan Ketentuan Layanan, lalu ketuk tombol Continue atau Lanjutkan.",
             "Langkah 2: buat kunci" to "Di halaman API Keys, cari tombol bertuliskan Create API key atau Buat kunci API (dengan TalkBack: geser ke kanan sampai terdengar Create API key, tombol, lalu ketuk dua kali). Kalau muncul pilihan proyek, pilih proyek yang ada atau pilih Create API key in new project. Tunggu beberapa detik sampai kunci muncul.",
@@ -85,11 +85,15 @@ object Guides {
             "Ikut membaca dan bernarasi" to "Kalau kamu ikut membaca, bacaan jalan terus dan tidak berhenti. Kalau kamu bercerita sendiri di tengah bacaan, bacaan langsung berhenti sejenak dan menunggu. Ucapkan lanjut baca: kalimat yang terpotong diulang utuh lalu bacaan diteruskan, jadi kamu tidak tertinggal.",
             "Perintah saat membaca" to "Tanpa perlu menyebut Hallo Natara: jeda, lanjut baca, ulangi, ulangi paragraf, ulangi dari lalu kata-katanya, mundur, mundur tiga kalimat, lewati, baca dari awal, lompat ke paragraf kelima, baca ulang layar (setelah menggeser layar), dan berhenti baca.",
         )),
-        Guide("studio_ai", "Studio AI: thumbnail, judul, dan deskripsi", "Asisten AI", listOf(
+        Guide("studio_ai", "Studio AI: thumbnail bergaya Canva, judul, deskripsi", "Asisten AI", listOf(
             "Membuka" to "Pengaturan, Studio AI thumbnail dan judul. Halaman ini terpisah dari pengaturan siaran YouTube.",
-            "Thumbnail" to "Tulis gambaran thumbnail yang kamu mau, pilih ukuran (16 banding 9 untuk YouTube, 9 banding 16 untuk TikTok, atau ukuran bebas lebar banding tinggi). Boleh menambahkan foto orang: wajahnya dipertahankan, hanya dibuat lebih rapi dan sinematik. Untuk konten review komentar, pilih satu potongan komentar: komentar itu ditempel di tengah bawah thumbnail. Tekan Buat thumbnail.",
-            "Menyimpan" to "Setelah jadi, thumbnail dibacakan gambarannya. Tekan Simpan ke Galeri, atau Pakai untuk siaran YouTube berikutnya.",
-            "Judul dan deskripsi" to "Tulis topik live-mu, lalu tekan Buat judul dan deskripsi. Judul dibuat menarik untuk menahan penonton dan selalu paling banyak 100 karakter. Pilih salah satu judul, lalu Pakai untuk siaran YouTube atau Salin.",
+            "Membuat desain" to "Pilih gaya (atau dipilihkan AI), ukuran (16 banding 9 untuk YouTube, 9 banding 16 untuk TikTok, atau bebas), tulis suasana latar dan judul. Boleh menambahkan foto orang dan satu komentar review. Tekan Buat desain. Latar dibuat AI milik Natara: tidak perlu kunci apa pun, ada jatah harian per pengguna. Orang di foto dipotong di HP, wajahnya tetap asli.",
+            "Lapisan" to "Desain terdiri dari lapisan: foto orang, judul, subjudul, komentar, logo. Pilih lapisan, lalu atur posisinya (kiri atas sampai kanan bawah), geser sedikit, perbesar atau perkecil, ganti huruf, warna, garis tepi, cahaya, kotak di belakang tulisan, bayangan, atau sembunyikan dan hapus.",
+            "Perintah kalimat" to "Ketik atau dikte perintah seperti: pindahkan judul ke kanan atas; fotonya perbesar sedikit; judul warna kuning garis hitam; tambah tulisan PART 2 di kiri bawah. Dengan kunci Gemini semua kalimat bebas dipahami; tanpa kunci, perintah sederhana tetap bisa.",
+            "Memeriksa tanpa melihat" to "Tekan Bacakan desain untuk mendengar isi setiap lapisan. Aplikasi memberi peringatan kalau tulisan menutupi wajah, keluar bingkai, atau terlalu kecil.",
+            "Draf dan episode baru" to "Setiap perubahan tersimpan otomatis sebagai draf. Tekan Salin untuk episode baru, lalu cukup ganti judulnya. Ini tidak memakai jatah latar AI.",
+            "Menyimpan" to "Simpan ke Galeri, Pakai untuk YouTube (siaran berikutnya), atau Pasang ke siaran yang sedang live. Ukuran bisa diganti, posisi disusun ulang otomatis.",
+            "Judul dan deskripsi" to "Tulis topik live-mu, lalu tekan Buat judul dan deskripsi (butuh kunci Gemini). Judul selalu paling banyak 100 karakter.",
         )),
         // ---------------------------------------------------------------- Live
         Guide("platforms", "Live ke banyak platform", "Live", listOf(

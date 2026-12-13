@@ -236,18 +236,30 @@ class BrollShow(private val context: Context, private val engine: LiveEngine) {
             val k = if (h.kind == "video") "image" else h.kind
             now - (lastKind[k] ?: 0L) >= gapSec(k) * 1000L && now - (lastWord[h.word] ?: 0L) >= 60_000L
         }
-        // Gemini hanya dipanggil saat kata/frasa pemicu diucapkan (hemat kuota)
+        // Gemini (gratis, kunci milik pengguna) jadi pemilih utama. Saran lama dipakai sebagai cadangan
+        // kalau pengguna belum punya kunci Gemini, atau Gemini sedang gagal / kuotanya habis.
         val ai = g.settings.current.assistant
-        if (ai.geminiBroll && Gemini.hasKey && now - lastAiAt > 15_000 && triggered(text, ai.brollTriggers)) {
-            lastAiAt = now
+        if (ai.brollAi && Gemini.hasKey && now >= aiBackoffUntil) {
+            if (aiBusy) return
+            val trig = triggered(text, ai.brollTriggers)
+            val words = TextTools.normalize(text).split(' ').count { it.isNotBlank() }
+            // hemat kuota: kalimat pendek dilewati, dan paling sering sekali tiap 10 detik (kata pemicu langsung dipanggil)
+            if (!trig && (words < 4 || now - lastAiAt < 10_000)) return
+            lastAiAt = now; aiBusy = true
             scope.launch {
-                val picked = kotlinx.coroutines.withTimeoutOrNull(7000) { runCatching { aiPick(text) }.getOrNull() }
-                dispatch(if (!picked.isNullOrEmpty()) picked else hits, System.currentTimeMillis())
+                val r = kotlinx.coroutines.withTimeoutOrNull(7000) { runCatching { aiPick(text) } }
+                aiBusy = false
+                val picked = r?.getOrNull()
+                if (picked == null) { aiBackoffUntil = System.currentTimeMillis() + 60_000; dispatch(hits, System.currentTimeMillis()) }
+                else dispatch(picked, System.currentTimeMillis())
             }
             return
         }
         dispatch(hits, now)
     }
+
+    @Volatile private var aiBusy = false
+    private var aiBackoffUntil = 0L
 
     private var lastAiAt = 0L
 
@@ -263,7 +275,8 @@ class BrollShow(private val context: Context, private val engine: LiveEngine) {
         val media = if (cfg.images) s.brollMedia.take(80) else emptyList()
         val sfx = if (cfg.sfx) (g.sounds.effects.filter { it.auto }.map { it.id to it.label } + s.customSounds.map { it.id to it.name }).take(120) else emptyList()
         val moods = if (cfg.music) BrollLibrary.moods.filter { cfg.moodMusic[it.first].orEmpty().isNotBlank() } else emptyList()
-        if (media.isEmpty() && sfx.isEmpty() && moods.isEmpty() && !cfg.text) return emptyList()
+        // tidak ada yang bisa dipilih Gemini → pakai saran lama
+        if (media.isEmpty() && sfx.isEmpty() && moods.isEmpty() && !cfg.text) throw IllegalStateException("kosong")
         val prompt = buildString {
             append("Host sedang live dan baru saja mengucapkan: \"").append(text.take(400)).append("\"\n")
             append("Pilih pelengkap visual/suara yang PALING PAS dengan makna kalimat itu. Boleh kosong bila tidak ada yang cocok.\n")
@@ -273,7 +286,7 @@ class BrollShow(private val context: Context, private val engine: LiveEngine) {
             if (cfg.text) append("TEKS PENEKANAN: 1–3 kata kunci dari kalimat itu (huruf kapital di awal), atau kosong.\n")
             append("Jawab JSON: {\"media_id\":\"\",\"sfx_id\":\"\",\"text\":\"\",\"mood\":\"\",\"word\":\"kata pemicu dari kalimat\"}")
         }
-        val o = Gemini.parseJson(Gemini.text(prompt, json = true, temperature = 0.3)) ?: return emptyList()
+        val o = Gemini.parseJson(Gemini.text(prompt, json = true, temperature = 0.3)) ?: throw IllegalStateException("parse")
         val w = o.optString("word").ifBlank { "gemini" }
         val out = ArrayList<BrollHit>()
         media.firstOrNull { it.id == o.optString("media_id") }?.let { m ->

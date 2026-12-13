@@ -603,9 +603,11 @@ data class AssistantConfig(
     val awakeSec: Int = 120,
     /** Saat membacakan layar: kalau host bernarasi sendiri, bacaan dijeda sampai host bilang "lanjut baca". */
     val pauseOnNarration: Boolean = true,
-    /** Saran B-roll lebih tepat dari Gemini, hanya saat kata pemicu diucapkan (hemat kuota). */
+    /** (lama, tidak dipakai lagi) */
     val geminiBroll: Boolean = false,
-    /** Kata/frasa pemicu Gemini B-roll, dipisah koma. */
+    /** Saran B-roll dipilih Gemini (utama); saran lama jadi cadangan tanpa kunci / saat kuota habis. */
+    val brollAi: Boolean = true,
+    /** Kata/frasa yang langsung memanggil Gemini B-roll, dipisah koma. */
     val brollTriggers: String = "bayangkan, misalnya, contohnya, seperti, lihat ini, coba lihat, ibaratnya, kayak",
 )
 

@@ -116,9 +116,10 @@ fun GeminiPage(activity: MainActivity, s: AppSettings, up: AiUp) {
     }
 
     GlassCard {
-        SectionTitle("Gemini untuk saran B-roll")
-        SwitchRow("Saran B-roll lebih tepat dari Gemini", a.geminiBroll, "Gemini hanya dipanggil saat kamu mengucapkan kata pemicu, supaya kuota hemat. Saran B-roll biasa tetap jalan.") { v -> setA { it.copy(geminiBroll = v) } }
-        Field("Kata/frasa pemicu (pisahkan dengan koma)", a.brollTriggers, singleLine = false) { v -> setA { it.copy(brollTriggers = v) } }
+        SectionTitle("Saran B-roll")
+        SwitchRow("B-roll dipilih Gemini", a.brollAi, "Gemini memilih gambar, video, efek suara, dan teks yang paling pas dengan ucapanmu. Kalau belum ada kunci Gemini atau kuotanya habis, saran B-roll biasa dipakai otomatis.") { v -> setA { it.copy(brollAi = v) } }
+        Field("Kata/frasa yang langsung memanggil Gemini (pisahkan dengan koma)", a.brollTriggers, singleLine = false) { v -> setA { it.copy(brollTriggers = v) } }
+        Text("Supaya kuota hemat, kalimat pendek dilewati dan Gemini dipanggil paling sering sekali tiap 10 detik. Kata di atas langsung memanggil Gemini.", color = Neon.Muted)
     }
 }
 
@@ -126,85 +127,19 @@ fun GeminiPage(activity: MainActivity, s: AppSettings, up: AiUp) {
 @Composable
 fun StudioAiPage(activity: MainActivity, s: AppSettings, up: AiUp) {
     val scope = rememberCoroutineScope()
-    var prompt by remember { mutableStateOf("") }
-    var rw by remember { mutableStateOf("16") }
-    var rh by remember { mutableStateOf("9") }
-    var subject by remember { mutableStateOf<Uri?>(null) }
-    var commentId by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf("") }
-    var result by remember { mutableStateOf<StudioAi.Thumb?>(null) }
     var topic by remember { mutableStateOf("") }
     var extra by remember { mutableStateOf("") }
     var titles by remember { mutableStateOf<StudioAi.TitleSet?>(null) }
     var chosenTitle by remember { mutableStateOf("") }
 
     if (!Gemini.hasKey) GlassCard {
-        Text("Isi Gemini API key dulu di Pengaturan, Asisten AI dan Gemini.", color = Neon.Amber)
+        Text("Thumbnail bisa langsung dipakai. Untuk judul & deskripsi otomatis dan perintah edit bebas, isi Gemini API key dulu di Pengaturan, Asisten AI dan Gemini.", color = Neon.Amber)
     }
     if (busy.isNotBlank()) Text(busy, color = Neon.Cyan, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
 
-    // ---------------- thumbnail
-    GlassCard {
-        SectionTitle("Thumbnail AI")
-        Text("Thumbnail estetik, elegan, dan sinematik dari gambaranmu.", color = Neon.Muted)
-        Field("Gambaran thumbnail (contoh: aku tersenyum di studio podcast, lampu neon ungu, tulisan BEDAH KOMENTAR)", prompt, singleLine = false, minLines = 3) { prompt = it }
-        ChoiceRow("Ukuran", StudioAi.ratios.map { "${it.first}:${it.second}" to it.third } + ("custom" to "Ukuran bebas"),
-            StudioAi.ratios.firstOrNull { "${it.first}" == rw && "${it.second}" == rh }?.let { "${it.first}:${it.second}" } ?: "custom") { v ->
-            if (v != "custom") { rw = v.substringBefore(':'); rh = v.substringAfter(':') }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Field("Lebar", rw, Modifier.weight(1f), number = true) { rw = it.filter(Char::isDigit).take(4) }
-            Field("Tinggi", rh, Modifier.weight(1f), number = true) { rh = it.filter(Char::isDigit).take(4) }
-        }
-        Text("Foto orang (opsional): " + if (subject == null) "belum dipilih" else "sudah dipilih. Wajah dipertahankan, hanya dibuat lebih rapi dan sinematik.", color = Neon.Muted)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            GhostButton(if (subject == null) "Pilih foto orang" else "Ganti foto orang", Modifier.weight(1f), Icons.Filled.Face) { activity.pick(arrayOf("image/*")) { subject = it } }
-            if (subject != null) GhostButton("Tanpa foto orang", Modifier.weight(1f), Icons.Filled.Close) { subject = null }
-        }
-        val comments = s.reviewComments
-        if (comments.isNotEmpty()) {
-            ChoiceRow("Komentar review di tengah bawah (opsional)", listOf("" to "Tanpa komentar") + comments.mapIndexed { i, c ->
-                c.id to "Komentar ${i + 1}: ${c.account.ifBlank { "tanpa nama" }}, ${c.text.take(70)}"
-            }, commentId) { commentId = it }
-        } else Text("Untuk konten review komentar: tambahkan screenshot komentar dulu di Pengaturan, Review komentar, lalu pilih di sini.", color = Neon.Muted)
-        NeonButton(if (busy.isBlank()) "Buat thumbnail" else "Sedang membuat…", Modifier.heightIn(min = 56.dp), icon = Icons.Filled.AutoAwesome, enabled = busy.isBlank()) {
-            val w = rw.toIntOrNull()?.coerceIn(1, 9999) ?: 16; val h = rh.toIntOrNull()?.coerceIn(1, 9999) ?: 9
-            if (prompt.isBlank()) { activity.message.value = "Tulis gambaran thumbnail dulu."; return@NeonButton }
-            busy = "Membuat thumbnail, biasanya 15 sampai 40 detik…"
-            scope.launch {
-                runCatching { StudioAi.thumbnail(activity, prompt, w, h, subject, comments.firstOrNull { it.id == commentId }, s.reviewDisplay.blurIdentity) }
-                    .onSuccess { result = it; activity.message.value = "Thumbnail jadi. " + it.description }
-                    .onFailure { activity.message.value = Gemini.friendly(it) }
-                busy = ""
-            }
-        }
-    }
-    result?.let { r ->
-        GlassCard {
-            SectionTitle("Hasil thumbnail")
-            val bmp = remember(r.file) { android.graphics.BitmapFactory.decodeByteArray(r.bytes, 0, r.bytes.size) }
-            bmp?.let { androidx.compose.foundation.Image(it.asImageBitmap(), contentDescription = "Thumbnail: " + r.description.ifBlank { prompt }, modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp)) }
-            if (r.description.isNotBlank()) Text(r.description, style = MaterialTheme.typography.bodyLarge)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                GhostButton("Simpan ke Galeri", Modifier.weight(1f), Icons.Filled.Download) {
-                    scope.launch {
-                        val ok = withContext(Dispatchers.IO) { Gallery.saveBytes(activity, r.bytes, "thumbnail_${System.currentTimeMillis()}") }
-                        activity.message.value = if (ok) "Thumbnail disimpan di Galeri, folder Natara Studio." else "Gagal menyimpan ke Galeri."
-                    }
-                }
-                GhostButton("Pakai untuk siaran YouTube", Modifier.weight(1f), Icons.Filled.Image) {
-                    StudioAi.applyThumbnail(r.file)
-                    activity.message.value = "Thumbnail dipakai untuk siaran YouTube berikutnya."
-                }
-            }
-            if (LiveBus.stats.value.isLive && s.youtubeVideoId.isNotBlank()) GhostButton("Pasang ke siaran YouTube yang sedang live", icon = Icons.Filled.Upload) {
-                scope.launch {
-                    activity.message.value = runCatching { Graph.ytApi.setThumbnail(s.youtubeVideoId, r.bytes, "image/jpeg"); "Thumbnail siaran YouTube diganti." }
-                        .getOrElse { "Gagal mengganti thumbnail: ${it.message}" }
-                }
-            }
-        }
-    }
+    // ---------------- thumbnail (editor berlapis bergaya Canva)
+    ThumbStudioSection(activity, s)
 
     // ---------------- judul & deskripsi
     GlassCard {

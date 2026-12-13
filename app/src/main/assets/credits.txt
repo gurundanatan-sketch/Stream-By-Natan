@@ -189,3 +189,5 @@ Efek suara:
 - Saklar panjang: CC0  Kenney.nl (Kenney)
 - Sorot: CC0  Kenney.nl (Kenney)
 - Klik mouse: CC0  Kenney.nl (Kenney)
+
+Huruf thumbnail (Google Fonts, SIL Open Font License 1.1, lihat fonts/OFL.txt): Anton, Bebas Neue, Poppins, Oswald, Playfair Display, Cinzel, Pacifico.

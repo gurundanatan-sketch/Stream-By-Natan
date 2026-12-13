@@ -1,0 +1,27 @@
+name: Cloudflare Worker (latar thumbnail)
+
+# Memasang Worker pembuat latar thumbnail ke akun Cloudflare Natan.
+# Butuh secret CLOUDFLARE_API_TOKEN dan CLOUDFLARE_ACCOUNT_ID di GitHub (Settings → Secrets → Actions).
+on:
+  push:
+    branches: [main]
+    paths: ["cloudflare/thumbnail-worker/**", ".github/workflows/cloudflare-worker.yml"]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cek secret
+        id: s
+        env:
+          T: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: echo "ada=$([ -n "$T" ] && echo ya || echo tidak)" >> "$GITHUB_OUTPUT"
+      - name: Pasang Worker
+        if: steps.s.outputs.ada == 'ya'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: cloudflare/thumbnail-worker

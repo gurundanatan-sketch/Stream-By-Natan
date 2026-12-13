@@ -64,7 +64,7 @@ object Thumbnails {
     }.getOrDefault(0f to null)
 
     /** Memisahkan orang dari latar (hasil: gambar dengan latar transparan), atau null. */
-    private fun cutout(src: Bitmap): Bitmap? = runCatching {
+    fun cutout(src: Bitmap): Bitmap? = runCatching {
         val mask = Tasks.await(segmenter.process(InputImage.fromBitmap(src, 0)))
         val mw = mask.width; val mh = mask.height
         val buf = mask.buffer.order(ByteOrder.nativeOrder()).asFloatBuffer()

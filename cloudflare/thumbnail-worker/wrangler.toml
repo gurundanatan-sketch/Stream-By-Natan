@@ -1,0 +1,23 @@
+# Natara Studio Live — Worker pembuat latar thumbnail (Cloudflare Workers AI, akun milik Natan).
+# Tidak ada token/kunci di aplikasi: aplikasi mengirim token login Firebase, Worker memeriksanya,
+# lalu memakai Workers AI lewat binding "AI" di akun Cloudflare ini.
+name = "natara-thumbnail"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[ai]
+binding = "AI"
+
+# Batas harian per pengguna (SQLite Durable Object — tersedia di paket gratis)
+[[durable_objects.bindings]]
+name = "QUOTA"
+class_name = "Quota"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Quota"]
+
+[vars]
+FIREBASE_PROJECT = "stream-by-natan-29448"
+DAILY_LIMIT = "5"
