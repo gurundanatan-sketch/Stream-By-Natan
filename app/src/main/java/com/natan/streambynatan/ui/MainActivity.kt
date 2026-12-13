@@ -473,12 +473,21 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     /** Deteksi key TikTok di clipboard (key TikTok berganti setiap live). */
+    /** Teks clipboard yang sudah pernah ditanyakan sebagai key TikTok. */
+    private var askedClipboard: String? = null
+
     private fun checkClipboardForTikTokKey() {
         val cm = getSystemService(ClipboardManager::class.java) ?: return
         val text = runCatching { cm.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString()?.trim() }.getOrNull() ?: return
         val looksLikeKey = text.length in 16..120 && !text.contains(' ') && !text.startsWith("http") &&
             (text.startsWith("stream-") || text.contains("?") || text.count { it.isDigit() } >= 4)
-        if (looksLikeKey && text != Graph.secure.get(SecureStore.TIKTOK_KEY) && text != Graph.secure.get(SecureStore.YOUTUBE_KEY)) {
+        // Kunci Google (Gemini, YouTube API) diawali "AIza": bukan stream key TikTok.
+        val googleKey = text.startsWith("AIza")
+        val known = text == Graph.secure.get(SecureStore.TIKTOK_KEY) || text == Graph.secure.get(SecureStore.YOUTUBE_KEY) ||
+            text == Graph.secure.get(SecureStore.GEMINI_API_KEY) || text == Graph.secure.get(SecureStore.YOUTUBE_API_KEY)
+        // Sekali dijawab (Ya atau Tidak), teks yang sama tidak ditanyakan lagi.
+        if (looksLikeKey && !googleKey && !known && text != askedClipboard && clipboardKey.value == null) {
+            askedClipboard = text
             clipboardKey.value = text
         }
     }
