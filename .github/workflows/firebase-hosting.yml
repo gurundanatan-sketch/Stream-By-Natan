@@ -28,6 +28,8 @@ jobs:
       - name: Masuk ke Google (tanpa kunci)
         uses: google-github-actions/auth@v2
         with:
+          create_credentials_file: true
+          token_format: access_token
           workload_identity_provider: projects/946197790151/locations/global/workloadIdentityPools/github/providers/github
           service_account: natara-hosting-deploy@stream-by-natan-29448.iam.gserviceaccount.com
 
