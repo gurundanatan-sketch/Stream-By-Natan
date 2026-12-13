@@ -462,16 +462,27 @@ class LiveExtras(private val context: Context, private val engine: LiveEngine, p
                 if (f.batteryWarning) {
                     if (level in 0..s.batteryWarnPercent && !batteryWarned) { batteryWarned = true; cue("battery_low", "Baterai tinggal $level persen. Colokkan charger.") }
                     if (level > s.batteryWarnPercent + 5) batteryWarned = false
-                    if (temp >= s.temperatureWarnC && !tempWarned) { tempWarned = true; cue("battery_low", "HP mulai panas, ${temp.toInt()} derajat. Coba turunkan kualitas video.") }
+                    if (temp >= s.temperatureWarnC && !tempWarned && !f.heatSaver) { tempWarned = true; cue("battery_low", "HP mulai panas, ${temp.toInt()} derajat. Coba turunkan kualitas video.") }
                     if (temp in 0f..(s.temperatureWarnC - 3f)) tempWarned = false
                 }
                 // hemat panas otomatis: suhu baterai tinggi atau Android melaporkan panas berat
                 if (f.heatSaver) {
                     val thermal = if (android.os.Build.VERSION.SDK_INT >= 29)
                         runCatching { context.getSystemService(android.os.PowerManager::class.java).currentThermalStatus }.getOrDefault(0) else 0
-                    val hot = temp >= 43f || thermal >= android.os.PowerManager.THERMAL_STATUS_SEVERE
-                    val cool = (temp in 0f..39.5f) && thermal < android.os.PowerManager.THERMAL_STATUS_MODERATE
-                    if (hot) engine.setHeatSaving(true) else if (cool) engine.setHeatSaving(false)
+                    val need = when {
+                        temp >= 46f || thermal >= android.os.PowerManager.THERMAL_STATUS_CRITICAL -> 2
+                        temp >= 42f || thermal >= android.os.PowerManager.THERMAL_STATUS_MODERATE -> 1
+                        else -> 0
+                    }
+                    val cool = (temp < 0f || temp <= 39.5f) && thermal < android.os.PowerManager.THERMAL_STATUS_MODERATE
+                    val cur = engine.heatLevel
+                    val next = when {
+                        need >= cur -> need
+                        cool -> 0
+                        cur == 2 && temp <= 44f && thermal < android.os.PowerManager.THERMAL_STATUS_SEVERE -> 1
+                        else -> cur
+                    }
+                    if (next != cur) engine.setHeatLevel(next)
                 }
             }
             // susunan acara

@@ -251,6 +251,7 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
         startIntro(s)
         brain.goLive()
         com.natan.streambynatan.core.ExitReasons.markLive(context, true)
+        watchThermal()
         syncSpeechSource()
         main.postDelayed(assistantTick, 5000)
         return true
@@ -486,6 +487,7 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
         main.removeCallbacks(assistantTick)
         main.removeCallbacks(rotateRecord)
         com.natan.streambynatan.core.ExitReasons.markLive(context, false)
+        unwatchThermal()
         brain.stop()
         bgReplacer?.stop()
         val wasOnAir = !standby && !practice
@@ -557,20 +559,58 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
     // ---------------------------------------------------------------- kualitas & filter
     private var currentBitrate = 2500
 
-    /** Mode hemat panas: bitrate diturunkan ke 60% saat HP panas, dikembalikan saat dingin lagi. */
-    @Volatile var heatSaving = false; private set
+    /**
+     * Mode hemat panas bertingkat:
+     * 1 = panas (bitrate 60%), 2 = sangat panas (bitrate 40%), supaya HP tidak sampai mematikan aplikasi.
+     * Kembali normal setelah suhu turun.
+     */
+    @Volatile var heatLevel = 0; private set
+    val heatSaving: Boolean get() = heatLevel > 0
     /** Batas data seluler tercapai: kualitas tetap diturunkan walau HP sudah dingin. */
     private var dataSaving = false
 
-    fun setHeatSaving(on: Boolean, quiet: Boolean = false) {
-        if (!on && dataSaving) return
-        if (on == heatSaving || !this::stream.isInitialized) return
-        heatSaving = on
-        val target = if (on) (currentBitrate * 0.6f).toInt() else currentBitrate
+    fun setHeatSaving(on: Boolean, quiet: Boolean = false) = setHeatLevel(if (on) maxOf(1, heatLevel) else 0, quiet)
+
+    fun setHeatLevel(level: Int, quiet: Boolean = false) {
+        val lv = if (dataSaving) maxOf(level, 1) else level.coerceIn(0, 2)
+        if (lv == heatLevel || !this::stream.isInitialized) return
+        val prev = heatLevel
+        heatLevel = lv
+        val target = (currentBitrate * when (lv) { 0 -> 1f; 1 -> 0.6f; else -> 0.4f }).toInt()
         bitrateAdapter.setMaxBitrate(target * 1000)
         runCatching { stream.setVideoBitrateOnFly(target * 1000) }
-        if (!quiet) g.tts.whisper(if (on) "HP panas. Mode hemat panas aktif, kualitas video diturunkan sedikit supaya live tetap lancar."
-            else "Suhu HP sudah turun. Kualitas video kembali normal.")
+        if (quiet) return
+        val msg = when {
+            lv == 2 -> "HP sangat panas. Kualitas video diturunkan banyak supaya HP tidak mematikan aplikasi. Kalau bisa, lepas casing, cabut charger, atau hentikan berbagi layar sebentar."
+            lv == 1 && prev == 0 -> "HP panas. Mode hemat panas aktif, kualitas video diturunkan sedikit supaya live tetap lancar."
+            lv == 1 -> "Suhu HP mulai turun. Kualitas video dinaikkan sedikit."
+            else -> "Suhu HP sudah turun. Kualitas video kembali normal."
+        }
+        g.tts.whisper(msg)
+        LiveBus.feed("🌡️ $msg")
+    }
+
+    /** Android memberi tahu langsung saat HP memanas (tanpa menunggu pemeriksaan 30 detik). */
+    private var thermalListener: Any? = null
+
+    private fun watchThermal() {
+        if (android.os.Build.VERSION.SDK_INT < 29 || thermalListener != null) return
+        val pm = context.getSystemService(android.os.PowerManager::class.java) ?: return
+        val l = android.os.PowerManager.OnThermalStatusChangedListener { st ->
+            if (stopping || !settings.features.heatSaver) return@OnThermalStatusChangedListener
+            when {
+                st >= android.os.PowerManager.THERMAL_STATUS_CRITICAL -> setHeatLevel(2)
+                st >= android.os.PowerManager.THERMAL_STATUS_MODERATE && heatLevel == 0 -> setHeatLevel(1)
+            }
+        }
+        runCatching { pm.addThermalStatusListener(context.mainExecutor, l); thermalListener = l }
+    }
+
+    private fun unwatchThermal() {
+        if (android.os.Build.VERSION.SDK_INT < 29) return
+        val l = thermalListener as? android.os.PowerManager.OnThermalStatusChangedListener ?: return
+        runCatching { context.getSystemService(android.os.PowerManager::class.java)?.removeThermalStatusListener(l) }
+        thermalListener = null
     }
 
     /** Kualitas video pilihan: 480p, 720p, 1080p, atau otomatis (turun sendiri saat internet lemah). */
