@@ -22,3 +22,4 @@ secrets.properties
 *.log
 __pycache__/
 out/
+.firebase/

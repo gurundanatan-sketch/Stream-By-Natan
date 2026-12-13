@@ -1,10 +1,17 @@
 name: Terbitkan halaman tamu ke Firebase Hosting
 
+# Menerbitkan situs natara-studio.my.id setiap ada perubahan di folder web/.
+# TANPA kunci rahasia: GitHub membuktikan identitasnya ke Google (Workload Identity Federation),
+# lalu bertindak sebagai akun layanan "natara-hosting-deploy" yang hanya boleh menerbitkan situs.
 on:
   push:
     branches: [ "main", "master" ]
     paths: [ "web/**", "firebase.json", ".github/workflows/firebase-hosting.yml" ]
   workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
 
 jobs:
   deploy:
@@ -12,26 +19,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Cek secret Firebase
-        id: cek
-        env:
-          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          PID: ${{ secrets.FIREBASE_PROJECT_ID }}
-        run: |
-          if [ -n "$SA" ] && [ -n "$PID" ]; then echo "siap=ya" >> "$GITHUB_OUTPUT"; else echo "Secret FIREBASE_SERVICE_ACCOUNT / FIREBASE_PROJECT_ID belum diisi, dilewati."; fi
-
       - name: Tulis konfigurasi web Firebase
-        if: steps.cek.outputs.siap == 'ya'
         env:
           WEB_CONFIG: ${{ secrets.FIREBASE_WEB_CONFIG }}
         run: |
           if [ -n "$WEB_CONFIG" ]; then echo "window.FIREBASE_CONFIG = $WEB_CONFIG;" > web/guest/config.js; fi
 
-      - name: Terbitkan
-        if: steps.cek.outputs.siap == 'ya'
-        uses: FirebaseExtended/action-hosting-deploy@v0
+      - name: Masuk ke Google (tanpa kunci)
+        uses: google-github-actions/auth@v2
         with:
-          repoToken: ${{ secrets.GITHUB_TOKEN }}
-          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          projectId: ${{ secrets.FIREBASE_PROJECT_ID }}
-          channelId: live
+          workload_identity_provider: projects/946197790151/locations/global/workloadIdentityPools/github/providers/github
+          service_account: natara-hosting-deploy@stream-by-natan-29448.iam.gserviceaccount.com
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Terbitkan
+        run: npx --yes firebase-tools@13 deploy --only hosting --project stream-by-natan-29448 --non-interactive
