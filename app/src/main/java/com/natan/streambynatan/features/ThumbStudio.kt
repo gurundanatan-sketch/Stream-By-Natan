@@ -680,6 +680,8 @@ object ThumbStudio {
 /** Pembuat latar AI milik Natara (Cloudflare Worker). Pengguna tidak perlu kunci apa pun. */
 object ThumbCloud {
     private const val CONFIG_URL = "https://natara-studio.my.id/app-config.json"
+    /** Alamat bawaan kalau pengaturan situs belum bisa dibaca. */
+    private const val DEFAULT_WORKER = "https://natara-thumbnail.natara-studio.workers.dev"
     @Volatile private var workerUrl: String? = null
     private val client by lazy { Graph.http.newBuilder().readTimeout(90, TimeUnit.SECONDS).build() }
 
@@ -693,7 +695,7 @@ object ThumbCloud {
             client.newCall(Request.Builder().url("$CONFIG_URL?t=${System.currentTimeMillis() / 600_000}").build()).execute().use { r ->
                 JSONObject(r.body?.string().orEmpty()).optString("thumbnailWorker").trim().trimEnd('/')
             }
-        }.getOrDefault("").also { if (it.isNotBlank()) workerUrl = it }
+        }.getOrDefault("").ifBlank { DEFAULT_WORKER }.also { workerUrl = it }
     }
 
     suspend fun background(context: Context, prompt: String): Result {
