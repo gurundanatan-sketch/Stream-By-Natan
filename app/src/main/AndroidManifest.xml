@@ -33,6 +33,10 @@
 
     <queries>
         <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
         <intent>
@@ -75,6 +79,7 @@
                 <data android:host="${hostingHost}" />
                 <data android:host="${hostingHost2}" />
                 <data android:host="${hostingHost3}" />
+                <data android:host="${hostingHost4}" />
                 <data android:pathPrefix="/join" />
                 <data android:pathPrefix="/mod" />
                 <data android:pathPrefix="/@" />
@@ -118,6 +123,20 @@
             android:name=".live.LiveService"
             android:exported="false"
             android:foregroundServiceType="mediaProjection|camera|microphone" />
+
+        <!-- Opsional: kontrol layar lewat suara, hanya saat live (asisten Hallo Natara) -->
+        <service
+            android:name=".accessibility.NataraControlService"
+            android:exported="false"
+            android:label="@string/accessibility_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_config" />
+        </service>
 
         <service
             android:name=".core.PushService"

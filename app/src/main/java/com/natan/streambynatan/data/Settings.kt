@@ -60,6 +60,8 @@ data class AppSettings(
     val reviewDisplay: ReviewDisplay = ReviewDisplay(),
     /** Saran B-roll & efek dari ucapan host. */
     val broll: BrollConfig = BrollConfig(),
+    /** Asisten AI "Hallo Natara" + kontrol layar + Studio AI (Gemini). */
+    val assistant: AssistantConfig = AssistantConfig(),
     val brollRules: List<BrollRule> = emptyList(),
     val brollMedia: List<BrollMedia> = emptyList(),
     /** Saran tema musiman yang sudah ditolak (contoh "natal-2026"). */
@@ -580,6 +582,31 @@ data class BrollConfig(
     val ignoreWords: String = "",
     /** Musik untuk setiap suasana: sedih, semangat, rohani, santai, tegang (alamat file). */
     val moodMusic: Map<String, String> = emptyMap(),
+)
+
+/** Asisten AI saat live (Gemini, kunci milik pengguna). */
+@Serializable
+data class AssistantConfig(
+    /** Asisten "Hallo Natara" saat live. Mati sampai pengguna menyalakannya. */
+    val enabled: Boolean = false,
+    /** Kata panggilan. */
+    val wakePhrase: String = "Hallo Natara",
+    /** Mengendalikan layar lewat layanan aksesibilitas (klik, ketuk, buka, geser, ketik). */
+    val screenControl: Boolean = true,
+    /** Suara Gemini. */
+    val voice: String = "Kore",
+    /** Gaya bicara untuk suara Gemini. */
+    val voiceStyle: String = "santai, hangat, ekspresif, gaya anak muda Jakarta Selatan, emosi ikut isi kalimat",
+    /** Ucapan host memotong jawaban asisten (kecuali saat membacakan layar). */
+    val interruptOnSpeech: Boolean = true,
+    /** Berapa detik asisten tetap bangun (tanpa perlu dipanggil lagi) setelah perintah terakhir. */
+    val awakeSec: Int = 120,
+    /** Saat membacakan layar: kalau host bernarasi sendiri, bacaan dijeda sampai host bilang "lanjut baca". */
+    val pauseOnNarration: Boolean = true,
+    /** Saran B-roll lebih tepat dari Gemini, hanya saat kata pemicu diucapkan (hemat kuota). */
+    val geminiBroll: Boolean = false,
+    /** Kata/frasa pemicu Gemini B-roll, dipisah koma. */
+    val brollTriggers: String = "bayangkan, misalnya, contohnya, seperti, lihat ini, coba lihat, ibaratnya, kayak",
 )
 
 /** Kata khusus buatanmu: setiap kata ini diucapkan, langsung muncul gambar/efek/teks/musik pilihanmu. */

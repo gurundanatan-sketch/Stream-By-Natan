@@ -48,6 +48,8 @@ private val pages = listOf(
     Page("voice", "Perintah suara", "Kalimat pemicu yang bisa diatur", Icons.Filled.KeyboardVoice),
     Page("notes", "Catatan live & lirik", "Catatan poin, ayat, lirik Live music", Icons.Filled.MenuBook),
     Page("audience", "Penonton & jualan", "Bot perintah !, bar target, notifikasi, kartu ucapan, produk", Icons.Filled.Groups),
+    Page("gemini", "Asisten AI & Gemini", "Hallo Natara, kontrol layar saat live, Gemini API key milikmu sendiri", Icons.Filled.SmartToy),
+    Page("studio_ai", "Studio AI: thumbnail & judul", "Thumbnail sinematik, judul (maks 100 karakter) & deskripsi YouTube", Icons.Filled.AutoFixHigh),
     Page("broll", "Saran B-roll dari ucapan", "Gambar, efek suara, teks, dan musik muncul dari kata yang kamu ucapkan", Icons.Filled.AutoAwesomeMotion),
     Page("review", "Review komentar", "Screenshot komentar dari media sosial lain, dipangkas otomatis, ditampilkan saat live", Icons.Filled.RateReview),
     Page("smart", "Kecerdasan & koneksi", "Bisikan suasana, pelatih bicara, ingatan penonton, latihan perintah, internet putus", Icons.Filled.Lightbulb),
@@ -98,6 +100,8 @@ fun SettingsPage(activity: MainActivity, id: String, back: () -> Unit) {
             "smart" -> SmartPage(activity, s, up)
             "review" -> ReviewPage(activity, s, up)
             "broll" -> BrollPage(activity, s, up)
+            "gemini" -> GeminiPage(activity, s, up)
+            "studio_ai" -> StudioAiPage(activity, s, up)
             "lock" -> AppLockPage(activity, s, up)
             "brand" -> BrandPage(activity, s, up)
             "media" -> MediaPage(activity, s, up)

@@ -112,6 +112,16 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
     val broll: BrollShow by lazy { BrollShow(context, engine) }
     /** Pembaca layar saat berbagi layar. */
     val screenReader: ScreenReader by lazy { ScreenReader(engine) }
+    /** Asisten "Hallo Natara" (Gemini + kontrol layar), hanya selama live. */
+    private var assistant: NataraAssistant? = null
+
+    private fun liveInfoText(): String {
+        val st = LiveBus.stats.value
+        val last = recentComments.toList().takeLast(5).joinToString(" | ") { "${it.name}: ${it.text.take(80)}" }
+        val mins = (System.currentTimeMillis() - startedAt) / 60000
+        return "sudah live $mins menit; penonton TikTok ${st.viewersTikTok}, YouTube ${st.viewersYouTube}; like TikTok ${st.likesTikTok}; " +
+            "komentar ${st.comments}; follow ${st.follows}; mode ${engine.mode}" + if (last.isNotBlank()) "; komentar terakhir: $last" else ""
+    }
 
     /** Pembaca yang sedang aktif: layar (saat berbagi layar) atau PDF. */
     fun activeReader(): SentenceReader? = when {
@@ -224,7 +234,7 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
             }
         }
         // pengenal suara
-        val needSpeech = f.subtitles || f.voiceCommands || f.notesWhisper || f.verseFromScript || f.verseFromVoice || f.lyrics || f.transcript || f.themes
+        val needSpeech = f.subtitles || f.voiceCommands || f.notesWhisper || f.verseFromScript || f.verseFromVoice || f.lyrics || f.transcript || f.themes || s.assistant.enabled || s.broll.enabled
         if (needSpeech) { g.speech.addListener(speechListener); g.speech.start() }
         loadScript()
         showcase.start()
@@ -253,6 +263,7 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
         insight.start()
         insight.onLive()
         if (!engine.practice) g.social.publishLive(true, liveLinks())
+        if (s.assistant.enabled) assistant = NataraAssistant(context, { liveInfoText() }, { t -> extras.onSpeech(t, true) || (s.features.voiceCommands && handleCommand(t)) }).also { it.live = true }
     }
 
 
@@ -297,6 +308,8 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
         runCatching { showcase.stop() }
         runCatching { review.stop() }; runCatching { broll.stop() }
         runCatching { screenReader.clear() }
+        runCatching { assistant?.shutdown() }; assistant = null
+        com.natan.streambynatan.accessibility.NataraControlService.liveActive = false
         g.tts.stopWhisper()
         if (wentLive) { recordSummary(); speakSummary() }
         g.local.saveLoyal(loyal)
@@ -668,12 +681,13 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
             val sec = (System.currentTimeMillis() - startedAt) / 1000
             transcript.append(String.format("[%02d:%02d] ", sec / 60, sec % 60)).append(text).append('\n')
         }
+        if (wentLive && assistant?.onSpeech(text, final) == true) return
         if (final && extras.onSpeech(text, final)) return
         if (final && f.voiceCommands && handleCommand(text)) return
         if (wentLive && f.pdfReader) runCatching { activeReader()?.onHostSpeech(final) }
         if (f.notesWhisper) followScript(text, final)
         if (muted) return
-        if (final && s.broll.enabled && activeReader() == null) runCatching { broll.onPhrase(text) }
+        if (final && s.broll.enabled && activeReader() == null && assistant?.reading != true) runCatching { broll.onPhrase(text) }
         if (f.verseFromScript) verseFromScript(text)
         if (f.verseFromVoice && engine.mode != LiveMode.SCREEN) verseFromVoice(text, final)
         if (f.lyrics) followLyrics(text)

@@ -12,4 +12,6 @@
     <string name="sc_guides_long">Panduan aplikasi</string>
     <string name="sc_settings_short">Pengaturan</string>
     <string name="sc_settings_long">Pengaturan aplikasi</string>
+    <string name="accessibility_label">Natara – Kontrol layar saat live</string>
+    <string name="accessibility_description">Opsional. Asisten Hallo Natara memakai izin ini untuk membaca tulisan di layar dan mengetuk, membuka, menggeser, atau mengetik sesuai perintah suaramu. Hanya bekerja selama kamu sedang live di Natara Studio Live; di luar live tidak membaca dan tidak melakukan apa pun. Isi layar dikirim ke Google Gemini memakai kunci API milikmu sendiri hanya saat kamu memberi perintah, dan tidak disimpan oleh Natara.</string>
 </resources>

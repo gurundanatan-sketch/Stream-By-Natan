@@ -56,12 +56,12 @@
       "redirects": [
         {
           "source": "/",
-          "destination": "https://natara-studio.web.app/",
+          "destination": "https://natara-studio.my.id/",
           "type": 301
         },
         {
           "regex": "^/(?P<p>(join|mod|guest|profile|privasi|syarat|hapus-akun|download|en|img|@).*)$",
-          "destination": "https://natara-studio.web.app/:p",
+          "destination": "https://natara-studio.my.id/:p",
           "type": 301
         }
       ]

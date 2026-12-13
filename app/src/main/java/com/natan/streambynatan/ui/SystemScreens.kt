@@ -416,6 +416,14 @@ fun ReviewPage(activity: MainActivity, s: AppSettings, up: Upd) {
                 }
             }
         }
+        if (list.isNotEmpty()) GhostButton("Simpan semua potongan komentar ke Galeri", icon = Icons.Filled.Download) {
+            scope.launch {
+                val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    list.count { com.natan.streambynatan.features.Gallery.saveFile(activity, java.io.File(it.image), "komentar_${it.account.ifBlank { "review" }}_${it.id.takeLast(6)}") }
+                }
+                activity.message.value = if (ok > 0) "$ok potongan komentar disimpan di Galeri, folder Natara Studio." else "Gagal menyimpan ke Galeri."
+            }
+        }
         if (list.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             GhostButton("Tandai semua belum tampil", Modifier.weight(1f), Icons.Filled.Replay) { up { st -> st.copy(reviewComments = st.reviewComments.map { it.copy(done = false) }) } }
             GhostButton("Hapus yang sudah tampil", Modifier.weight(1f), Icons.Filled.DeleteSweep) {
@@ -448,6 +456,14 @@ fun ReviewPage(activity: MainActivity, s: AppSettings, up: Upd) {
                             runCatching { android.graphics.BitmapFactory.decodeFile(item.image)?.let { com.natan.streambynatan.features.ReviewImport.parse(it) } }.getOrNull()
                         }
                         if (r != null) { set { it.copy(account = r.first, text = r.second) }; activity.message.value = "Dibaca ulang: ${r.first}. ${r.second}" }
+                    }
+                }
+                GhostButton("Simpan ke Galeri", Modifier.weight(1f), Icons.Filled.Download) {
+                    scope.launch {
+                        val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            com.natan.streambynatan.features.Gallery.saveFile(activity, java.io.File(item.image), "komentar_${item.account.ifBlank { "review" }}_${item.id.takeLast(6)}")
+                        }
+                        activity.message.value = if (ok) "Komentar ${i + 1} disimpan di Galeri, folder Natara Studio." else "Gagal menyimpan ke Galeri."
                     }
                 }
                 GhostButton("Hapus", Modifier.weight(1f), Icons.Filled.Delete) {

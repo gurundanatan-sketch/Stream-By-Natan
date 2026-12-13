@@ -28,6 +28,7 @@ class TtsHub(private val context: Context, private val mixer: PcmMixer) {
     private val pendingPrivate = ArrayList<Triple<String, Float, (() -> Unit)?>>()
     private val files = ConcurrentHashMap<String, File>()
     private val callbacks = ConcurrentHashMap<String, () -> Unit>()
+    private val publicDone = ConcurrentHashMap<String, () -> Unit>()
     private val seq = AtomicInteger()
     private val decoder = Executors.newSingleThreadExecutor()
     private val dir = File(context.cacheDir, "tts").apply { mkdirs() }
@@ -55,10 +56,19 @@ class TtsHub(private val context: Context, private val mixer: PcmMixer) {
                         mixer.queueSpeech(pcm, config.volume)
                     }
                     f.delete()
+                    publicDone.remove(id)?.let { cb ->
+                        // tunggu sampai ucapan ini selesai terdengar di siaran, lalu beri tahu
+                        Thread {
+                            val until = System.currentTimeMillis() + 60_000
+                            Thread.sleep(150)
+                            while (mixer.isSpeaking && System.currentTimeMillis() < until) Thread.sleep(100)
+                            android.os.Handler(android.os.Looper.getMainLooper()).post(cb)
+                        }.apply { isDaemon = true }.start()
+                    }
                 }
             }
             @Deprecated("Deprecated in Java")
-            override fun onError(id: String?) { id?.let { files.remove(it)?.delete() } }
+            override fun onError(id: String?) { id?.let { files.remove(it)?.delete(); publicDone.remove(it)?.invoke() } }
         })
         priv.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(id: String?) {}
@@ -90,11 +100,15 @@ class TtsHub(private val context: Context, private val mixer: PcmMixer) {
     }.getOrNull() ?: emptyList()
 
     /** Penonton ikut mendengar (dicampur ke siaran). Kalau belum live, dibacakan biasa untukmu. */
-    fun speakPublic(text: String) {
-        if (text.isBlank()) return
-        if (!publicReady) { synchronized(pendingPublic) { pendingPublic.add(text) }; return }
-        if (!mixer.active) { whisper(text); return }
+    fun speakPublic(text: String) = speakPublic(text, null)
+
+    /** Seperti [speakPublic], lalu [onDone] dipanggil setelah ucapan selesai terdengar di siaran. */
+    fun speakPublic(text: String, onDone: (() -> Unit)?) {
+        if (text.isBlank()) { onDone?.invoke(); return }
+        if (!publicReady) { synchronized(pendingPublic) { pendingPublic.add(text) }; onDone?.invoke(); return }
+        if (!mixer.active) { whisper(text, null, onDone); return }
         val id = "p" + seq.incrementAndGet()
+        onDone?.let { publicDone[id] = it }
         val f = File(dir, "$id.wav")
         files[id] = f
         synth.setSpeechRate(config.rate)

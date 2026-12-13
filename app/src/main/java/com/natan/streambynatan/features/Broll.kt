@@ -236,6 +236,58 @@ class BrollShow(private val context: Context, private val engine: LiveEngine) {
             val k = if (h.kind == "video") "image" else h.kind
             now - (lastKind[k] ?: 0L) >= gapSec(k) * 1000L && now - (lastWord[h.word] ?: 0L) >= 60_000L
         }
+        // Gemini hanya dipanggil saat kata/frasa pemicu diucapkan (hemat kuota)
+        val ai = g.settings.current.assistant
+        if (ai.geminiBroll && Gemini.hasKey && now - lastAiAt > 15_000 && triggered(text, ai.brollTriggers)) {
+            lastAiAt = now
+            scope.launch {
+                val picked = kotlinx.coroutines.withTimeoutOrNull(7000) { runCatching { aiPick(text) }.getOrNull() }
+                dispatch(if (!picked.isNullOrEmpty()) picked else hits, System.currentTimeMillis())
+            }
+            return
+        }
+        dispatch(hits, now)
+    }
+
+    private var lastAiAt = 0L
+
+    private fun triggered(text: String, csv: String): Boolean {
+        val n = " " + TextTools.normalize(text) + " "
+        return csv.split(',', ';', '\n').map { TextTools.normalize(it) }.any { it.isNotBlank() && n.contains(" $it ") }
+    }
+
+    /** Gemini memilih B-roll yang paling pas dari koleksimu + pustaka bawaan. */
+    private suspend fun aiPick(text: String): List<BrollHit> {
+        val s = g.settings.current
+        val cfg = s.broll
+        val media = if (cfg.images) s.brollMedia.take(80) else emptyList()
+        val sfx = if (cfg.sfx) (g.sounds.effects.filter { it.auto }.map { it.id to it.label } + s.customSounds.map { it.id to it.name }).take(120) else emptyList()
+        val moods = if (cfg.music) BrollLibrary.moods.filter { cfg.moodMusic[it.first].orEmpty().isNotBlank() } else emptyList()
+        if (media.isEmpty() && sfx.isEmpty() && moods.isEmpty() && !cfg.text) return emptyList()
+        val prompt = buildString {
+            append("Host sedang live dan baru saja mengucapkan: \"").append(text.take(400)).append("\"\n")
+            append("Pilih pelengkap visual/suara yang PALING PAS dengan makna kalimat itu. Boleh kosong bila tidak ada yang cocok.\n")
+            if (media.isNotEmpty()) { append("GAMBAR/VIDEO (id | nama | isi):\n"); media.forEach { append(it.id).append(" | ").append(it.name).append(" | ").append(it.tags).append('\n') } }
+            if (sfx.isNotEmpty()) { append("EFEK SUARA (id | nama):\n"); sfx.forEach { append(it.first).append(" | ").append(it.second).append('\n') } }
+            if (moods.isNotEmpty()) append("SUASANA MUSIK: ").append(moods.joinToString(", ") { it.first }).append('\n')
+            if (cfg.text) append("TEKS PENEKANAN: 1–3 kata kunci dari kalimat itu (huruf kapital di awal), atau kosong.\n")
+            append("Jawab JSON: {\"media_id\":\"\",\"sfx_id\":\"\",\"text\":\"\",\"mood\":\"\",\"word\":\"kata pemicu dari kalimat\"}")
+        }
+        val o = Gemini.parseJson(Gemini.text(prompt, json = true, temperature = 0.3)) ?: return emptyList()
+        val w = o.optString("word").ifBlank { "gemini" }
+        val out = ArrayList<BrollHit>()
+        media.firstOrNull { it.id == o.optString("media_id") }?.let { m ->
+            out += BrollHit(m.type, w, m.path, "${if (m.type == "video") "video" else "gambar"} ${m.name.substringBeforeLast('.').ifBlank { w }}", true)
+        }
+        sfx.firstOrNull { it.first == o.optString("sfx_id") }?.let { out += BrollHit("sfx", w, it.first, "efek suara ${it.second}", true) }
+        o.optString("text").trim().take(40).takeIf { cfg.text && it.isNotBlank() }?.let { out += BrollHit("text", w, it, "teks $it", true) }
+        moods.firstOrNull { it.first == o.optString("mood") }?.let { out += BrollHit("music", w, cfg.moodMusic[it.first].orEmpty(), "musik suasana ${it.first}", true, it.first) }
+        val now = System.currentTimeMillis()
+        return out.filter { h -> val k = if (h.kind == "video") "image" else h.kind; now - (lastKind[k] ?: 0L) >= gapSec(k) * 1000L }
+    }
+
+    private fun dispatch(hits: List<BrollHit>, now: Long) {
+        val cfg = g.settings.current.broll
         if (hits.isEmpty()) return
         val (apply, suggest) = when (cfg.mode) {
             "auto" -> hits to emptyList()

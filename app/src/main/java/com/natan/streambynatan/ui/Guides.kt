@@ -64,6 +64,33 @@ object Guides {
     )
 
     val features: List<Guide> = listOf(
+        // ---------------------------------------------------------------- AI
+        Guide("gemini_key", "Cara membuat Gemini API key (gratis)", "Asisten AI", listOf(
+            "Untuk apa" to "Gemini API key adalah kunci pribadimu untuk memakai kecerdasan buatan Google Gemini. Di Natara Studio Live kunci ini dipakai untuk asisten Hallo Natara, pembuat thumbnail, judul dan deskripsi YouTube, dan saran B-roll yang lebih tepat. Setiap pengguna memakai kuncinya sendiri. Kunci disimpan terenkripsi hanya di HP ini, tidak dikirim ke server Natara dan tidak ikut cadangan Firebase.",
+            "Yang perlu disiapkan" to "1. Akun Google (Gmail) yang sudah login di Chrome HP.\n2. Internet.\nTidak perlu kartu kredit. Kunci gratis punya batas pemakaian harian; kalau habis, tunggu besok atau coba beberapa menit lagi.",
+            "Langkah 1: buka halaman kunci" to "Buka Chrome, ketuk kolom alamat di bagian atas, ketik aistudio.google.com/apikey lalu tekan Enter atau tombol Buka di keyboard. Kalau diminta login, pilih akun Google-mu. Kalau pertama kali, akan muncul halaman persetujuan: geser ke bawah, centang kotak persetujuan Ketentuan Layanan, lalu ketuk tombol Continue atau Lanjutkan.",
+            "Langkah 2: buat kunci" to "Di halaman API Keys, cari tombol bertuliskan Create API key atau Buat kunci API (dengan TalkBack: geser ke kanan sampai terdengar Create API key, tombol, lalu ketuk dua kali). Kalau muncul pilihan proyek, pilih proyek yang ada atau pilih Create API key in new project. Tunggu beberapa detik sampai kunci muncul.",
+            "Langkah 3: salin kunci" to "Kunci berupa tulisan panjang yang biasanya diawali AIza. Ketuk tombol Copy atau Salin di sebelah kunci itu (dengan TalkBack: geser sampai terdengar Copy, tombol, lalu ketuk dua kali). Kalau tidak ada tombol salin, tekan lama tulisan kuncinya lalu pilih Salin. Jangan membagikan kunci ini ke siapa pun.",
+            "Langkah 4: tempel di aplikasi" to "Buka Natara Studio Live, menu Pengaturan, Asisten AI dan Gemini. Ketuk kolom Gemini API key, tekan lama di dalam kolom lalu pilih Tempel (dengan TalkBack: ketuk dua kali kolomnya, lalu buka menu TalkBack dan pilih Tempel). Tekan tombol Simpan dan uji kunci. Kalau terdengar Kunci Gemini berhasil, semuanya siap.",
+            "Kalau gagal" to "Kunci salah: ulangi Langkah 3, pastikan seluruh tulisan tersalin tanpa spasi. Kuota habis: tunggu beberapa menit atau besok. Kunci bocor: kembali ke aistudio.google.com/apikey, hapus kunci lama, buat yang baru, lalu tempel lagi.",
+        )),
+        Guide("assistant", "Asisten Hallo Natara saat live", "Asisten AI", listOf(
+            "Menyalakan" to "Pengaturan, Asisten AI dan Gemini. Isi Gemini API key, lalu nyalakan Asisten Hallo Natara saat live. Supaya bisa mengetuk dan membuka apa pun di layar, tekan Aktifkan Natara Kontrol layar, setujui penjelasannya, pilih Natara Kontrol layar saat live di pengaturan Aksesibilitas, lalu nyalakan.",
+            "Hanya saat live" to "Asisten hanya mendengar dan bekerja saat kamu sedang live. Sebelum dan sesudah live, asisten tidak merespons walau dipanggil, dan kontrol layar tidak melakukan apa pun.",
+            "Membangunkan" to "Ucapkan Hallo Natara untuk membangunkan asisten, boleh langsung dengan perintahnya: Hallo Natara, buka YouTube. Selama bangun, perintah berikutnya tidak perlu diawali Hallo Natara, misalnya: ketuk tombol cari, ketik halo semuanya, geser ke bawah, kembali. Asisten tidur lagi otomatis setelah beberapa saat tanpa perintah (bisa diatur), atau ucapkan Natara tidur atau diam dulu.",
+            "Langsung dikerjakan" to "Perintah layar seperti ketuk, buka, geser, dan ketik langsung dikerjakan tanpa kalimat basa-basi. Asisten hanya bersuara kalau gagal atau kalau kamu bertanya. Ucapanmu ke penonton saat asisten bangun diabaikan oleh asisten.",
+            "Suara asisten" to "Mikrofon siaran tetap menyala. Suara asisten bawaannya hanya ke headsetmu dan tidak ikut siaran, termasuk saat berbagi layar. Ucapkan tembus supaya penonton ikut mendengar, dan pribadi supaya kembali hanya ke headset. Pakai headset supaya suara asisten tidak tertangkap mikrofon.",
+            "Menyela" to "Jawaban asisten bisa kamu sela kapan saja: cukup bicara, atau ucapkan stop.",
+            "Membacakan layar" to "Ucapkan bacakan layar. Bisa juga mulai dari bagian tertentu: bacakan layar mulai dari lalu kata-katanya, mulai dari paragraf ketiga, mulai dari bagian bawah, atau mulai dari judul lalu judulnya.",
+            "Ikut membaca dan bernarasi" to "Kalau kamu ikut membaca, bacaan jalan terus dan tidak berhenti. Kalau kamu bercerita sendiri di tengah bacaan, bacaan langsung berhenti sejenak dan menunggu. Ucapkan lanjut baca: kalimat yang terpotong diulang utuh lalu bacaan diteruskan, jadi kamu tidak tertinggal.",
+            "Perintah saat membaca" to "Tanpa perlu menyebut Hallo Natara: jeda, lanjut baca, ulangi, ulangi paragraf, ulangi dari lalu kata-katanya, mundur, mundur tiga kalimat, lewati, baca dari awal, lompat ke paragraf kelima, baca ulang layar (setelah menggeser layar), dan berhenti baca.",
+        )),
+        Guide("studio_ai", "Studio AI: thumbnail, judul, dan deskripsi", "Asisten AI", listOf(
+            "Membuka" to "Pengaturan, Studio AI thumbnail dan judul. Halaman ini terpisah dari pengaturan siaran YouTube.",
+            "Thumbnail" to "Tulis gambaran thumbnail yang kamu mau, pilih ukuran (16 banding 9 untuk YouTube, 9 banding 16 untuk TikTok, atau ukuran bebas lebar banding tinggi). Boleh menambahkan foto orang: wajahnya dipertahankan, hanya dibuat lebih rapi dan sinematik. Untuk konten review komentar, pilih satu potongan komentar: komentar itu ditempel di tengah bawah thumbnail. Tekan Buat thumbnail.",
+            "Menyimpan" to "Setelah jadi, thumbnail dibacakan gambarannya. Tekan Simpan ke Galeri, atau Pakai untuk siaran YouTube berikutnya.",
+            "Judul dan deskripsi" to "Tulis topik live-mu, lalu tekan Buat judul dan deskripsi. Judul dibuat menarik untuk menahan penonton dan selalu paling banyak 100 karakter. Pilih salah satu judul, lalu Pakai untuk siaran YouTube atau Salin.",
+        )),
         // ---------------------------------------------------------------- Live
         Guide("platforms", "Live ke banyak platform", "Live", listOf(
             "Pilih tujuan" to "Di halaman Live, ketuk nama platform di Platform tujuan sampai menyala: YouTube, TikTok, Facebook, Instagram, Server lain 1, Server lain 2. Ketuk lagi untuk mematikan.",
@@ -461,7 +488,7 @@ object Guides {
         // ---------------------------------------------------------------- Sosial
         Guide("profile", "Profil dan halaman publik", "Sosial", listOf(
             "Mengisi profil" to "Menu Akun, Edit profil: tekan Ganti foto profil, isi nama, username (huruf kecil, angka, titik, garis bawah), bio, dan tautan YouTube, TikTok, Instagram, Facebook. Tekan Simpan profil.",
-            "Halaman publik" to "Profilmu punya halaman web natara-studio.web.app/@username. Saat kamu live, halaman itu menampilkan tulisan Sedang live dan tombol menonton.",
+            "Halaman publik" to "Profilmu punya halaman web natara-studio.my.id/@username. Saat kamu live, halaman itu menampilkan tulisan Sedang live dan tombol menonton.",
             "Membagikan" to "Menu Akun, Bagikan profil.",
         )),
         Guide("follow", "Mengikuti kreator dan jadwal live", "Sosial", listOf(
