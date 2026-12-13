@@ -680,36 +680,47 @@ object ThumbStudio {
 /** Pembuat latar AI milik Natara (Cloudflare Worker). Pengguna tidak perlu kunci apa pun. */
 object ThumbCloud {
     private const val CONFIG_URL = "https://natara-studio.my.id/app-config.json"
-    /** Alamat bawaan kalau pengaturan situs belum bisa dibaca. */
-    private const val DEFAULT_WORKER = "https://natara-thumbnail.natara-studio.workers.dev"
-    @Volatile private var workerUrl: String? = null
-    private val client by lazy { Graph.http.newBuilder().readTimeout(90, TimeUnit.SECONDS).build() }
+    /**
+     * Alamat cadangan, dicoba berurutan. Alamat domain sendiri didahulukan karena sebagian
+     * operator di Indonesia memblokir *.workers.dev.
+     */
+    private val FALLBACKS = listOf("https://api.natara-studio.my.id", "https://natara-thumbnail.natara-studio.workers.dev")
+    /** Alamat yang terakhir berhasil. */
+    @Volatile private var working: String? = null
+    private val client by lazy { Graph.http.newBuilder().connectTimeout(12, TimeUnit.SECONDS).readTimeout(90, TimeUnit.SECONDS).build() }
 
     sealed class Result {
         data class Ok(val path: String, val remaining: String) : Result()
         data class Fail(val message: String) : Result()
     }
 
-    private suspend fun url(): String = workerUrl ?: withContext(Dispatchers.IO) {
-        runCatching {
+    private suspend fun urls(): List<String> = withContext(Dispatchers.IO) {
+        val fromSite = runCatching {
             client.newCall(Request.Builder().url("$CONFIG_URL?t=${System.currentTimeMillis() / 600_000}").build()).execute().use { r ->
                 JSONObject(r.body?.string().orEmpty()).optString("thumbnailWorker").trim().trimEnd('/')
             }
-        }.getOrDefault("").ifBlank { DEFAULT_WORKER }.also { workerUrl = it }
+        }.getOrDefault("")
+        (listOfNotNull(working, fromSite.ifBlank { null }) + FALLBACKS).distinct()
     }
 
     suspend fun background(context: Context, prompt: String): Result {
-        val base = url()
-        if (base.isBlank()) return Result.Fail("Pembuat latar AI belum aktif.")
+        val bases = urls()
         val user = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser
             ?: return Result.Fail("Masuk ke akun Natara dulu (menu Akun) untuk memakai latar AI.")
         val token = runCatching { user.getIdToken(false).await().token }.getOrNull()
             ?: return Result.Fail("Login Natara perlu diperbarui. Coba keluar lalu masuk lagi.")
-        return withContext(Dispatchers.IO) {
-            runCatching {
+        for (base in bases) {
+            val r = withContext(Dispatchers.IO) { runCatching { call(context, base, token, prompt) }.getOrNull() }
+            if (r != null) { working = base; return r }
+        }
+        return Result.Fail("Pembuat latar AI tidak bisa dijangkau dari internetmu. Coba jaringan lain, atau coba lagi nanti.")
+    }
+
+    /** Satu percobaan ke satu alamat. Melempar error kalau alamat tidak bisa dijangkau. */
+    private fun call(context: Context, base: String, token: String, prompt: String): Result {
                 val req = Request.Builder().url("$base/v1/background").header("Authorization", "Bearer $token")
                     .post(JSONObject().put("prompt", prompt.take(1800)).toString().toRequestBody("application/json".toMediaType())).build()
-                client.newCall(req).execute().use { r ->
+                return client.newCall(req).execute().use { r ->
                     when (r.code) {
                         200 -> {
                             val bytes = r.body?.bytes() ?: return@use Result.Fail("Latar AI kosong. Coba lagi.")
@@ -724,7 +735,5 @@ object ThumbCloud {
                         else -> Result.Fail("Pembuat latar AI sedang bermasalah. Coba lagi.")
                     }
                 }
-            }.getOrElse { Result.Fail("Internet lambat atau terputus.") }
-        }
     }
 }
