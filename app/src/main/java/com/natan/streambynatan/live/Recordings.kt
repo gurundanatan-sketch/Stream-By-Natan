@@ -35,16 +35,46 @@ class RecordingManager(private val context: Context, private val store: LocalSto
     var sessionId = ""
         private set
 
+    /**
+     * Rekaman dibuat per bagian (beberapa menit sekali) di folder parts_<sesi>.
+     * Kalau HP mematikan aplikasi di tengah live, bagian yang sudah selesai tetap utuh
+     * dan digabung lagi saat aplikasi dibuka. Paling banyak hanya bagian terakhir yang hilang.
+     */
+    private var partsDir: File? = null
+    private var partIndex = 0
+
+    /** Mulai sesi rekaman baru; mengembalikan file bagian pertama. */
     fun newFile(): File {
         sessionId = UUID.randomUUID().toString().take(8)
         val stamp = SimpleDateFormat("yyyy-MM-dd_HH-mm", Locale.US).format(Date())
-        val f = File(store.recordingsDir, "live_${stamp}_$sessionId.mp4")
-        currentFile = f
+        currentFile = File(store.recordingsDir, "live_${stamp}_$sessionId.mp4")
+        partsDir = File(store.recordingsDir, "parts_${stamp}_$sessionId").apply { mkdirs() }
+        partIndex = 0
+        recordStart = 0L
         moments.clear(); openMoment = null
-        return f
+        return nextPart()
     }
 
-    fun onRecordStarted() { recordStart = System.currentTimeMillis() }
+    /** File untuk bagian rekaman berikutnya. */
+    fun nextPart(): File {
+        partIndex++
+        return File(partsDir ?: store.recordingsDir, String.format(Locale.US, "%03d.mp4", partIndex))
+    }
+
+    /** Hanya bagian pertama yang menjadi titik nol (penanda momen tetap pas walau rekaman dibagi). */
+    fun onRecordStarted() { if (recordStart == 0L) recordStart = System.currentTimeMillis() }
+
+    /** Gabungkan bagian-bagian di [dir] menjadi [out]. true kalau [out] siap diputar. */
+    private fun joinParts(dir: File, out: File): Boolean {
+        val parts = dir.listFiles { f -> f.isFile && f.name.endsWith(".mp4") }.orEmpty()
+            .sortedBy { it.name }.filter { it.length() > 10_000 && durationOf(it) > 0 }
+        if (parts.isEmpty()) return false
+        val ok = if (parts.size == 1) parts[0].renameTo(out) || runCatching { parts[0].copyTo(out, true); true }.getOrDefault(false)
+            else FFmpeg.concat(parts, out, File(dir, "daftar.txt"))
+        if (ok && durationOf(out) > 0) { dir.deleteRecursively(); return true }
+        out.delete()
+        return false
+    }
 
     private fun now() = System.currentTimeMillis() - recordStart
 
@@ -100,6 +130,20 @@ class RecordingManager(private val context: Context, private val store: LocalSto
         synchronized(this) { guestOpen.keys.toList().forEach { endGuest(it) } }
         val f = currentFile ?: return 0
         recordStart = 0L
+        partsDir?.let { dir ->
+            onProgress("Menggabungkan rekaman…")
+            if (dir.exists() && !joinParts(dir, f)) {
+                // penggabungan gagal: setiap bagian tetap disimpan sendiri-sendiri
+                val parts = dir.listFiles { x -> x.isFile && x.name.endsWith(".mp4") }.orEmpty().sortedBy { it.name }
+                    .filter { durationOf(it) > 0 }
+                store.addRecordings(parts.mapIndexed { i, p ->
+                    RecordingEntry(UUID.randomUUID().toString(), "Live bagian ${i + 1}", p.absolutePath, System.currentTimeMillis(), durationOf(p))
+                })
+                partsDir = null
+                return 0
+            }
+            partsDir = null
+        }
         if (!f.exists() || f.length() < 10_000) return 0
         val parent = RecordingEntry(sessionId, "Live " + SimpleDateFormat("d MMM yyyy HH:mm", Locale("id")).format(Date(f.lastModified())),
             f.absolutePath, System.currentTimeMillis(), durationOf(f))
@@ -132,6 +176,15 @@ class RecordingManager(private val context: Context, private val store: LocalSto
      * (misalnya aplikasi tertutup saat live diakhiri). Dipanggil saat aplikasi dibuka.
      */
     fun recoverOrphans(): Int = runCatching {
+        // rekaman per bagian yang belum digabung (aplikasi dimatikan HP saat live) digabung dulu
+        store.recordingsDir.listFiles { f -> f.isDirectory && f.name.startsWith("parts_") }.orEmpty()
+            .filter { it.absolutePath != partsDir?.absolutePath }
+            .forEach { dir -> runCatching {
+                val out = File(store.recordingsDir, "live_" + dir.name.removePrefix("parts_") + ".mp4")
+                val last = dir.listFiles().orEmpty().maxOfOrNull { it.lastModified() } ?: 0L
+                if (joinParts(dir, out)) { if (last > 0) out.setLastModified(last) }
+                else if (dir.listFiles().orEmpty().none { it.length() > 10_000 }) dir.deleteRecursively()
+            } }
         val known = store.recordings().map { it.path }.toHashSet()
         val cur = currentFile?.absolutePath
         val found = store.recordingsDir.listFiles { f -> f.isFile && f.name.startsWith("live_") && f.name.endsWith(".mp4") }.orEmpty()

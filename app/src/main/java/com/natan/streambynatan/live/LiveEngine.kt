@@ -250,6 +250,7 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
         g.tts.whisper("Menyambung ke semua platform. Kamu mulai live.")
         startIntro(s)
         brain.goLive()
+        com.natan.streambynatan.core.ExitReasons.markLive(context, true)
         syncSpeechSource()
         main.postDelayed(assistantTick, 5000)
         return true
@@ -263,17 +264,33 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
         }, 2500)
     }
 
+    private val recordListener = RecordController.Listener { status ->
+        if (status == RecordController.Status.RECORDING) g.recordings.onRecordStarted()
+        LiveBus.stats { it.copy(recording = status == RecordController.Status.RECORDING || status == RecordController.Status.STARTED || status == RecordController.Status.RESUMED) }
+    }
+
+    /**
+     * Rekaman disimpan per bagian (setiap beberapa menit file ditutup rapi dan bagian baru dimulai).
+     * Kalau HP mematikan aplikasi di tengah live, rekaman sampai bagian terakhir yang selesai tetap aman.
+     * Hanya dilakukan saat siaran sedang terkirim (pustaka siaran butuh encoder tetap jalan).
+     */
+    private val rotateRecord: Runnable = Runnable {
+        if (stopping) return@Runnable
+        if (stream.isRecording && stream.isStreaming) runCatching {
+            stream.stopRecord()
+            stream.startRecord(g.recordings.nextPart().absolutePath, null, recordListener)
+        }.onFailure { LiveBus.feed("Rekaman bagian baru gagal: ${it.message?.take(80)}") }
+        main.postDelayed(rotateRecord, RECORD_PART_MS)
+    }
+
     /** Mulai rekaman dan siaran ke semua platform yang dinyalakan. */
     private fun beginBroadcast(s: AppSettings, withRecord: Boolean = true) {
         // Rekam ke HP (selalu untuk mode latihan, supaya bisa didengar ulang)
         if (withRecord && (s.video.recordWhileLive || practice) && !stream.isRecording) {
             val f = g.recordings.newFile()
-            runCatching {
-                stream.startRecord(f.absolutePath, null, RecordController.Listener { status ->
-                    if (status == RecordController.Status.RECORDING) g.recordings.onRecordStarted()
-                    LiveBus.stats { it.copy(recording = status == RecordController.Status.RECORDING || status == RecordController.Status.STARTED || status == RecordController.Status.RESUMED) }
-                })
-            }.onFailure { LiveBus.feed("Rekaman gagal dimulai: ${it.message}") }
+            runCatching { stream.startRecord(f.absolutePath, null, recordListener) }
+                .onFailure { LiveBus.feed("Rekaman gagal dimulai: ${it.message}") }
+            main.removeCallbacks(rotateRecord); main.postDelayed(rotateRecord, RECORD_PART_MS)
         }
         if (!practice) {
             s.extraTargets().filter { it.enabled }.forEach { p ->
@@ -467,6 +484,8 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
 
     private fun stopNow(onStopped: () -> Unit) {
         main.removeCallbacks(assistantTick)
+        main.removeCallbacks(rotateRecord)
+        com.natan.streambynatan.core.ExitReasons.markLive(context, false)
         brain.stop()
         bgReplacer?.stop()
         val wasOnAir = !standby && !practice
@@ -1155,5 +1174,7 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
     fun overlayBackgroundColor(): Int = Color.TRANSPARENT
 }
 
+/** Panjang satu bagian rekaman. Kalau aplikasi dimatikan HP, paling banyak bagian terakhir ini yang hilang. */
+private const val RECORD_PART_MS = 3 * 60_000L
 private const val HOST = "host"
 private const val SPLIT = "split"

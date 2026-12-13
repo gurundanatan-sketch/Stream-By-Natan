@@ -152,10 +152,12 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         if (Graph.settings.current.features.keepScreenOn) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         // rekaman live yang tidak tercatat (aplikasi tertutup saat live diakhiri) dipulihkan
         if (LiveService.engine == null) Thread {
+            val why = com.natan.streambynatan.core.ExitReasons.check(applicationContext)
             val n = Graph.recordings.recoverOrphans()
             val broken = Graph.recordings.brokenFiles
-            if (n > 0 || broken > 0) runOnUiThread {
-                message.value = (if (n > 0) "$n rekaman live dipulihkan. Lihat di tab Rekaman. " else "") +
+            if (n > 0 || broken > 0 || why != null) runOnUiThread {
+                message.value = (why?.let { "$it " } ?: "") +
+                    (if (n > 0) "$n rekaman live dipulihkan. Lihat di tab Rekaman. " else "") +
                     (if (broken > 0) "$broken rekaman tidak bisa dibuka karena aplikasi tertutup mendadak saat merekam." else "")
             }
         }.start()

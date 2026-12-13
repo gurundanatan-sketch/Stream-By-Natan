@@ -29,6 +29,14 @@ object FFmpeg {
         return ok && dst.length() > 1000
     }
 
+    /** Gabungkan beberapa bagian rekaman (kodek sama) tanpa encode ulang. */
+    fun concat(parts: List<File>, dst: File, listFile: File): Boolean {
+        listFile.writeText(parts.joinToString("\n") { "file '" + it.absolutePath.replace("'", "'\\''") + "'" })
+        val ok = run(arrayOf("-y", "-f", "concat", "-safe", "0", "-i", listFile.absolutePath,
+            "-c", "copy", "-map", "0", "-movflags", "+faststart", dst.absolutePath))
+        return ok && dst.length() > 10_000
+    }
+
     /** Ambil suara dari file audio/video (bisa dipotong), simpan sebagai WAV di cache aplikasi. */
     fun extractAudio(context: Context, uri: Uri, startMs: Long, endMs: Long, out: File): Boolean {
         val input = runCatching { FFmpegKitConfig.getSafParameterForRead(context, uri) }.getOrNull() ?: return false
