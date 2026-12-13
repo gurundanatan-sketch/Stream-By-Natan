@@ -762,6 +762,9 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
     fun takeUnusedProjection(): MediaProjection? =
         projection?.takeIf { !projectionDisplayUsed }?.also { projectionDisplayUsed = true }
 
+    /** Kamera latar dihentikan sementara selama berbagi layar. */
+    private var bgPausedForShare = false
+
     /** Mulai berbagi layar di tengah live. Live tetap jalan, hanya gambarnya yang pindah ke layar HP. */
     fun startScreenShare(proj: MediaProjection): Boolean {
         if (mode == LiveMode.SCREEN) return true
@@ -773,6 +776,8 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
                 if (proj !== projection) shareProjection = proj
                 camera2 = null
                 mode = LiveMode.SCREEN
+                // kamera + pemisah latar (AI) tidak terlihat saat berbagi layar: dihentikan supaya HP tidak panas dan memori lega
+                bgReplacer?.let { r -> runCatching { r.stop() }; bgPausedForShare = true }
                 attachShareAudio(proj)
                 LiveBus.stats { it.copy(screenSharing = true) }
                 LiveBus.feed("Berbagi layar dimulai.")
@@ -825,6 +830,7 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
         val prevMode = if (prev != null) modeBeforeShare else LiveMode.CAMERA
         sourceBeforeShare = null
         mode = prevMode
+        if (bgPausedForShare) { bgPausedForShare = false; bgReplacer?.let { r -> runCatching { r.start(owner, settings.background) } } }
         when {
             prev is CanvasVideoSource -> change(prev)
             prevMode == LiveMode.USB -> change(CameraUvcSource())
