@@ -132,6 +132,7 @@ private fun KeysPage(activity: MainActivity, s: AppSettings, up: Up) {
         Field("Stream key YouTube (tetap sama setiap live)", ytKey, secret = true) { ytKey = it }
         val connected by activity.youtubeConnected
         GhostButton(if (connected) "YouTube terhubung" else "Hubungkan YouTube (login Google)", icon = Icons.Filled.Link) { activity.connectYouTube() }
+        if (connected) GhostButton("Putuskan YouTube", icon = Icons.Filled.LinkOff) { activity.disconnectYouTube() }
     }
     GlassCard {
         SectionTitle("TikTok")

@@ -448,6 +448,15 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         }
     }
 
+    /** Pengaturan → Stream key & server → Putuskan YouTube. */
+    fun disconnectYouTube() {
+        lifecycleScope.launch {
+            runCatching { YouTubeAuth.disconnect(this@MainActivity) }
+            youtubeConnected.value = false
+            message.value = "YouTube diputuskan. Tekan Hubungkan YouTube untuk menghubungkan lagi."
+        }
+    }
+
     fun connectYouTube(then: (() -> Unit)? = null) {
         if (Graph.settings.current.ytMainAccount.isBlank()) { pickMainAccount(then); return }
         lifecycleScope.launch {

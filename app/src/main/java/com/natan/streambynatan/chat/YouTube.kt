@@ -57,6 +57,20 @@ object YouTubeAuth {
         Identity.getAuthorizationClient(context).getAuthorizationResultFromIntent(data).accessToken
     }.getOrNull()
 
+    /**
+     * Memutuskan YouTube: izin dicabut di server Google dan kunci masuk yang tersimpan di HP dihapus,
+     * jadi saat Hubungkan YouTube lagi, layar izin Google muncul kembali.
+     */
+    suspend fun disconnect(context: Context, account: String? = null): Unit = withContext(Dispatchers.IO) {
+        val token = silentToken(context, account) ?: return@withContext
+        runCatching {
+            com.natan.streambynatan.core.Graph.http.newCall(Request.Builder().url("https://oauth2.googleapis.com/revoke")
+                .post(okhttp3.FormBody.Builder().add("token", token).build()).build()).execute().close()
+        }
+        runCatching { com.google.android.gms.auth.GoogleAuthUtil.clearToken(context, token) }
+        Unit
+    }
+
     /** Diam-diam (tanpa layar). Null kalau belum pernah diizinkan. */
     suspend fun silentToken(context: Context, account: String? = null): String? = runCatching {
         val r = Identity.getAuthorizationClient(context).authorize(request(account)).await()
