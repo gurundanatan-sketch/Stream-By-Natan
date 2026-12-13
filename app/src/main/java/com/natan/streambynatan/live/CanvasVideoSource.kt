@@ -51,6 +51,8 @@ class CanvasVideoSource(private val placeholder: Bitmap? = null) : VideoSource()
                 // gambar yang sama tidak perlu digambar ulang terus; cukup disegarkan tiap 200 ms supaya video tetap mengalir
                 if (b !== lastDrawn || start - lastDrawAt >= 200) runCatching {
                     val s = surface ?: return@runCatching
+                    // permukaan sudah dilepas pustaka siaran: jangan digambar (menggambar ke sana membuat aplikasi tertutup)
+                    if (surfaceTexture?.isReleased != false || !s.isValid) return@runCatching
                     val c: Canvas = if (hardware) runCatching { s.lockHardwareCanvas() }.getOrElse { hardware = false; s.lockCanvas(null) } else s.lockCanvas(null)
                     try { drawFrame(c, b) } finally { s.unlockCanvasAndPost(c) }
                     lastDrawn = b; lastDrawAt = start
@@ -77,7 +79,8 @@ class CanvasVideoSource(private val placeholder: Bitmap? = null) : VideoSource()
 
     override fun stop() {
         running = false
-        thread?.join(500)
+        // tunggu gambar terakhir selesai sebelum permukaannya dilepas
+        thread?.join(2000)
         thread = null
         surface?.release()
         surface = null
