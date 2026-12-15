@@ -13,7 +13,7 @@
 <main class="doc">
   <a class="brand" href="/"><img src="/img/logo-192.png" alt=""><span>Natara Studio Live</span></a>
   <h1>Kebijakan Privasi</h1>
-  <p class="lang">Berlaku sejak 30 November 2026 · <a href="/en/privacy/">English version</a></p>
+  <p class="lang">Berlaku sejak 30 November 2026 · Terakhir diperbarui 15 Desember 2026 · <a href="/en/privacy/">English version</a></p>
   <p>Kebijakan ini menjelaskan data apa yang dikumpulkan, dipakai, disimpan, dan dibagikan oleh aplikasi Android <b>Natara Studio Live</b> (sebelumnya bernama Stream By Natan) dan situs <b>natara-studio.my.id</b> (sebelumnya natara-studio.web.app dan stream-by-natan-29448.web.app). Aplikasi ini dikembangkan oleh <b>Natanel Liaha</b>, Manado, Indonesia (selanjutnya "kami"). Dengan memakai aplikasi, kamu menyetujui kebijakan ini.</p>
 
   <h2>1. Ringkasan</h2>
@@ -21,7 +21,7 @@
     <li>Stream key dan rekaman live disimpan <b>hanya di HP-mu</b>.</li>
     <li>Kami <b>tidak menjual</b> data, <b>tidak menampilkan iklan</b>, dan <b>tidak memakai data untuk melatih AI</b>.</li>
     <li>Data akun YouTube hanya dipakai untuk fitur yang kamu minta (membuat siaran, membaca dan membalas komentar), sesuai Kebijakan Data Pengguna Layanan API Google.</li>
-    <li>Kamu bisa menghapus akun dan datanya kapan saja.</li>
+    <li>Kamu bisa menghapus akun dan datanya kapan saja. Berapa lama tiap jenis data pengguna Google disimpan dan cara menghapusnya dijelaskan di <a href="#retensi">bagian 8</a>.</li>
   </ul>
 
   <h2>2. Data yang disimpan di HP-mu</h2>
@@ -65,7 +65,7 @@
     <li>Komentar live diproses di HP selama live dan tidak dikirim ke server kami. Nama penonton YouTube untuk fitur penonton setia dihapus kalau tidak diperbarui selama 30 hari.</li>
     <li>Data YouTube <b>tidak dibagikan, dijual, atau dipindahkan</b> ke pihak lain, tidak dipakai untuk iklan, dan tidak dipakai untuk melatih AI.</li>
     <li>Kamu bisa mencabut akses aplikasi kapan saja di <a href="https://myaccount.google.com/permissions">halaman izin akun Google</a> (Keamanan &gt; Aplikasi pihak ketiga). Setelah dicabut, aplikasi tidak bisa lagi mengakses data YouTube-mu.</li>
-    <li>Untuk menghapus semua data terkait YouTube yang disimpan di HP, hapus data aplikasi atau copot aplikasinya. Untuk data di server, lihat bagian Menghapus data.</li>
+    <li>Untuk menghapus semua data terkait YouTube yang disimpan di HP, hapus data aplikasi atau copot aplikasinya. Untuk data di server dan lama penyimpanannya, lihat <a href="#retensi">Menyimpan dan menghapus data</a>.</li>
   </ul>
   <p><b>Pernyataan Penggunaan Terbatas:</b> Penggunaan dan pemindahan informasi yang diterima dari Google API oleh Natara Studio Live ke aplikasi lain mematuhi <a href="https://developers.google.com/terms/api-services-user-data-policy">Kebijakan Data Pengguna Layanan API Google</a>, termasuk persyaratan Penggunaan Terbatas (Limited Use).</p>
 
@@ -95,11 +95,27 @@
   <h2>7. Keamanan</h2>
   <p>Stream key disimpan terenkripsi. Sambungan ke server memakai HTTPS. Akses database dibatasi aturan keamanan, sehingga data pribadimu hanya bisa dibaca oleh akunmu sendiri. Tidak ada sistem yang 100% aman, tapi kami menjaga data dengan cara yang wajar.</p>
 
-  <h2>8. Menyimpan dan menghapus data</h2>
+  <h2 id="retensi">8. Menyimpan dan menghapus data</h2>
+  <h3 id="data-pengguna-google">Lama penyimpanan data pengguna Google</h3>
+  <p>"Data pengguna Google" adalah data yang diterima aplikasi dari akun Google-mu: data login Google dan data yang diterima lewat Layanan API YouTube. Data ini hanya disimpan selama dibutuhkan untuk fitur yang kamu pakai:</p>
   <ul>
-    <li>Data server disimpan selama akunmu aktif.</li>
-    <li>Hapus akun dari aplikasi: <b>Akun &gt; Hapus akun</b>. Akun, profil, username, foto, daftar ikuti, moderator, cadangan pengaturan, ringkasan live, dan daftar penonton setia di server dihapus permanen.</li>
-    <li>Tidak bisa membuka aplikasi? Kirim email ke <a href="mailto:gurundanatan@gmail.com">gurundanatan@gmail.com</a> dari alamat email akunmu dengan judul "Hapus akun". Diproses paling lambat 30 hari. Lihat juga <a href="/hapus-akun/">halaman hapus akun</a>.</li>
+    <li><b>Data login Google</b> (alamat email, nama, dan ID akun, kalau kamu masuk dengan Google): disimpan di server kami (Google Firebase) selama akun Natara Studio Live-mu ada, dan dihapus saat kamu menghapus akun.</li>
+    <li><b>Token akses YouTube</b>: diminta dari layanan Google Play di HP-mu hanya saat aplikasi perlu memanggil API YouTube, dipakai untuk panggilan itu, dan tidak pernah disimpan di penyimpanan aplikasi maupun di server kami. Layanan Google Play bisa menyimpan token sampai kedaluwarsa (biasanya sekitar satu jam). Memutuskan YouTube di aplikasi mencabut akses di Google dan langsung menghapus token dari HP-mu.</li>
+    <li><b>Nama kanal, ID kanal dan link kanal, ID video siaran, serta pengaturan siaran yang kamu isi</b> (judul, deskripsi, tag, dan sejenisnya): disimpan hanya di HP-mu, sampai kamu mengubahnya, menghapus data aplikasi, atau mencopot aplikasi. Kalau kamu menekan "Cadangkan pengaturan ke Firebase", salinan pengaturan ini disimpan di server kami sampai kamu membuat cadangan baru atau menghapus akun.</li>
+    <li><b>Komentar live YouTube</b>: diproses di memori HP selama live untuk ditampilkan dan dibacakan. Komentar tidak disimpan setelah live selesai dan tidak pernah dikirim ke server kami.</li>
+    <li><b>Nama penonton YouTube untuk fitur penonton setia</b> (nama tampilan, jumlah kunjungan, dan tanggal kunjungan terakhir): disimpan di HP-mu dan di akunmu di server kami, lalu dihapus otomatis dari keduanya kalau tidak diperbarui selama 30 hari.</li>
+    <li><b>Statistik live</b> (total tiap live: penonton terbanyak, like, komentar, dan subscriber baru): disimpan di ringkasan live di HP-mu dan di server kami sampai kamu menghapus akun. Nama pendukung teratas sebuah live hanya disimpan di ringkasan di HP-mu.</li>
+  </ul>
+  <h3 id="hapus-data-google">Cara menghapus data pengguna Google</h3>
+  <ul>
+    <li><b>Hentikan akses:</b> di aplikasi, buka Pengaturan &gt; Stream key &amp; server lalu tekan "Putuskan YouTube", atau hapus Natara Studio Live di <a href="https://myaccount.google.com/permissions">halaman izin akun Google</a>. Setelah itu aplikasi tidak bisa lagi membaca atau mengubah data YouTube-mu.</li>
+    <li><b>Hapus data di HP:</b> hapus data aplikasi atau copot aplikasinya. Langsung berlaku saat itu juga.</li>
+    <li><b>Hapus data di server kami:</b> di aplikasi, buka <b>Akun &gt; Hapus akun</b>. Akun, data login Google, profil, username, foto, daftar ikuti, moderator, cadangan pengaturan, ringkasan live, dan daftar penonton setia di server kami langsung dihapus permanen.</li>
+    <li>Tidak bisa membuka aplikasi? Kirim email ke <a href="mailto:gurundanatan@gmail.com">gurundanatan@gmail.com</a> dari alamat email akunmu dengan judul "Hapus akun". Kami menghapus datanya paling lambat 30 hari. Lihat juga <a href="/hapus-akun/">halaman hapus akun</a>.</li>
+  </ul>
+  <h3>Data lainnya</h3>
+  <ul>
+    <li>Data lain di server disimpan selama akunmu aktif dan ikut terhapus bersama akunmu seperti dijelaskan di atas.</li>
     <li>Data di HP terhapus saat kamu menghapus data aplikasi atau mencopotnya.</li>
   </ul>
 
