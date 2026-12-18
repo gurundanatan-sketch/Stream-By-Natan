@@ -92,6 +92,10 @@ fun AppRoot(activity: MainActivity) {
         return
     }
 
+    // Pindah tab atas permintaan halaman lain (mis. tombol "Buka tab Kunci API")
+    val wantTab by activity.requestTab
+    LaunchedEffect(wantTab) { wantTab?.let { tab = it; settingsPage = null; activity.requestTab.value = null } }
+
     // Pintasan ikon aplikasi: Panduan / Pengaturan
     val shortcut by activity.shortcutPage
     LaunchedEffect(shortcut) {
@@ -177,18 +181,20 @@ fun AppRoot(activity: MainActivity) {
     // Kunci Gemini / Groq terdeteksi di papan klip
     activity.aiClipboardKey.value?.let { (kind, key) ->
         val scope2 = androidx.compose.runtime.rememberCoroutineScope()
-        val label = if (kind == "groq") "Groq (cadangan)" else "Gemini"
+        val label = when (kind) { "groq" -> "Groq (cadangan)"; "euler" -> "Euler Stream (komentar TikTok)"; else -> "Gemini" }
         AlertDialog(
             onDismissRequest = { activity.aiClipboardKey.value = null },
             title = { Text("Kunci $label terdeteksi") },
             text = { Text("Ada kunci $label yang baru disalin. Simpan sebagai kunci $label di HP ini lalu uji?") },
             confirmButton = { TextButton(onClick = {
                 activity.aiClipboardKey.value = null
-                Graph.secure.put(if (kind == "groq") SecureStore.GROQ_API_KEY else SecureStore.GEMINI_API_KEY, key)
+                Graph.secure.put(when (kind) { "groq" -> SecureStore.GROQ_API_KEY; "euler" -> SecureStore.EULER_API_KEY; else -> SecureStore.GEMINI_API_KEY }, key)
+                if (kind == "euler") { activity.expectEulerUntil = 0L; Graph.secure.put("euler_from_creator", "") }
                 activity.keySaved.value++
                 activity.message.value = "Kunci $label disimpan. Menguji…"
                 scope2.launch {
-                    activity.message.value = runCatching {
+                    activity.message.value = if (kind == "euler") com.natan.streambynatan.features.EulerKey.message(com.natan.streambynatan.features.EulerKey.test(key))
+                    else runCatching {
                         if (kind == "groq") com.natan.streambynatan.features.Groq.test() else com.natan.streambynatan.features.Gemini.test()
                         "Kunci $label berhasil dan siap dipakai."
                     }.getOrElse { if (kind == "groq") "Kunci Groq tersimpan, tapi uji gagal. Periksa kuncinya." else com.natan.streambynatan.features.Gemini.friendly(it) }

@@ -69,6 +69,23 @@
   </ul>
   <p><b>Pernyataan Penggunaan Terbatas:</b> Penggunaan dan pemindahan informasi yang diterima dari Google API oleh Natara Studio Live ke aplikasi lain mematuhi <a href="https://developers.google.com/terms/api-services-user-data-policy">Kebijakan Data Pengguna Layanan API Google</a>, termasuk persyaratan Penggunaan Terbatas (Limited Use).</p>
 
+  <h2 id="google-cloud">4b. Data Google Cloud (pembuat kunci Gemini otomatis)</h2>
+  <p>Fitur ini opsional. Hanya dipakai saat kamu membuka tab <b>Kunci API</b> dan menekan "Hubungkan akun Google" untuk membuat kunci Gemini secara otomatis. Fitur ini terpisah dari sambungan YouTube.</p>
+  <p>Satu izin: <b>Melihat, mengedit, mengonfigurasi, dan menghapus data Google Cloud milikmu</b> (<code>https://www.googleapis.com/auth/cloud-platform</code>). Aplikasi memakainya hanya untuk:</p>
+  <ul>
+    <li><b>Membaca daftar proyek Google Cloud aktif</b> milikmu (nama, ID, dan nomor proyek), supaya kamu bisa memilih proyek yang kamu buat di situs Google Cloud.</li>
+    <li><b>Menyalakan Gemini API</b> (<code>generativelanguage.googleapis.com</code>) dan API Keys API di proyek yang kamu pilih.</li>
+    <li><b>Membuat satu kunci API</b> bernama "Natara Studio Live (Gemini)" di proyek itu, yang dibatasi hanya untuk Gemini API.</li>
+  </ul>
+  <p>Aplikasi tidak membuat, mengubah, atau menghapus sumber daya Google Cloud lain, tidak membaca atau mengubah penagihan, dan tidak mengakses data lain di akun Google Cloud-mu.</p>
+  <ul>
+    <li>Daftar proyek hanya disimpan di memori HP selama layar terbuka; tidak pernah disimpan atau dikirim ke server kami.</li>
+    <li>Kunci API yang dibuat disimpan terenkripsi hanya di HP-mu. Tidak pernah dikirim ke server kami, Firestore, atau cadangan. Hapus kapan saja di tab Kunci API, atau hapus kuncinya di konsol Google Cloud.</li>
+    <li>Token akses Google untuk izin ini dikelola layanan Google Play di HP-mu, hanya dipakai untuk panggilan di atas, dan tidak pernah disimpan aplikasi atau dikirim ke server kami.</li>
+    <li>Data Google Cloud <b>tidak dibagikan, dijual, atau dipindahkan</b> ke siapa pun, tidak dipakai untuk iklan, dan tidak dipakai untuk melatih model AI. Pernyataan Penggunaan Terbatas di bagian 4 juga berlaku untuk data ini.</li>
+    <li>Cabut akses kapan saja di <a href="https://myaccount.google.com/permissions">halaman izin Akun Google</a>.</li>
+  </ul>
+
   <h2>5. Kamera, mikrofon, layar, dan media</h2>
   <ul>
     <li><b>Kamera dan mikrofon</b> hanya aktif saat kamu memulai live, latihan, atau menjadi tamu.</li>
@@ -89,6 +106,8 @@
     <li><b>Saweria</b> (kalau kamu menghubungkannya): link overlay disimpan di HP-mu.</li>
     <li><b>Google Gemini API</b> (opsional, memakai kunci API milikmu sendiri yang disimpan terenkripsi hanya di HP-mu): perintah dan pertanyaan untuk asisten Hallo Natara, daftar tulisan di layar saat kamu memberi perintah layar, gambaran dan foto yang kamu pilih untuk thumbnail, topik untuk judul dan deskripsi, serta kalimat pemicu saran B-roll dikirim langsung dari HP-mu ke Google untuk diproses. Pemakaiannya tunduk pada <a href="https://ai.google.dev/gemini-api/terms">Ketentuan Gemini API</a> dan <a href="https://policies.google.com/privacy">Kebijakan Privasi Google</a>.</li>
     <li><b>Cloudflare Workers AI</b> (pembuat latar thumbnail milik Natara): hanya teks gambaran latar dan tanda login Natara-mu yang dikirim, untuk membuat gambar latar dan menghitung jatah harian. Foto dirimu tidak dikirim; orang di foto dipotong di HP.</li>
+    <li><b>Groq API</b> (opsional, cadangan Gemini, memakai kunci API milikmu sendiri yang disimpan terenkripsi hanya di HP-mu): saat Gemini tidak tersedia atau kuotanya habis, permintaan teks yang sama dikirim langsung dari HP-mu ke Groq – <a href="https://groq.com/privacy-policy/">privasi Groq</a>.</li>
+    <li><b>Euler Stream</b> (opsional, memakai kunci API milikmu sendiri yang disimpan terenkripsi hanya di HP-mu): username TikTok-mu dikirim ke Euler Stream untuk menerima komentar dan kejadian dari live TikTok milikmu – <a href="https://www.eulerstream.com/privacy">privasi Euler Stream</a>.</li>
     <li><b>GitHub</b>: tempat file pembaruan aplikasi diunduh.</li>
   </ul>
 

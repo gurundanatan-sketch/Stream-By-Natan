@@ -14,10 +14,9 @@ import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
 /**
- * Komentar TikTok lewat Euler Stream untuk:
- * - pembuat aplikasi (kunci langsung), dan
- * - pengguna tunanetra / pembaca layar, lewat server Natara (kunci tetap di server, tidak pernah ke HP).
- * Pengguna lain memakai pembaca halaman live TikTok ([TikTokClient]).
+ * Komentar TikTok lewat Euler Stream dengan kunci milik pengguna sendiri (dibuat gratis di tab Kunci API).
+ * Kunci pembuat aplikasi (di Firestore) hanya dipakai akun pembuat.
+ * Tanpa kunci: pembaca halaman live TikTok ([TikTokClient]).
  * Komentar & kejadian TikTok LIVE lewat Euler Stream (WebSocket, JSON).
  * Isi: komentar, gift (jumlah koin & streak), like, follow, share, join, jumlah penonton.
  */
@@ -28,56 +27,16 @@ class EulerClient(private val http: OkHttpClient) {
     private var apiKey = ""
     private var retries = 0
 
-    /** Mode server: kunci Euler milik pembuat ada di server Natara, HP hanya menerima isinya. */
-    @Volatile private var proxy = false
-    private var proxyBases: List<String> = emptyList()
-    private var baseIndex = 0
-    /** Dipanggil kalau jalur server tidak bisa dipakai (belum disiapkan, ditolak, jatah habis). */
-    private var onUnavailable: ((String) -> Unit)? = null
-    /** Dipanggil berkala selama mode server; false = syarat (pembaca layar) tidak terpenuhi lagi. */
-    private var stillAllowed: (() -> Boolean)? = null
-    private var gateThread: Thread? = null
-
     fun connect(uniqueId: String, key: String) {
         if (uniqueId.isBlank() || key.isBlank()) {
             LiveBus.stats { it.copy(tiktokChat = "Isi username TikTok & API key Euler di pengaturan") }
             return
         }
-        proxy = false
         username = uniqueId.removePrefix("@"); apiKey = key; wanted = true; retries = 0
         open()
     }
 
-    /**
-     * Komentar TikTok lewat Euler Stream milik pembuat, diteruskan server Natara.
-     * KHUSUS pengguna pembaca layar: [allowed] diperiksa setiap 30 detik; kalau pembaca layar dimatikan,
-     * sambungan diputus dan [fallback] dipanggil (kembali ke pembaca halaman live TikTok).
-     */
-    fun connectViaServer(uniqueId: String, bases: List<String>, allowed: () -> Boolean, fallback: (String) -> Unit) {
-        if (uniqueId.isBlank()) { LiveBus.stats { it.copy(tiktokChat = "Isi username TikTok di pengaturan") }; return }
-        proxy = true; proxyBases = bases; baseIndex = 0
-        onUnavailable = fallback; stillAllowed = allowed
-        username = uniqueId.removePrefix("@"); apiKey = ""; wanted = true; retries = 0
-        gateThread?.interrupt()
-        gateThread = Thread {
-            try {
-                while (wanted && proxy) {
-                    Thread.sleep(30_000)
-                    if (wanted && proxy && stillAllowed?.invoke() == false) { giveUp("Pembaca layar tidak aktif lagi"); break }
-                }
-            } catch (_: InterruptedException) { }
-        }.apply { isDaemon = true; start() }
-        open()
-    }
-
-    private fun giveUp(why: String) {
-        val cb = onUnavailable
-        disconnect()
-        cb?.invoke(why)
-    }
-
     private fun open() {
-        if (proxy) { openProxy(); return }
         val url = "https://ws.eulerstream.com".toHttpUrl().newBuilder()
             .addQueryParameter("uniqueId", username)
             .addQueryParameter("apiKey", apiKey)
@@ -85,49 +44,15 @@ class EulerClient(private val http: OkHttpClient) {
             .build().toString().replaceFirst("https://", "wss://")
         LiveBus.stats { it.copy(tiktokChat = "Menyambung…") }
         ws = http.newBuilder().pingInterval(20, TimeUnit.SECONDS).build()
-            .newWebSocket(Request.Builder().url(url).build(), listener())
-    }
-
-    private fun openProxy() {
-        Thread {
-            val token = runCatching {
-                val u = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser ?: return@runCatching null
-                com.google.android.gms.tasks.Tasks.await(u.getIdToken(false), 20, TimeUnit.SECONDS).token
-            }.getOrNull()
-            if (!wanted) return@Thread
-            if (token.isNullOrBlank()) { giveUp("Belum masuk akun Natara"); return@Thread }
-            val base = proxyBases.getOrNull(baseIndex % maxOf(1, proxyBases.size)) ?: run { giveUp("Server tidak tersedia"); return@Thread }
-            val url = (base.trimEnd('/') + "/v1/tiktok-chat").toHttpUrl().newBuilder()
-                .addQueryParameter("uniqueId", username).build().toString().replaceFirst("https://", "wss://")
-            LiveBus.stats { it.copy(tiktokChat = "Menyambung (khusus pembaca layar)…") }
-            ws = http.newBuilder().pingInterval(20, TimeUnit.SECONDS).build().newWebSocket(
-                Request.Builder().url(url).header("Authorization", "Bearer $token").header("X-Natara-Access", "screen-reader").build(),
-                listener())
-        }.start()
-    }
-
-    private fun listener() = object : WebSocketListener() {
-        override fun onOpen(webSocket: WebSocket, response: Response) {
-            retries = 0
-            LiveBus.stats { it.copy(tiktokChat = if (proxy) "Tersambung (Euler, khusus pembaca layar)" else "Tersambung") }
-        }
-        override fun onMessage(webSocket: WebSocket, text: String) { runCatching { parse(text) } }
-        override fun onClosed(webSocket: WebSocket, code: Int, reason: String) { closed(code, reason) }
-        override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-            val http = response?.code ?: -1
-            if (proxy && http in setOf(401, 403, 429, 503)) {
-                giveUp(when (http) {
-                    401 -> "Login Natara perlu diperbarui"
-                    403 -> "Khusus pengguna pembaca layar"
-                    429 -> "Jatah sambungan hari ini habis"
-                    else -> "Belum disiapkan pembuat aplikasi"
-                })
-                return
-            }
-            // alamat server lain dicoba bergantian (sebagian operator memblokir workers.dev)
-            if (proxy) baseIndex++
-            closed(-1, t.message ?: "gagal")
-        }
+            .newWebSocket(Request.Builder().url(url).build(), object : WebSocketListener() {
+                override fun onOpen(webSocket: WebSocket, response: Response) {
+                    retries = 0
+                    LiveBus.stats { it.copy(tiktokChat = "Tersambung") }
+                }
+                override fun onMessage(webSocket: WebSocket, text: String) { runCatching { parse(text) } }
+                override fun onClosed(webSocket: WebSocket, code: Int, reason: String) { closed(code, reason) }
+                override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) { closed(-1, t.message ?: "gagal") }
+            })
     }
 
     private fun closed(code: Int, reason: String) {
@@ -141,13 +66,11 @@ class EulerClient(private val http: OkHttpClient) {
         if (wanted && code != 4401 && retries < 30) {
             retries++
             Thread { Thread.sleep(minOf(30_000L, 3_000L * retries)); if (wanted) open() }.start()
-        } else if (wanted && proxy) giveUp(msg)
+        }
     }
 
     fun disconnect() {
         wanted = false
-        gateThread?.interrupt(); gateThread = null
-        onUnavailable = null; stillAllowed = null
         ws?.close(1000, "selesai")
         ws = null
         LiveBus.stats { it.copy(tiktokChat = "Mati") }

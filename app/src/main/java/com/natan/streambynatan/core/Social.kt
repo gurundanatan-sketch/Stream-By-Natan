@@ -1,7 +1,5 @@
 package com.natan.streambynatan.core
 
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.RequestBody.Companion.toRequestBody
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
@@ -104,6 +102,10 @@ class Social(private val context: Context) {
         rememberAccount(email, user.providerData.any { it.providerId == "google.com" })
         val creator = email in CREATOR_EMAILS
         _isCreator.value = creator
+        // kunci Euler milik pembuat tidak boleh terbawa ke akun lain di HP yang sama
+        if (!creator && Graph.secure.get("euler_from_creator") == "1") {
+            Graph.secure.put(SecureStore.EULER_API_KEY, ""); Graph.secure.put("euler_from_creator", "")
+        }
         loadProfile()
         if (creator) {
             fetchCreatorKeys()
@@ -126,7 +128,12 @@ class Social(private val context: Context) {
     fun fetchCreatorKeys() {
         val d = db ?: return
         d.collection("private").document("creatorKeys").get().addOnSuccessListener { doc ->
-            doc.getString("euler")?.takeIf { it.isNotBlank() }?.let { Graph.secure.put(SecureStore.EULER_API_KEY, it) }
+            doc.getString("euler")?.takeIf { it.isNotBlank() }?.let {
+                // kunci Euler milik pembuat: hanya untuk akun pembuat (ditandai supaya terhapus kalau akun lain masuk)
+                if (Graph.secure.get(SecureStore.EULER_API_KEY).isBlank() || Graph.secure.get("euler_from_creator") == "1") {
+                    Graph.secure.put(SecureStore.EULER_API_KEY, it); Graph.secure.put("euler_from_creator", "1")
+                }
+            }
             doc.getString("youtubeApi")?.takeIf { it.isNotBlank() }?.let { Graph.secure.put(SecureStore.YOUTUBE_API_KEY, it) }
         }
     }
@@ -138,36 +145,13 @@ class Social(private val context: Context) {
             "euler" to euler.trim(), "youtubeApi" to youtubeApi.trim(),
             "updatedBy" to (Graph.firebase.email ?: ""), "at" to System.currentTimeMillis(),
         ), SetOptions.merge()).await()
-        if (euler.isNotBlank()) Graph.secure.put(SecureStore.EULER_API_KEY, euler.trim())
+        if (euler.isNotBlank()) { Graph.secure.put(SecureStore.EULER_API_KEY, euler.trim()); Graph.secure.put("euler_from_creator", "1") }
         if (youtubeApi.isNotBlank()) Graph.secure.put(SecureStore.YOUTUBE_API_KEY, youtubeApi.trim())
-        if (euler.isNotBlank()) uploadEulerToServer(euler.trim())?.let { return@runCatching it }
         null
     }.getOrElse { it.message ?: "Gagal menyimpan. Pastikan email pembuat sudah terverifikasi." }
 
-    /**
-     * Kunci Euler juga disimpan di server Natara supaya pengguna tunanetra (pembaca layar) bisa memakai
-     * komentar TikTok lewat Euler tanpa kuncinya pernah sampai ke HP mereka.
-     */
-    private suspend fun uploadEulerToServer(key: String): String? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-        val user = FirebaseAuth.getInstance().currentUser ?: return@withContext "Masuk akun dulu."
-        val token = runCatching { user.getIdToken(true).await().token }.getOrNull() ?: return@withContext "Login perlu diperbarui."
-        val body = org.json.JSONObject().put("key", key).toString()
-            .toRequestBody("application/json".toMediaType())
-        for (base in listOf("https://api.natara-studio.my.id", "https://natara-thumbnail.natara-studio.workers.dev")) {
-            val ok = runCatching {
-                Graph.http.newCall(okhttp3.Request.Builder().url("$base/v1/admin/euler-key")
-                    .header("Authorization", "Bearer $token").post(body).build()).execute().use { it.code }
-            }.getOrDefault(-1)
-            when (ok) {
-                200 -> return@withContext null
-                403 -> return@withContext "Server menolak: email pembuat harus sudah terverifikasi."
-            }
-        }
-        "Kunci tersimpan di HP, tapi gagal dikirim ke server Natara. Coba simpan lagi nanti."
-    }
-
-    /** Pembuat memakai Euler Stream untuk TikTok kalau kuncinya ada. */
-    val useEuler: Boolean get() = _isCreator.value && Graph.secure.get(SecureStore.EULER_API_KEY).isNotBlank()
+    /** Euler Stream dipakai untuk TikTok kalau ada kunci di HP ini (kunci pengguna sendiri, atau kunci pembuat untuk akun pembuat). */
+    val useEuler: Boolean get() = Graph.secure.get(SecureStore.EULER_API_KEY).isNotBlank()
 
     // ------------------------------------------------------------------ profil
     private fun profiles() = db?.collection("profiles")

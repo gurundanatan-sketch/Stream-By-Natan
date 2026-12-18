@@ -44,6 +44,13 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     val aiClipboardKey = mutableStateOf<Pair<String, String>?>(null)
     /** Bertambah setiap ada kunci AI baru disimpan (halaman Kunci API ikut menyegarkan isinya). */
     val keySaved = mutableStateOf(0)
+    /** Permintaan pindah tab utama dari halaman lain (0 Live, 1 Studio AI, 2 Kunci API, 3 Asisten AI, 4 Pengaturan). */
+    val requestTab = mutableStateOf<Int?>(null)
+    /** Akun Google untuk pembuat kunci Gemini otomatis (terpisah dari akun YouTube). */
+    val cloudAccount = mutableStateOf("")
+    val cloudStatus = mutableStateOf("")
+    /** Setelah membuka situs Euler Stream, kunci yang disalin dikenali sebagai kunci Euler (bukan stream key). */
+    @Volatile var expectEulerUntil = 0L
     val updateAvailable = mutableStateOf<Updater.Release?>(null)
     val youtubeConnected = mutableStateOf(false)
     /** Halaman chat YouTube (cadangan tanpa kuota) sedang dibuka. */
@@ -150,6 +157,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         YouTubeAuth.mainAccount = Graph.settings.current.ytMainAccount
+        cloudAccount.value = Graph.secure.get("cloud_account")
         lifecycleScope.launch { Graph.settings.state.collect { YouTubeAuth.mainAccount = it.ytMainAccount } }
         com.natan.streambynatan.ui.theme.Neon.apply(Graph.settings.current.display)
         com.natan.streambynatan.features.I18n.apply(this, Graph.settings.current.language)
@@ -368,6 +376,47 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     val ytAddStatus = mutableStateOf("")
     private fun ytStatus(text: String) { ytAddStatus.value = text; message.value = text }
 
+    // ------------------------------------------------------------------ pembuat kunci Gemini otomatis
+    private val cloudAccountPicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val email = r.data?.getStringExtra(android.accounts.AccountManager.KEY_ACCOUNT_NAME)
+        if (r.resultCode == RESULT_OK && !email.isNullOrBlank()) authorizeCloud(email)
+        else cloudStatus.value = "Belum ada akun Google yang dipilih."
+    }
+
+    private val cloudAuthLauncher = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r ->
+        val token = com.natan.streambynatan.features.GeminiKeyMaker.fromIntent(this, r.data)
+        val email = pendingCloudAccount; pendingCloudAccount = null
+        if (token != null && email != null) cloudConnected(email)
+        else { cloudStatus.value = "Izin Google tidak diberikan."; message.value = cloudStatus.value }
+    }
+    private var pendingCloudAccount: String? = null
+
+    private fun cloudConnected(email: String) {
+        cloudAccount.value = email
+        Graph.secure.put("cloud_account", email)
+        cloudStatus.value = "Akun Google $email terhubung untuk membuat kunci Gemini."
+        message.value = cloudStatus.value
+    }
+
+    /** Langkah 1: pilih akun Google, lalu beri izin mengelola Google Cloud (hanya untuk membuat kunci Gemini). */
+    fun connectCloud() {
+        runCatching {
+            cloudAccountPicker.launch(com.google.android.gms.common.AccountPicker.newChooseAccountIntent(
+                com.google.android.gms.common.AccountPicker.AccountChooserOptions.Builder()
+                    .setAllowableAccountsTypes(listOf("com.google")).setAlwaysShowAccountPicker(true).build()))
+        }.onFailure { message.value = "Tidak bisa membuka pilihan akun: ${it.message}" }
+    }
+
+    private fun authorizeCloud(email: String) {
+        cloudStatus.value = "Meminta izin Google untuk $email…"
+        lifecycleScope.launch {
+            runCatching { com.natan.streambynatan.features.GeminiKeyMaker.authorize(this@MainActivity, email) }.onSuccess { (token, pi) ->
+                if (token != null) cloudConnected(email)
+                else if (pi != null) { pendingCloudAccount = email; cloudAuthLauncher.launch(IntentSenderRequest.Builder(pi.intentSender).build()) }
+            }.onFailure { cloudStatus.value = "Gagal meminta izin Google: ${it.message}"; message.value = cloudStatus.value }
+        }
+    }
+
     private val accountPicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         val email = r.data?.getStringExtra(android.accounts.AccountManager.KEY_ACCOUNT_NAME)
         if (r.resultCode == RESULT_OK && !email.isNullOrBlank() && email.equals(Graph.settings.current.ytMainAccount, ignoreCase = true))
@@ -500,6 +549,12 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 else -> null
             }
             if (kind != null) { askedClipboard = text; aiClipboardKey.value = kind to text; return }
+        }
+        // Kunci Euler Stream yang baru disalin setelah membuka situs Euler dari tab Kunci API
+        if (System.currentTimeMillis() < expectEulerUntil && text != askedClipboard && aiClipboardKey.value == null &&
+            text.length in 16..300 && !text.contains(' ') && !text.contains('\n') && !text.startsWith("http") &&
+            !text.startsWith("AIza") && !text.startsWith("gsk_") && text != Graph.secure.get(SecureStore.EULER_API_KEY)) {
+            askedClipboard = text; aiClipboardKey.value = "euler" to text; return
         }
         val groqKey = text.startsWith("gsk_")
         // Sekali dijawab (Ya atau Tidak), teks yang sama tidak ditanyakan lagi.

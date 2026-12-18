@@ -69,6 +69,23 @@
   </ul>
   <p><b>Limited Use disclosure:</b> Natara Studio Live's use and transfer to any other app of information received from Google APIs will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
 
+  <h2 id="google-cloud">4b. Google Cloud data (automatic Gemini API key maker)</h2>
+  <p>This feature is optional. It is used only when you open the <b>API Keys</b> tab and tap "Connect Google account" to create a Gemini API key automatically. It is separate from the YouTube connection.</p>
+  <p>One scope: <b>See, edit, configure, and delete your Google Cloud data</b> (<code>https://www.googleapis.com/auth/cloud-platform</code>). The app uses it only to:</p>
+  <ul>
+    <li><b>List your active Google Cloud projects</b> (project name, project ID and project number), so you can choose the project you created on the Google Cloud website.</li>
+    <li><b>Enable the Gemini API</b> (<code>generativelanguage.googleapis.com</code>) and the API Keys API in the project you choose.</li>
+    <li><b>Create one API key</b> named "Natara Studio Live (Gemini)" in that project, restricted to the Gemini API only.</li>
+  </ul>
+  <p>The app does not create, change, or delete any other Google Cloud resource, does not read or change billing, and does not access any other data in your Google Cloud account.</p>
+  <ul>
+    <li>The project list is kept only in your phone's memory while the screen is open; it is never stored or sent to our servers.</li>
+    <li>The API key that is created is stored encrypted only on your phone. It is never sent to our servers, Firestore or backups. Delete it any time in the API Keys tab, or delete the key itself in the Google Cloud console.</li>
+    <li>The Google access token for this scope is managed by Google Play services on your phone, used only for the calls above, and never saved by the app or sent to our servers.</li>
+    <li>Google Cloud data is <b>not shared, sold or transferred</b> to anyone, not used for advertising, and not used to train AI models. The Limited Use disclosure in section 4 also applies to this data.</li>
+    <li>Revoke access at any time on the <a href="https://myaccount.google.com/permissions">Google Account permissions page</a>.</li>
+  </ul>
+
   <h2>5. Camera, microphone, screen and media</h2>
   <ul>
     <li><b>Camera and microphone</b> are active only when you start a live, a practice session, or join as a guest.</li>
@@ -89,6 +106,8 @@
     <li><b>Saweria</b> (if you connect it): the overlay link is stored on your device.</li>
     <li><b>Google Gemini API</b> (optional, using your own API key, stored encrypted only on your device): commands and questions for the Hallo Natara assistant, the list of on-screen text when you give a screen command, the description and photos you choose for thumbnails, topics for titles and descriptions, and B-roll trigger sentences are sent directly from your device to Google for processing, subject to the <a href="https://ai.google.dev/gemini-api/terms">Gemini API Terms</a> and the <a href="https://policies.google.com/privacy">Google Privacy Policy</a>.</li>
     <li><b>Cloudflare Workers AI</b> (Natara's thumbnail background generator): only the background description text and your Natara sign-in token are sent, to generate the background image and count the daily allowance. Your photos are not sent; people in photos are cut out on the device.</li>
+    <li><b>Groq API</b> (optional backup for Gemini, using your own API key stored encrypted only on your device): when Gemini is unavailable or out of quota, the same text requests are sent directly from your device to Groq – <a href="https://groq.com/privacy-policy/">Groq privacy</a>.</li>
+    <li><b>Euler Stream</b> (optional, using your own API key stored encrypted only on your device): your TikTok username is sent to Euler Stream to receive the comments and events of your own TikTok live – <a href="https://www.eulerstream.com/privacy">Euler Stream privacy</a>.</li>
     <li><b>GitHub</b>: where app update files are downloaded from.</li>
   </ul>
 

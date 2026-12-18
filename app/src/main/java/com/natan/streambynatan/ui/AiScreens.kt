@@ -44,9 +44,7 @@ private typealias AiUp = ((AppSettings) -> AppSettings) -> Unit
 @Composable
 fun GeminiPage(activity: MainActivity, s: AppSettings, up: AiUp) {
     val scope = rememberCoroutineScope()
-    var key by remember { mutableStateOf(Graph.secure.get(SecureStore.GEMINI_API_KEY)) }
     var status by remember { mutableStateOf(if (Gemini.hasKey) "Kunci Gemini sudah tersimpan di HP ini." else "Kunci Gemini belum diisi.") }
-    var showGuide by remember { mutableStateOf(!Gemini.hasKey) }
     var a11yOn by remember { mutableStateOf(NataraControlService.enabledInSettings(activity)) }
     var disclose by remember { mutableStateOf(false) }
     var a11yStuck by remember { mutableStateOf(NataraControlService.stuck(activity)) }
@@ -63,31 +61,16 @@ fun GeminiPage(activity: MainActivity, s: AppSettings, up: AiUp) {
     )
 
     GlassCard {
-        SectionTitle("Gemini API key (punyamu sendiri)")
-        Text("Setiap pengguna memakai kunci Gemini miliknya sendiri, gratis dari Google. Kunci disimpan terenkripsi hanya di HP ini: tidak dikirim ke server Natara, tidak disimpan di Firestore, dan tidak ikut cadangan.", color = Neon.Muted)
-        Field("Gemini API key", key, secret = true) { key = it }
-        NeonButton("Simpan dan uji kunci", icon = Icons.Filled.Key) {
-            Graph.secure.put(SecureStore.GEMINI_API_KEY, key.trim())
-            status = "Menguji kunci…"
-            scope.launch {
-                status = runCatching { Gemini.test(); "Kunci Gemini berhasil. Semua fitur AI siap dipakai." }.getOrElse { Gemini.friendly(it) }
-                activity.message.value = status
-            }
-        }
-        if (key.isNotBlank()) GhostButton("Hapus kunci dari HP ini", icon = Icons.Filled.Delete) {
-            key = ""; Graph.secure.put(SecureStore.GEMINI_API_KEY, ""); status = "Kunci dihapus."
-        }
+        SectionTitle("Kunci Gemini")
         Text(status, color = Neon.Cyan, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-        GhostButton(if (showGuide) "Sembunyikan panduan membuat kunci" else "Panduan lengkap membuat Gemini API key", icon = Icons.Filled.MenuBook) { showGuide = !showGuide }
-        GhostButton("Buka aistudio.google.com/apikey", icon = Icons.Filled.OpenInNew) {
-            runCatching { activity.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse("https://aistudio.google.com/apikey"))) }
-        }
+        Text("Kunci Gemini dibuat dan diatur di tab Kunci API, termasuk pembuatan kunci otomatis.", color = Neon.Muted)
+        GhostButton("Buka tab Kunci API", icon = Icons.Filled.Key) { activity.requestTab.value = 2 }
     }
+
     // ---------------- kunci cadangan Groq
     var groq by remember { mutableStateOf(Graph.secure.get(SecureStore.GROQ_API_KEY)) }
     var groqStatus by remember { mutableStateOf(if (com.natan.streambynatan.features.Groq.hasKey) "Kunci cadangan Groq tersimpan." else "Kunci cadangan Groq belum diisi.") }
     RegisterSave {
-        if (key.trim() != Graph.secure.get(SecureStore.GEMINI_API_KEY)) Graph.secure.put(SecureStore.GEMINI_API_KEY, key.trim())
         if (groq.trim() != Graph.secure.get(SecureStore.GROQ_API_KEY)) Graph.secure.put(SecureStore.GROQ_API_KEY, groq.trim())
     }
     GlassCard {
@@ -107,13 +90,6 @@ fun GeminiPage(activity: MainActivity, s: AppSettings, up: AiUp) {
             groq = ""; Graph.secure.put(SecureStore.GROQ_API_KEY, ""); groqStatus = "Kunci Groq dihapus."
         }
         Text(groqStatus, color = Neon.Cyan, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-    }
-
-    if (showGuide) com.natan.streambynatan.ui.Guides.all.firstOrNull { it.id == "gemini_key" }?.steps?.forEachIndexed { i, (t, body) ->
-        GlassCard {
-            Text("Langkah ${i + 1}: $t", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-            Text(body, style = MaterialTheme.typography.bodyLarge)
-        }
     }
 
     GlassCard {

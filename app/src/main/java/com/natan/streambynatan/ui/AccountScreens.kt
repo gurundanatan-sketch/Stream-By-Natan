@@ -742,7 +742,7 @@ private fun CreatorKeysPage(activity: MainActivity, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     ScreenColumn {
         BackRow("Kunci khusus pembuat", onBack)
-        Text("Kunci disimpan di Firebase dan hanya bisa dibaca email pembuat aplikasi. Tidak ikut tertanam di APK. Akun pembuat otomatis memakai Euler Stream untuk TikTok dan YouTube API untuk komentar YouTube. Kunci Euler juga disimpan di server Natara supaya pengguna tunanetra (pembaca layar aktif) bisa memakai komentar TikTok lewat Euler; kuncinya tetap di server dan tidak pernah dikirim ke HP mereka.", color = Neon.Muted)
+        Text("Kunci disimpan di Firebase dan hanya bisa dibaca email pembuat aplikasi. Tidak ikut tertanam di APK. Akun pembuat otomatis memakai Euler Stream untuk TikTok dan YouTube API untuk komentar YouTube.", color = Neon.Muted)
         if (Graph.social.creatorNeedsVerification) GlassCard {
             Text("Email ini belum terverifikasi. Kunci baru bisa dibaca setelah email diverifikasi.", color = Neon.Amber)
             GhostButton("Kirim email verifikasi", icon = Icons.Filled.MarkEmailRead) {

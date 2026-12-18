@@ -177,7 +177,12 @@ object Gemini {
     }
 
     /** Uji kunci: panggilan teks sangat pendek. */
-    suspend fun test(): String = text("Jawab satu kata saja: siap", temperature = 0.0)
+    suspend fun test(): String {
+        // hanya Gemini (tanpa cadangan Groq), supaya hasil uji benar-benar tentang kunci Gemini
+        val body = JSONObject().put("contents", JSONArray().put(userText("Jawab satu kata saja: siap")))
+            .put("generationConfig", JSONObject().put("temperature", 0.0))
+        return textOf(generateGemini("text", TEXT_MODELS, body))
+    }
 
     /** Mengambil objek JSON dari jawaban (kadang dibungkus ```json). */
     fun parseJson(s: String): JSONObject? {
