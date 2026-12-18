@@ -101,6 +101,8 @@ fun KeyMakerScreen(activity: MainActivity) {
             val cloudMsg by activity.cloudStatus
             Text("Langkah 1: hubungkan akun Google", style = MaterialTheme.typography.titleSmall)
             Text(if (cloudEmail.isBlank()) "Belum ada akun Google yang terhubung." else "Akun Google: $cloudEmail", color = Neon.Muted)
+            // TODO: hapus catatan ini setelah Google menyetujui verifikasi izin Google Cloud (cloud-platform).
+            Text("Catatan: setelah memilih akun, Google mungkin menampilkan pemberitahuan \"Google belum memverifikasi aplikasi ini\". Itu karena izin Google Cloud untuk fitur ini masih menunggu persetujuan verifikasi dari Google, bukan karena aplikasi ini tidak aman. Izin ini hanya dipakai untuk membaca daftar proyekmu, menyalakan Gemini API, dan membuat satu kunci Gemini. Untuk melanjutkan, tekan Lanjutan, lalu Buka Natara Studio Live.", color = Neon.Cyan)
             NeonButton(if (cloudEmail.isBlank()) "Hubungkan akun Google" else "Ganti akun Google", icon = Icons.Filled.AccountCircle) { activity.connectCloud() }
             if (cloudMsg.isNotBlank()) Text(cloudMsg, color = Neon.Cyan, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
 
