@@ -42,11 +42,33 @@ class NataraControlService : AccessibilityService() {
         fun openSettings(context: Context) = runCatching {
             context.startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
+
+        /**
+         * Menyala di pengaturan tapi tidak tersambung. Terjadi kalau aplikasi pernah tertutup mendadak:
+         * Android menandai layanan "Tidak berfungsi" dan tidak menyalakannya lagi sampai dimatikan lalu
+         * dinyalakan ulang (atau aplikasi diperbarui).
+         */
+        fun stuck(context: Context): Boolean = enabledInSettings(context) && !isRunning
+
+        /** Membuka langsung halaman "Natara – Kontrol layar saat live" di pengaturan Aksesibilitas. */
+        fun openDetails(context: Context) {
+            val comp = android.content.ComponentName(context, NataraControlService::class.java).flattenToString()
+            val ok = runCatching {
+                context.startActivity(Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS")
+                    .putExtra(Intent.EXTRA_COMPONENT_NAME, comp).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }.isSuccess
+            if (!ok) openSettings(context)
+        }
     }
 
     private val lastElements = mutableListOf<AccessibilityNodeInfo>()
 
-    override fun onServiceConnected() { super.onServiceConnected(); instance = this }
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        instance = this
+    }
+
+    override fun onUnbind(intent: Intent?): Boolean { instance = null; return super.onUnbind(intent) }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
 

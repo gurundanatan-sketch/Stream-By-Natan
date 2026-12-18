@@ -49,7 +49,8 @@ fun GeminiPage(activity: MainActivity, s: AppSettings, up: AiUp) {
     var showGuide by remember { mutableStateOf(!Gemini.hasKey) }
     var a11yOn by remember { mutableStateOf(NataraControlService.enabledInSettings(activity)) }
     var disclose by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { while (true) { a11yOn = NataraControlService.enabledInSettings(activity); kotlinx.coroutines.delay(1500) } }
+    var a11yStuck by remember { mutableStateOf(NataraControlService.stuck(activity)) }
+    LaunchedEffect(Unit) { while (true) { a11yOn = NataraControlService.enabledInSettings(activity); a11yStuck = NataraControlService.stuck(activity); kotlinx.coroutines.delay(1500) } }
     val a = s.assistant
     fun setA(f: (com.natan.streambynatan.data.AssistantConfig) -> com.natan.streambynatan.data.AssistantConfig) = up { it.copy(assistant = f(it.assistant)) }
 
@@ -57,7 +58,7 @@ fun GeminiPage(activity: MainActivity, s: AppSettings, up: AiUp) {
         onDismissRequest = { disclose = false },
         title = { Text("Izin aksesibilitas (opsional)") },
         text = { Text("Natara Studio Live memakai layanan aksesibilitas HANYA untuk fitur asisten Hallo Natara: membaca tulisan di layar, lalu mengetuk, membuka, menggeser, dan mengetik sesuai perintah suaramu. Layanan ini hanya bekerja selama kamu sedang live; di luar live tidak membaca dan tidak melakukan apa pun. Saat kamu memberi perintah, daftar tulisan di layar dikirim ke Google Gemini memakai kunci API milikmu sendiri untuk menentukan langkahnya. Natara tidak menyimpan isi layarmu dan tidak mengirimnya ke server Natara. Kamu bisa mematikannya kapan saja di pengaturan Aksesibilitas HP.") },
-        confirmButton = { TextButton(onClick = { disclose = false; NataraControlService.openSettings(activity) }) { Text("Setuju, buka pengaturan") } },
+        confirmButton = { TextButton(onClick = { disclose = false; NataraControlService.openDetails(activity) }) { Text("Setuju, buka pengaturan") } },
         dismissButton = { TextButton(onClick = { disclose = false }) { Text("Tidak sekarang") } },
     )
 
@@ -82,6 +83,32 @@ fun GeminiPage(activity: MainActivity, s: AppSettings, up: AiUp) {
             runCatching { activity.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse("https://aistudio.google.com/apikey"))) }
         }
     }
+    // ---------------- kunci cadangan Groq
+    var groq by remember { mutableStateOf(Graph.secure.get(SecureStore.GROQ_API_KEY)) }
+    var groqStatus by remember { mutableStateOf(if (com.natan.streambynatan.features.Groq.hasKey) "Kunci cadangan Groq tersimpan." else "Kunci cadangan Groq belum diisi.") }
+    RegisterSave {
+        if (key.trim() != Graph.secure.get(SecureStore.GEMINI_API_KEY)) Graph.secure.put(SecureStore.GEMINI_API_KEY, key.trim())
+        if (groq.trim() != Graph.secure.get(SecureStore.GROQ_API_KEY)) Graph.secure.put(SecureStore.GROQ_API_KEY, groq.trim())
+    }
+    GlassCard {
+        SectionTitle("Kunci cadangan Groq")
+        Text("Kalau kuota Gemini gratis habis atau Gemini sedang sibuk, semua asisten AI otomatis memakai Groq. Gratis, kunci milikmu sendiri, disimpan terenkripsi hanya di HP ini. Groq tidak bisa membuat gambar atau suara; untuk suara dipakai suara HP.", color = Neon.Muted)
+        Field("Groq API key (diawali gsk_)", groq, secret = true) { groq = it }
+        NeonButton("Simpan dan uji kunci Groq", icon = Icons.Filled.Key) {
+            Graph.secure.put(SecureStore.GROQ_API_KEY, groq.trim())
+            groqStatus = "Menguji kunci Groq…"
+            scope.launch {
+                groqStatus = runCatching { com.natan.streambynatan.features.Groq.test(); "Kunci Groq berhasil. Cadangan siap." }
+                    .getOrElse { if ((it as? Gemini.GeminiException)?.keyProblem == true) "Kunci Groq salah." else "Groq belum bisa dihubungi. Coba lagi." }
+                activity.message.value = groqStatus
+            }
+        }
+        if (groq.isNotBlank()) GhostButton("Hapus kunci Groq dari HP ini", icon = Icons.Filled.Delete) {
+            groq = ""; Graph.secure.put(SecureStore.GROQ_API_KEY, ""); groqStatus = "Kunci Groq dihapus."
+        }
+        Text(groqStatus, color = Neon.Cyan, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+    }
+
     if (showGuide) com.natan.streambynatan.ui.Guides.all.firstOrNull { it.id == "gemini_key" }?.steps?.forEachIndexed { i, (t, body) ->
         GlassCard {
             Text("Langkah ${i + 1}: $t", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
@@ -94,10 +121,13 @@ fun GeminiPage(activity: MainActivity, s: AppSettings, up: AiUp) {
         SwitchRow("Asisten Hallo Natara saat live", a.enabled, "Panggil dengan ${a.wakePhrase}. Hanya merespons selama live; sebelum dan sesudah live diam walau dipanggil.") { v -> setA { it.copy(enabled = v) } }
         Field("Kata panggilan", a.wakePhrase) { v -> setA { it.copy(wakePhrase = v.ifBlank { "Hallo Natara" }) } }
         SwitchRow("Kontrol layar lewat suara", a.screenControl, "Ketuk, buka, geser, dan ketik apa saja di layar. Langsung dikerjakan tanpa kalimat basa-basi.") { v -> setA { it.copy(screenControl = v) } }
-        Text(if (a11yOn) "Natara Kontrol layar: AKTIF di Aksesibilitas HP." else "Natara Kontrol layar: belum aktif di Aksesibilitas HP.", color = if (a11yOn) Neon.Cyan else Neon.Amber,
-            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-        GhostButton(if (a11yOn) "Buka pengaturan Aksesibilitas" else "Aktifkan Natara Kontrol layar", icon = Icons.Filled.Accessibility) {
-            if (a11yOn) NataraControlService.openSettings(activity) else disclose = true
+        Text(when {
+            a11yStuck -> "Natara Kontrol layar: menyala tapi TIDAK BERFUNGSI. Ini terjadi kalau aplikasi sempat tertutup mendadak. Tekan tombol di bawah, matikan Natara Kontrol layar, lalu nyalakan lagi."
+            a11yOn -> "Natara Kontrol layar: AKTIF dan tersambung."
+            else -> "Natara Kontrol layar: belum aktif di Aksesibilitas HP."
+        }, color = if (a11yOn && !a11yStuck) Neon.Cyan else Neon.Amber, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        GhostButton(when { a11yStuck -> "Perbaiki: matikan lalu nyalakan lagi"; a11yOn -> "Buka pengaturan Natara Kontrol layar"; else -> "Aktifkan Natara Kontrol layar" }, icon = Icons.Filled.Accessibility) {
+            if (a11yOn) NataraControlService.openDetails(activity) else disclose = true
         }
         ChoiceRow("Suara asisten (Gemini)", Gemini.VOICES, a.voice) { v -> setA { it.copy(voice = v) } }
         Field("Gaya bicara", a.voiceStyle, singleLine = false) { v -> setA { it.copy(voiceStyle = v) } }
@@ -133,8 +163,8 @@ fun StudioAiPage(activity: MainActivity, s: AppSettings, up: AiUp) {
     var titles by remember { mutableStateOf<StudioAi.TitleSet?>(null) }
     var chosenTitle by remember { mutableStateOf("") }
 
-    if (!Gemini.hasKey) GlassCard {
-        Text("Thumbnail bisa langsung dipakai. Untuk judul & deskripsi otomatis dan perintah edit bebas, isi Gemini API key dulu di Pengaturan, Asisten AI dan Gemini.", color = Neon.Amber)
+    if (!Gemini.hasAnyTextKey) GlassCard {
+        Text("Thumbnail bisa langsung dipakai. Untuk judul & deskripsi otomatis dan perintah edit bebas, isi Gemini API key dulu di tab Kunci API.", color = Neon.Amber)
     }
     if (busy.isNotBlank()) Text(busy, color = Neon.Cyan, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
 

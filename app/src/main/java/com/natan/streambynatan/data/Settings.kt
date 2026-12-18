@@ -913,6 +913,8 @@ data class BackgroundConfig(
     val path: String = "",
     /** Latar bawaan (lihat BackgroundPresets), dipakai kalau type = preset. */
     val preset: String = "studio",
+    /** Sedang dipakai di live ini. Setiap live mulai dengan tampilan kamera asli; latar dipakai setelah dipilih. */
+    val active: Boolean = false,
 )
 
 @Serializable

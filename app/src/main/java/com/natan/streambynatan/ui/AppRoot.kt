@@ -7,10 +7,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Insights
+import androidx.compose.material.icons.filled.AutoFixHigh
+import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -96,7 +97,7 @@ fun AppRoot(activity: MainActivity) {
     LaunchedEffect(shortcut) {
         when (shortcut) {
             "guides" -> accountPage = "about"
-            "settings" -> { tab = 3; settingsPage = null }
+            "settings" -> { tab = 4; settingsPage = null }
         }
         activity.shortcutPage.value = null
     }
@@ -127,13 +128,14 @@ fun AppRoot(activity: MainActivity) {
                 val str by com.natan.streambynatan.features.I18n.strings.collectAsState()
                 listOf(
                     Triple(str["nav_live"] ?: "Live", Icons.Filled.Sensors, 0),
-                    Triple(str["nav_rec"] ?: "Rekaman", Icons.Filled.VideoLibrary, 1),
-                    Triple(str["nav_progress"] ?: "Progres", Icons.Filled.Insights, 2),
-                    Triple(str["nav_settings"] ?: "Pengaturan", Icons.Filled.Settings, 3),
+                    Triple(str["nav_studio"] ?: "Studio AI", Icons.Filled.AutoFixHigh, 1),
+                    Triple(str["nav_keys"] ?: "Kunci API", Icons.Filled.Key, 2),
+                    Triple(str["nav_assistant"] ?: "Asisten AI", Icons.Filled.SmartToy, 3),
+                    Triple(str["nav_settings"] ?: "Pengaturan", Icons.Filled.Settings, 4),
                 ).forEach { (label, icon, i) ->
                     NavigationBarItem(
-                        selected = tab == i, onClick = { tab = i; if (i != 3) settingsPage = null },
-                        icon = { Icon(icon, null) }, label = { Text(label) },
+                        selected = tab == i, onClick = { tab = i; if (i != 4) settingsPage = null },
+                        icon = { Icon(icon, null) }, label = { Text(label, maxLines = 1, style = androidx.compose.material3.MaterialTheme.typography.labelSmall) },
                         colors = NavigationBarItemDefaults.colors(selectedIconColor = Neon.Void, indicatorColor = Neon.Cyan,
                             selectedTextColor = Neon.Cyan, unselectedIconColor = Neon.Muted, unselectedTextColor = Neon.Muted),
                     )
@@ -144,10 +146,15 @@ fun AppRoot(activity: MainActivity) {
         AuroraBackground(Modifier.padding(pad)) {
             Box(Modifier.fillMaxSize().statusBarsPadding()) {
                 when (tab) {
-                    0 -> LiveScreen(activity, openAccount = { accountPage = it }, openSettings = { p -> tab = 3; settingsPage = p })
-                    1 -> LibraryScreen()
-                    2 -> ProgressScreen()
-                    else -> if (settingsPage == null) SettingsHome { settingsPage = it } else SettingsPage(activity, settingsPage!!) { settingsPage = null }
+                    0 -> LiveScreen(activity, openAccount = { accountPage = it }, openSettings = { p ->
+                        when (p) { "gemini" -> tab = 3; "studio_ai" -> tab = 1; else -> { tab = 4; settingsPage = p } }
+                    })
+                    1 -> StudioAiTab(activity)
+                    2 -> KeyMakerScreen(activity)
+                    3 -> AssistantTab(activity)
+                    else -> if (settingsPage == null) SettingsHome { p ->
+                        when (p) { "gemini" -> tab = 3; "studio_ai" -> tab = 1; else -> settingsPage = p }
+                    } else SettingsPage(activity, settingsPage!!) { settingsPage = null }
                 }
             }
         }
@@ -164,6 +171,30 @@ fun AppRoot(activity: MainActivity) {
                 activity.message.value = "Key TikTok disimpan."
             }) { Text("Ya") } },
             dismissButton = { TextButton(onClick = { activity.clipboardKey.value = null }) { Text("Tidak") } },
+        )
+    }
+
+    // Kunci Gemini / Groq terdeteksi di papan klip
+    activity.aiClipboardKey.value?.let { (kind, key) ->
+        val scope2 = androidx.compose.runtime.rememberCoroutineScope()
+        val label = if (kind == "groq") "Groq (cadangan)" else "Gemini"
+        AlertDialog(
+            onDismissRequest = { activity.aiClipboardKey.value = null },
+            title = { Text("Kunci $label terdeteksi") },
+            text = { Text("Ada kunci $label yang baru disalin. Simpan sebagai kunci $label di HP ini lalu uji?") },
+            confirmButton = { TextButton(onClick = {
+                activity.aiClipboardKey.value = null
+                Graph.secure.put(if (kind == "groq") SecureStore.GROQ_API_KEY else SecureStore.GEMINI_API_KEY, key)
+                activity.keySaved.value++
+                activity.message.value = "Kunci $label disimpan. Menguji…"
+                scope2.launch {
+                    activity.message.value = runCatching {
+                        if (kind == "groq") com.natan.streambynatan.features.Groq.test() else com.natan.streambynatan.features.Gemini.test()
+                        "Kunci $label berhasil dan siap dipakai."
+                    }.getOrElse { if (kind == "groq") "Kunci Groq tersimpan, tapi uji gagal. Periksa kuncinya." else com.natan.streambynatan.features.Gemini.friendly(it) }
+                }
+            }) { Text("Ya, simpan") } },
+            dismissButton = { TextButton(onClick = { activity.aiClipboardKey.value = null }) { Text("Tidak") } },
         )
     }
 

@@ -133,5 +133,6 @@ class SecureStore(context: Context) {
         const val SAWERIA_MEDIASHARE = "saweria_mediashare"
         /** Kunci Gemini milik pengguna sendiri: hanya di HP ini, tidak pernah ke Firestore. */
         const val GEMINI_API_KEY = "gemini_api_key"
+        const val GROQ_API_KEY = "groq_api_key"
     }
 }

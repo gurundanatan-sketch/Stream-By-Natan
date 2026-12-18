@@ -151,7 +151,7 @@ class NataraAssistant(
         readRx.find(n)?.let { m -> startReading(m.groupValues[1].trim()); return }
         // tanpa menyebut nama: ucapan satu kata (misal "oke", "ya") tidak dikirim ke Gemini supaya kuota hemat
         if (!direct && words(n) < 2) return
-        if (!Gemini.hasKey) { speakDevice("Kunci Gemini belum diisi. Buka Pengaturan, Asisten AI dan Gemini."); return }
+        if (!Gemini.hasAnyTextKey) { speakDevice("Kunci Gemini belum diisi. Buka halaman Kunci API."); return }
         job?.cancel()
         job = scope.launch {
             try {
@@ -392,6 +392,7 @@ class NataraAssistant(
             val control = cfg.screenControl
             val screen = when {
                 !control -> "KONTROL LAYAR: dimatikan pengguna di pengaturan."
+                svc == null && NataraControlService.stuck(context) -> "KONTROL LAYAR: menyala tapi tidak berfungsi. Katakan ke pengguna: buka tab Asisten AI, tekan Perbaiki, lalu matikan dan nyalakan lagi Natara Kontrol layar."
                 svc == null -> "KONTROL LAYAR: belum aktif (pengguna harus menyalakan Natara – Kontrol layar di Aksesibilitas HP)."
                 else -> withContext(Dispatchers.Main) { svc.dumpScreen() }
             }

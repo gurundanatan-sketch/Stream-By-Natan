@@ -471,7 +471,7 @@ object ThumbStudio {
     /** Gemini (teks, gratis) menyusun rencana desain. Tanpa kunci Gemini: memakai isian pengguna apa adanya. */
     suspend fun plan(prompt: String, title: String, subtitle: String, templateId: String): Plan {
         val t0 = if (templateId == "auto") "podcast" else templateId
-        if (!Gemini.hasKey) return Plan("${prompt.trim()}, ${template(t0).style}", title, subtitle, t0, null)
+        if (!Gemini.hasAnyTextKey) return Plan("${prompt.trim()}, ${template(t0).style}", title, subtitle, t0, null)
         val ask = """
             Kamu desainer thumbnail YouTube profesional. Rancang thumbnail yang estetik, elegan, sinematik.
             Gambaran dari pengguna: ${prompt.trim()}
@@ -553,7 +553,7 @@ object ThumbStudio {
      * Dengan kunci Gemini: dipahami Gemini (gratis). Tanpa kunci: pengenal sederhana di HP.
      */
     suspend fun command(context: Context, d: ThumbDesign, text: String): Pair<ThumbDesign, String> {
-        if (Gemini.hasKey) runCatching { return applyOps(d, geminiOps(context, d, text)) }
+        if (Gemini.hasAnyTextKey) runCatching { return applyOps(d, geminiOps(context, d, text)) }
         return localCommand(d, text)
     }
 

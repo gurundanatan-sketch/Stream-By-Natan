@@ -70,8 +70,29 @@ class SpeechHub(private val context: Context) {
         main.post { startSession() }
     }
 
+    // ------------------------------------------------------------------ bunyi "bip" pengenal suara
+    // Pengenal suara Google membunyikan "bip" setiap mulai mendengar (terdengar saat menekan Mulai live).
+    // Suara sistem & notifikasi dibisukan sebentar di sekitar saat itu, lalu dikembalikan.
+    private val audioManager by lazy { context.getSystemService(android.media.AudioManager::class.java) }
+    private val earconStreams = intArrayOf(android.media.AudioManager.STREAM_SYSTEM, android.media.AudioManager.STREAM_NOTIFICATION)
+    @Volatile private var earconMuted = false
+    private val unmuteEarcon = Runnable {
+        if (!earconMuted) return@Runnable
+        earconMuted = false
+        earconStreams.forEach { st -> runCatching { audioManager?.adjustStreamVolume(st, android.media.AudioManager.ADJUST_UNMUTE, 0) } }
+    }
+    private fun muteEarcon() {
+        main.removeCallbacks(unmuteEarcon)
+        if (!earconMuted) {
+            earconMuted = true
+            earconStreams.forEach { st -> runCatching { audioManager?.adjustStreamVolume(st, android.media.AudioManager.ADJUST_MUTE, 0) } }
+        }
+        main.postDelayed(unmuteEarcon, 1200)
+    }
+
     fun stop() {
         running = false
+        main.post { unmuteEarcon.run() }
         main.post {
             runCatching { recognizer?.cancel(); recognizer?.destroy() }
             recognizer = null
@@ -144,6 +165,7 @@ class SpeechHub(private val context: Context) {
                 } catch (_: Exception) { }
             }, "SpeechPipe").apply { start() }
         }
+        muteEarcon()
         runCatching { r.startListening(intent) }.onFailure { restart(1500) }
     }
 

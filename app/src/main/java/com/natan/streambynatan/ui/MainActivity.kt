@@ -40,6 +40,10 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 
     /** Status yang dibaca layar Compose. */
     val clipboardKey = mutableStateOf<String?>(null)
+    /** Kunci AI yang terdeteksi di papan klip: ("gemini" / "groq", kunci). */
+    val aiClipboardKey = mutableStateOf<Pair<String, String>?>(null)
+    /** Bertambah setiap ada kunci AI baru disimpan (halaman Kunci API ikut menyegarkan isinya). */
+    val keySaved = mutableStateOf(0)
     val updateAvailable = mutableStateOf<Updater.Release?>(null)
     val youtubeConnected = mutableStateOf(false)
     /** Halaman chat YouTube (cadangan tanpa kuota) sedang dibuka. */
@@ -487,8 +491,19 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         val googleKey = text.startsWith("AIza")
         val known = text == Graph.secure.get(SecureStore.TIKTOK_KEY) || text == Graph.secure.get(SecureStore.YOUTUBE_KEY) ||
             text == Graph.secure.get(SecureStore.GEMINI_API_KEY) || text == Graph.secure.get(SecureStore.YOUTUBE_API_KEY)
+        // Kunci AI (Gemini diawali AIza, Groq diawali gsk_): tawarkan disimpan sebagai kunci AI
+        if (text != askedClipboard && aiClipboardKey.value == null) {
+            val kind = when {
+                KeyShapes.groq.matches(text) && text != Graph.secure.get(SecureStore.GROQ_API_KEY) -> "groq"
+                KeyShapes.gemini.matches(text) && text != Graph.secure.get(SecureStore.GEMINI_API_KEY) &&
+                    text != Graph.secure.get(SecureStore.YOUTUBE_API_KEY) -> "gemini"
+                else -> null
+            }
+            if (kind != null) { askedClipboard = text; aiClipboardKey.value = kind to text; return }
+        }
+        val groqKey = text.startsWith("gsk_")
         // Sekali dijawab (Ya atau Tidak), teks yang sama tidak ditanyakan lagi.
-        if (looksLikeKey && !googleKey && !known && text != askedClipboard && clipboardKey.value == null) {
+        if (looksLikeKey && !googleKey && !groqKey && !known && text != askedClipboard && clipboardKey.value == null) {
             askedClipboard = text
             clipboardKey.value = text
         }

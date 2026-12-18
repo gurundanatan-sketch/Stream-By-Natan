@@ -21,6 +21,18 @@ class StageHost(context: Context) : FrameLayout(context) {
     val stage = StageView(context)
     private var web: WebView? = null
     private var lastDonationText = ""
+    @Volatile private var armedAt = Long.MAX_VALUE
+
+    // Sidik donasi yang sudah diumumkan, disimpan 3 hari supaya tidak muncul lagi di live berikutnya
+    private val seenPrefs by lazy { context.getSharedPreferences("saweria_seen", android.content.Context.MODE_PRIVATE) }
+    private fun fingerprint(t: String) = t.lowercase().replace(Regex("[^a-z0-9]"), "").take(160).hashCode().toString()
+    private fun seenBefore(t: String): Boolean = seenPrefs.getLong(fingerprint(t), 0L) > System.currentTimeMillis() - 3 * 24 * 3600_000L
+    private fun remember(t: String) {
+        val now = System.currentTimeMillis()
+        val e = seenPrefs.edit().putLong(fingerprint(t), now)
+        seenPrefs.all.forEach { (k, v) -> if ((v as? Long ?: 0L) < now - 3 * 24 * 3600_000L) e.remove(k) }
+        e.apply()
+    }
 
     init {
         setBackgroundColor(Color.TRANSPARENT)
@@ -37,12 +49,16 @@ class StageHost(context: Context) : FrameLayout(context) {
             wv.webChromeClient = WebChromeClient()
             wv.addJavascriptInterface(Bridge(), "SBN")
             wv.webViewClient = object : WebViewClient() {
-                override fun onPageFinished(view: WebView, url: String) { view.evaluateJavascript(OBSERVER_JS, null) }
+                override fun onPageFinished(view: WebView, url: String) {
+                    // Isi halaman saat baru dibuka (donasi lama yang masih tertera) bukan donasi baru
+                    armedAt = System.currentTimeMillis() + 8_000
+                    view.evaluateJavascript(OBSERVER_JS, null)
+                }
             }
             addView(wv, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
             web = wv
         }
-        if (w.url != overlayUrl) w.loadUrl(overlayUrl)
+        if (w.url != overlayUrl) { armedAt = Long.MAX_VALUE; w.loadUrl(overlayUrl) }
     }
 
     fun removeSaweria() {
@@ -87,6 +103,11 @@ class StageHost(context: Context) : FrameLayout(context) {
             val clean = text.replace(Regex("\\s+"), " ").trim()
             if (clean.length < 4 || clean == lastDonationText) return
             lastDonationText = clean
+            // Beberapa detik pertama setelah halaman dibuka: hanya dicatat, tidak dianggap donasi baru
+            if (System.currentTimeMillis() < armedAt) { remember(clean); return }
+            // Donasi yang sama persis sudah pernah diumumkan (mis. di live sebelumnya): abaikan
+            if (seenBefore(clean)) return
+            remember(clean)
             val amountMatch = Regex("Rp\\s?([0-9.,]+)", RegexOption.IGNORE_CASE).find(clean)
             val amountText = amountMatch?.value ?: ""
             val amount = amountMatch?.groupValues?.get(1)?.replace(".", "")?.replace(",", "")?.toLongOrNull() ?: 0L

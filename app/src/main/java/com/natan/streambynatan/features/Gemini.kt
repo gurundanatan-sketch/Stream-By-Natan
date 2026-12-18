@@ -18,7 +18,7 @@ import java.util.concurrent.TimeUnit
  * - Setiap jenis panggilan mencoba model terbaru dulu, lalu model cadangan kalau model itu belum tersedia.
  */
 object Gemini {
-    val TEXT_MODELS = listOf("gemini-3.8-flash", "gemini-2.5-flash")
+    val TEXT_MODELS = listOf("gemini-3.8-flash", "gemini-3.5-flash", "gemini-2.5-flash")
     val IMAGE_MODELS = listOf("gemini-3.1-flash-image", "gemini-2.5-flash-image")
     /** Model 2.5 sengaja tidak dipakai untuk suara karena lambat; kalau model 3.x gagal, langsung pakai suara HP. */
     val TTS_MODELS = listOf("gemini-3.8-flash-tts", "gemini-3.1-flash-tts-preview")
@@ -46,14 +46,30 @@ object Gemini {
 
     /** Pesan ramah untuk dibacakan ke pengguna. */
     fun friendly(e: Throwable): String = when {
-        e is GeminiException && e.keyProblem -> "Kunci Gemini belum diisi atau salah. Buka Pengaturan, Asisten AI dan Gemini."
-        e is GeminiException && e.quota -> "Kuota Gemini gratis sedang habis. Coba lagi sebentar lagi."
+        e is GeminiException && e.keyProblem -> "Kunci Gemini belum diisi atau salah. Buka halaman Kunci API atau Asisten AI."
+        e is GeminiException && e.quota -> "Kuota Gemini gratis sedang habis" + (if (Groq.hasKey) " dan cadangan Groq juga sedang penuh. Coba lagi sebentar lagi." else ". Isi kunci cadangan Groq di halaman Kunci API supaya tetap jalan.")
         e is java.net.UnknownHostException || e is java.net.SocketTimeoutException -> "Internet lambat atau terputus, Gemini tidak bisa dihubungi."
         else -> "Gemini sedang bermasalah. Coba lagi."
     }
 
-    /** Memanggil generateContent, mencoba [models] berurutan. */
-    suspend fun generate(kind: String, models: List<String>, body: JSONObject): JSONObject = withContext(Dispatchers.IO) {
+    /** Ada kunci Gemini atau kunci cadangan Groq (untuk fitur teks). */
+    val hasAnyTextKey: Boolean get() = hasKey || Groq.hasKey
+
+    /**
+     * Memanggil generateContent, mencoba [models] berurutan.
+     * Untuk teks: kalau Gemini gagal (kuota habis, sibuk, atau belum ada kunci) dan ada kunci Groq,
+     * Groq dipakai otomatis sebagai cadangan.
+     */
+    suspend fun generate(kind: String, models: List<String>, body: JSONObject): JSONObject {
+        if (kind != "text" || !Groq.hasKey) return generateGemini(kind, models, body)
+        if (!hasKey) return Groq.generateAsGemini(body)
+        return try { generateGemini(kind, models, body) } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            runCatching { Groq.generateAsGemini(body) }.getOrElse { throw e }
+        }
+    }
+
+    private suspend fun generateGemini(kind: String, models: List<String>, body: JSONObject): JSONObject = withContext(Dispatchers.IO) {
         val k = key()
         if (k.isBlank()) throw GeminiException("no key", keyProblem = true)
         // model cadangan (2.5) hanya diingat 1 menit; setelah itu model terbaru dicoba lagi (kuota per menit sudah pulih)

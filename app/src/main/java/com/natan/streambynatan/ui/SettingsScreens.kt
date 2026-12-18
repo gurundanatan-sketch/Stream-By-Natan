@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.MaterialTheme
@@ -32,7 +34,15 @@ import java.util.UUID
 
 private data class Page(val id: String, val title: String, val subtitle: String, val icon: androidx.compose.ui.graphics.vector.ImageVector)
 
+/** Halaman yang sekarang punya tab sendiri (tetap bisa dibuka dari tautan lama). */
+private val tabPages = listOf(
+    Page("gemini", "Asisten AI & Gemini", "Hallo Natara, kontrol layar saat live, Gemini API key milikmu sendiri", Icons.Filled.SmartToy),
+    Page("studio_ai", "Studio AI: thumbnail & judul", "Thumbnail sinematik, judul (maks 100 karakter) & deskripsi YouTube", Icons.Filled.AutoFixHigh),
+)
+
 private val pages = listOf(
+    Page("rekaman", "Rekaman", "Rekaman lengkap setiap live dan potongannya", Icons.Filled.VideoLibrary),
+    Page("progres", "Progres", "Ringkasan tiap live dan perbandingannya", Icons.Filled.Insights),
     Page("keys", "Stream key & server", "YouTube, TikTok, komentar (tanpa API key TikTok)", Icons.Filled.Key),
     Page("video", "Video & koneksi", "Resolusi, bitrate adaptif, sambung ulang, rekam", Icons.Filled.HighQuality),
     Page("features", "Semua fitur", "Nyalakan atau matikan setiap fitur", Icons.Filled.ToggleOn),
@@ -48,8 +58,6 @@ private val pages = listOf(
     Page("voice", "Perintah suara", "Kalimat pemicu yang bisa diatur", Icons.Filled.KeyboardVoice),
     Page("notes", "Catatan live & lirik", "Catatan poin, ayat, lirik Live music", Icons.Filled.MenuBook),
     Page("audience", "Penonton & jualan", "Bot perintah !, bar target, notifikasi, kartu ucapan, produk", Icons.Filled.Groups),
-    Page("gemini", "Asisten AI & Gemini", "Hallo Natara, kontrol layar saat live, Gemini API key milikmu sendiri", Icons.Filled.SmartToy),
-    Page("studio_ai", "Studio AI: thumbnail & judul", "Thumbnail sinematik, judul (maks 100 karakter) & deskripsi YouTube", Icons.Filled.AutoFixHigh),
     Page("broll", "Saran B-roll dari ucapan", "Gambar, efek suara, teks, dan musik muncul dari kata yang kamu ucapkan", Icons.Filled.AutoAwesomeMotion),
     Page("review", "Review komentar", "Screenshot komentar dari media sosial lain, dipangkas otomatis, ditampilkan saat live", Icons.Filled.RateReview),
     Page("smart", "Kecerdasan & koneksi", "Bisikan suasana, pelatih bicara, ingatan penonton, latihan perintah, internet putus", Icons.Filled.Lightbulb),
@@ -77,9 +85,23 @@ fun SettingsHome(open: (String) -> Unit) {
 fun SettingsPage(activity: MainActivity, id: String, back: () -> Unit) {
     val s by Graph.settings.state.collectAsState()
     val up: ((AppSettings) -> AppSettings) -> Unit = { Graph.settings.update(it) }
-    val page = pages.first { it.id == id }
-    ScreenColumn {
-        GhostButton("Kembali", icon = Icons.Filled.ArrowBack, onClick = back)
+    val page = (pages + tabPages).firstOrNull { it.id == id } ?: run { back(); return }
+    val registry = androidx.compose.runtime.remember(id) { SaveRegistry() }
+    val save: () -> Unit = {
+        registry.saveAll()
+        activity.message.value = "Pengaturan ${page.title} disimpan."
+        back()
+    }
+    // Rekaman & Progres punya daftar panjang sendiri: tidak dibungkus kolom gulir lagi
+    if (id == "rekaman" || id == "progres") {
+        androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
+            androidx.compose.foundation.layout.Box(Modifier.padding(horizontal = 18.dp, vertical = 8.dp)) { PageTopBar(onBack = back, onSave = save) }
+            androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { if (id == "rekaman") LibraryScreen() else ProgressScreen() }
+        }
+        return
+    }
+    androidx.compose.runtime.CompositionLocalProvider(LocalSaveRegistry provides registry) { ScreenColumn {
+        PageTopBar(onBack = back, onSave = save)
         ScreenTitle(page.title, page.subtitle)
         when (id) {
             "keys" -> KeysPage(activity, s, up)
@@ -113,7 +135,7 @@ fun SettingsPage(activity: MainActivity, id: String, back: () -> Unit) {
             "system" -> SystemPage(activity, s, up)
         }
         Spacer(Modifier.height(40.dp))
-    }
+    } }
 }
 
 private typealias Up = ((AppSettings) -> AppSettings) -> Unit
@@ -177,12 +199,16 @@ private fun KeysPage(activity: MainActivity, s: AppSettings, up: Up) {
             GhostButton("Tempel key", icon = Icons.Filled.ContentPaste) { activity.clipboardText()?.let { extraKeys[p.id] = it } }
         }
     }
-    NeonButton("Simpan", icon = Icons.Filled.Save) {
+    fun saveKeys() {
         extraKeys.forEach { (id, k) -> Graph.secure.put("key_" + id, k.trim()) }
         ytKeys.forEach { (id, k) -> Graph.secure.put("ytkey_" + id, k.trim()) }
         Graph.secure.put(SecureStore.YOUTUBE_KEY, ytKey.trim())
         Graph.secure.put(SecureStore.TIKTOK_KEY, ttKey.trim())
         up { it.copy(youtubeServer = ytServer.trim(), tiktokServer = ttServer.trim()) }
+    }
+    RegisterSave { saveKeys() }
+    NeonButton("Simpan", icon = Icons.Filled.Save) {
+        saveKeys()
         activity.message.value = "Tersimpan (terenkripsi di HP)."
     }
     GlassCard {
@@ -244,7 +270,7 @@ private val featureLabels: List<Triple<String, String, (FeatureToggles) -> Boole
     Triple("verseFromScript", "Ayat otomatis dari naskah", { it.verseFromScript }),
     Triple("verseFromVoice", "Ayat otomatis dari suara", { it.verseFromVoice }),
     Triple("prayerList", "Daftar permohonan doa", { it.prayerList }),
-    Triple("backgroundReplace", "Pengganti latar belakang", { it.backgroundReplace }),
+    Triple("backgroundReplace", "Pengganti latar belakang bisa dipilih saat live (live tetap mulai dengan tampilan asli)", { it.backgroundReplace }),
     Triple("lyrics", "Lirik Live music di layar", { it.lyrics }),
     Triple("offering", "Info persembahan", { it.offering }),
     Triple("saweria", "Saweria", { it.saweria }),

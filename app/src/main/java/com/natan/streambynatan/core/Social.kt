@@ -1,5 +1,7 @@
 package com.natan.streambynatan.core
 
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
@@ -138,8 +140,31 @@ class Social(private val context: Context) {
         ), SetOptions.merge()).await()
         if (euler.isNotBlank()) Graph.secure.put(SecureStore.EULER_API_KEY, euler.trim())
         if (youtubeApi.isNotBlank()) Graph.secure.put(SecureStore.YOUTUBE_API_KEY, youtubeApi.trim())
+        if (euler.isNotBlank()) uploadEulerToServer(euler.trim())?.let { return@runCatching it }
         null
     }.getOrElse { it.message ?: "Gagal menyimpan. Pastikan email pembuat sudah terverifikasi." }
+
+    /**
+     * Kunci Euler juga disimpan di server Natara supaya pengguna tunanetra (pembaca layar) bisa memakai
+     * komentar TikTok lewat Euler tanpa kuncinya pernah sampai ke HP mereka.
+     */
+    private suspend fun uploadEulerToServer(key: String): String? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val user = FirebaseAuth.getInstance().currentUser ?: return@withContext "Masuk akun dulu."
+        val token = runCatching { user.getIdToken(true).await().token }.getOrNull() ?: return@withContext "Login perlu diperbarui."
+        val body = org.json.JSONObject().put("key", key).toString()
+            .toRequestBody("application/json".toMediaType())
+        for (base in listOf("https://api.natara-studio.my.id", "https://natara-thumbnail.natara-studio.workers.dev")) {
+            val ok = runCatching {
+                Graph.http.newCall(okhttp3.Request.Builder().url("$base/v1/admin/euler-key")
+                    .header("Authorization", "Bearer $token").post(body).build()).execute().use { it.code }
+            }.getOrDefault(-1)
+            when (ok) {
+                200 -> return@withContext null
+                403 -> return@withContext "Server menolak: email pembuat harus sudah terverifikasi."
+            }
+        }
+        "Kunci tersimpan di HP, tapi gagal dikirim ke server Natara. Coba simpan lagi nanti."
+    }
 
     /** Pembuat memakai Euler Stream untuk TikTok kalau kuncinya ada. */
     val useEuler: Boolean get() = _isCreator.value && Graph.secure.get(SecureStore.EULER_API_KEY).isNotBlank()

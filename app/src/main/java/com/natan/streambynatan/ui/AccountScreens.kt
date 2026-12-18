@@ -79,8 +79,9 @@ fun AccountScreen(activity: MainActivity, page: String, go: (String) -> Unit, on
 }
 
 @Composable
-private fun BackRow(title: String, onBack: () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+private fun BackRow(title: String, onSave: (() -> Unit)? = null, onBack: () -> Unit) {
+    if (onSave != null) PageTopBar(onBack = onBack, onSave = onSave)
+    else Row(verticalAlignment = Alignment.CenterVertically) {
         GhostButton("Kembali", icon = Icons.Filled.ArrowBack, onClick = onBack)
     }
     ScreenTitle(title)
@@ -361,7 +362,7 @@ private fun PrivacyPage(activity: MainActivity, onBack: () -> Unit) {
 private fun LanguagePage(activity: MainActivity, onBack: () -> Unit) {
     val s by Graph.settings.state.collectAsState()
     ScreenColumn {
-        BackRow("Pilihan bahasa", onBack)
+        BackRow("Pilihan bahasa", onSave = { activity.message.value = "Pilihan bahasa disimpan."; onBack() }, onBack = onBack)
         Text("Bahasa Indonesia adalah bahasa utama. Bahasa dunia diterjemahkan otomatis di HP (perlu internet sekali). Bahasa daerah lain menyusul.", color = Neon.Muted)
         I18n.languages.forEach { l ->
             val label = l.native + (if (l.native != l.name) " (${l.name})" else "") + if (!l.available) " · segera hadir" else ""
@@ -384,7 +385,7 @@ private fun DisplayPage(activity: MainActivity, onBack: () -> Unit) {
         activity.recreate()
     }
     ScreenColumn {
-        BackRow("Tampilan", onBack)
+        BackRow("Tampilan", onSave = { activity.message.value = "Tampilan disimpan."; onBack() }, onBack = onBack)
         GlassCard {
             ChoiceRow("Tema", listOf("dark" to "Gelap", "light" to "Terang"), s.display.theme) { set(s.display.copy(theme = it)) }
             SwitchRow("Huruf besar", s.display.largeText, "Semua tulisan diperbesar") { set(s.display.copy(largeText = it)) }
@@ -480,7 +481,7 @@ private fun SchedulePage(activity: MainActivity, onBack: () -> Unit) {
     var time by remember { mutableStateOf("19:00") }
     val fmt = remember { SimpleDateFormat("EEEE, d MMMM yyyy, HH:mm", Locale("id")) }
     ScreenColumn {
-        BackRow("Jadwal live", onBack)
+        BackRow("Jadwal live", onSave = { activity.message.value = "Jadwal live disimpan."; onBack() }, onBack = onBack)
         Text("Jadwal tampil di profilmu, dan pengikut mendapat pengingat sebelum live dimulai.", color = Neon.Muted)
         GlassCard {
             Field("Judul live", title) { title = it.take(80) }
@@ -741,7 +742,7 @@ private fun CreatorKeysPage(activity: MainActivity, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     ScreenColumn {
         BackRow("Kunci khusus pembuat", onBack)
-        Text("Kunci disimpan di Firebase dan hanya bisa dibaca email pembuat aplikasi. Tidak ikut tertanam di APK. Akun pembuat otomatis memakai Euler Stream untuk TikTok dan YouTube API untuk komentar YouTube.", color = Neon.Muted)
+        Text("Kunci disimpan di Firebase dan hanya bisa dibaca email pembuat aplikasi. Tidak ikut tertanam di APK. Akun pembuat otomatis memakai Euler Stream untuk TikTok dan YouTube API untuk komentar YouTube. Kunci Euler juga disimpan di server Natara supaya pengguna tunanetra (pembaca layar aktif) bisa memakai komentar TikTok lewat Euler; kuncinya tetap di server dan tidak pernah dikirim ke HP mereka.", color = Neon.Muted)
         if (Graph.social.creatorNeedsVerification) GlassCard {
             Text("Email ini belum terverifikasi. Kunci baru bisa dibaca setelah email diverifikasi.", color = Neon.Amber)
             GhostButton("Kirim email verifikasi", icon = Icons.Filled.MarkEmailRead) {

@@ -124,34 +124,16 @@ private fun GoLivePanel(activity: MainActivity, openAccount: (String) -> Unit) {
 
         // 2) platform tujuan: tinggal nyalakan / matikan
         SectionTitle(str["platforms"] ?: "Platform tujuan")
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            item {
-                val ready = Graph.secure.get(SecureStore.YOUTUBE_KEY).isNotBlank() || activity.youtubeConnected.value
-                val name = if (settings.ytChannels.isEmpty()) "YouTube" else "YouTube 1" + (if (settings.ytMainTitle.isNotBlank()) ": ${settings.ytMainTitle}" else "")
-                FilterChipButton(name + if (!ready) " (belum ada key)" else "", settings.enableYouTube) { Graph.settings.update { it.copy(enableYouTube = !it.enableYouTube) } }
-            }
-            // kanal YouTube tambahan: pilih mana saja yang ikut live
-            settings.ytChannels.forEachIndexed { i, ch ->
-                item {
-                    val ready = ch.account.isNotBlank() || Graph.secure.get("ytkey_" + ch.id).isNotBlank()
-                    FilterChipButton("YouTube ${i + 2}: " + ch.title.ifBlank { ch.account.ifBlank { "tambahan" } } + if (!ready) " (belum ada key)" else "", ch.enabled) {
-                        Graph.settings.update { st -> st.copy(ytChannels = st.ytChannels.map { if (it.id == ch.id) it.copy(enabled = !it.enabled) else it }) }
-                    }
-                }
-            }
-            item {
-                val ready = Graph.secure.get(SecureStore.TIKTOK_KEY).isNotBlank() && settings.tiktokServer.isNotBlank()
-                FilterChipButton("TikTok" + if (!ready) " (belum ada key)" else "", settings.enableTikTok) { Graph.settings.update { it.copy(enableTikTok = !it.enableTikTok) } }
-            }
-            settings.extraPlatforms.forEach { p ->
-                item {
-                    val ready = Graph.secure.get("key_${p.id}").isNotBlank() && p.server.isNotBlank()
-                    FilterChipButton(p.name + if (!ready) " (belum diatur)" else "", p.enabled) {
-                        Graph.settings.update { s -> s.copy(extraPlatforms = s.extraPlatforms.map { if (it.id == p.id) it.copy(enabled = !it.enabled) else it }) }
-                    }
-                }
-            }
+        // satu tombol: membuka daftar semua platform (centang beberapa sekaligus, lalu Simpan)
+        var pickPlatforms by remember { mutableStateOf(false) }
+        val chosen = buildList {
+            if (settings.enableYouTube) add(if (settings.ytChannels.isEmpty()) "YouTube" else "YouTube 1")
+            settings.ytChannels.forEachIndexed { i, ch -> if (ch.enabled) add("YouTube ${i + 2}") }
+            if (settings.enableTikTok) add("TikTok")
+            settings.extraPlatforms.filter { it.enabled }.forEach { add(it.name) }
         }
+        NavRow("Pilih platform tujuan", if (chosen.isEmpty()) "Belum ada platform yang dipilih" else "Terpilih: " + chosen.joinToString(", "), Icons.Filled.Sensors) { pickPlatforms = true }
+        if (pickPlatforms) PlatformPickerDialog(activity) { pickPlatforms = false }
         val count = (if (settings.enableYouTube) 1 else 0) + (if (settings.enableTikTok) 1 else 0) + settings.extraPlatforms.count { it.enabled } + settings.ytChannels.count { it.enabled }
         if (count >= 3) Text("$count platform sekaligus butuh internet unggah sekitar ${count * 3} Mbps. Coba Periksa sebelum live.", color = Neon.Amber)
 
@@ -279,6 +261,8 @@ private fun LiveDashboard(activity: MainActivity, openAccount: (String) -> Unit,
     var sheet by remember { mutableStateOf<String?>(null) }
     var confirmStop by remember { mutableStateOf(false) }
     var locked by remember { mutableStateOf(false) }
+    // Chat TikTok tampil otomatis untuk host yang bisa melihat (mode pembaca layar mati)
+    var showTtChat by remember { mutableStateOf(!Graph.settings.current.a11y.voiceAids) }
     // Tombol kembali hanya menutup yang sedang terbuka, tidak pernah keluar dari aplikasi saat live
     val backView = androidx.compose.ui.platform.LocalView.current
     androidx.activity.compose.BackHandler(enabled = true) {
@@ -348,6 +332,23 @@ private fun LiveDashboard(activity: MainActivity, openAccount: (String) -> Unit,
                     modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xAA000000)).padding(12.dp))
             }
             Spacer(Modifier.weight(1f))
+            // panel Chat TikTok: untuk host yang bisa melihat, memantau komentar TikTok langsung di layar live
+            if (showTtChat && s.enableTikTok) {
+                val ttChat by LiveBus.tiktokChat.collectAsState()
+                Column(Modifier.fillMaxWidth().heightIn(max = 240.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xAA000000)).padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Chat TikTok", color = Neon.Cyan, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                        Text(st.tiktokChat, color = Neon.Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                    }
+                    if (ttChat.isEmpty()) Text("Belum ada komentar TikTok di live ini.", color = Neon.Muted)
+                    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+                    LaunchedEffect(ttChat.size) { if (ttChat.isNotEmpty()) listState.scrollToItem(ttChat.size - 1) }
+                    androidx.compose.foundation.lazy.LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        items(ttChat.size) { i -> Text(ttChat[i], color = Color.White, style = MaterialTheme.typography.bodyMedium) }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+            }
             // komentar mengambang di kiri bawah
             Row(verticalAlignment = Alignment.Bottom) {
                 // Tidak dibacakan otomatis oleh TalkBack; sentuh komentar kalau ingin mendengarnya.
@@ -361,6 +362,7 @@ private fun LiveDashboard(activity: MainActivity, openAccount: (String) -> Unit,
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     QuickButton(if (st.micOn) Icons.Filled.Mic else Icons.Filled.MicOff, if (st.micOn) "Matikan mikrofon" else "Nyalakan mikrofon", !st.micOn) { engine?.setMic(!st.micOn) }
                     QuickButton(Icons.Filled.Cameraswitch, "Ganti kamera depan atau belakang") { engine?.switchFrontBack(st.activeCamera != "depan") }
+                    if (s.enableTikTok) QuickButton(Icons.Filled.Forum, if (showTtChat) "Sembunyikan chat TikTok" else "Tampilkan chat TikTok", showTtChat) { showTtChat = !showTtChat }
                     if (s.features.pauseButton) QuickButton(if (st.paused) Icons.Filled.PlayCircle else Icons.Filled.PauseCircle, if (st.paused) "Lanjutkan layar" else "Jeda layar", st.paused) { engine?.setPaused(!st.paused) }
                     if (s.features.touchLock) QuickButton(Icons.Filled.Lock, "Kunci sentuhan") { locked = true }
                 }
@@ -810,7 +812,7 @@ private fun EnhanceSheet(activity: MainActivity) {
         // ---------------- latar belakang: kotak bergambar
         "latar" -> {
             val bgSelected = when {
-                !s.features.backgroundReplace -> "none"
+                !s.features.backgroundReplace || !s.background.active -> "none"
                 s.background.type == "preset" -> "preset:" + s.background.preset
                 else -> s.background.type
             }
@@ -826,10 +828,10 @@ private fun EnhanceSheet(activity: MainActivity) {
             TileGrid(special) { (id, label, icon), m ->
                 PickTile(label, bgSelected == id, m, icon = icon, announce = if (id == "image" || id == "video") null else "Latar belakang $label dipilih") {
                     when (id) {
-                        "none" -> { upd { it.copy(features = it.features.copy(backgroundReplace = false)) }; applyBg() }
-                        "blur" -> { upd { it.copy(background = it.background.copy(type = "blur"), features = it.features.copy(backgroundReplace = true)) }; applyBg() }
-                        "image" -> activity.pick(arrayOf("image/*")) { u -> upd { it.copy(background = it.background.copy(type = "image", path = u.toString()), features = it.features.copy(backgroundReplace = true)) }; applyBg() }
-                        "video" -> activity.pick(arrayOf("video/*")) { u -> upd { it.copy(background = it.background.copy(type = "video", path = u.toString()), features = it.features.copy(backgroundReplace = true)) }; applyBg() }
+                        "none" -> { upd { it.copy(background = it.background.copy(active = false)) }; applyBg() }
+                        "blur" -> { upd { it.copy(background = it.background.copy(type = "blur", active = true), features = it.features.copy(backgroundReplace = true)) }; applyBg() }
+                        "image" -> activity.pick(arrayOf("image/*")) { u -> upd { it.copy(background = it.background.copy(type = "image", path = u.toString(), active = true), features = it.features.copy(backgroundReplace = true)) }; applyBg() }
+                        "video" -> activity.pick(arrayOf("video/*")) { u -> upd { it.copy(background = it.background.copy(type = "video", path = u.toString(), active = true), features = it.features.copy(backgroundReplace = true)) }; applyBg() }
                     }
                 }
             }
@@ -837,7 +839,7 @@ private fun EnhanceSheet(activity: MainActivity) {
             TileGrid(BackgroundPresets.all) { p, m ->
                 PickTile(p.label, bgSelected == "preset:" + p.id, m, image = EnhanceThumbs.bg[p.id], icon = Icons.Filled.Wallpaper,
                     announce = "Latar belakang ${p.label} dipilih") {
-                    upd { it.copy(background = it.background.copy(type = "preset", preset = p.id), features = it.features.copy(backgroundReplace = true)) }; applyBg()
+                    upd { it.copy(background = it.background.copy(type = "preset", preset = p.id, active = true), features = it.features.copy(backgroundReplace = true)) }; applyBg()
                 }
             }
         }
@@ -1144,4 +1146,47 @@ fun VolumeMixer() {
             confirmButton = { androidx.compose.material3.TextButton(onClick = { open = null }) { Text("Selesai") } },
         )
     }
+}
+
+
+/** Daftar semua platform tujuan dengan centang, tombol Simpan dan Batal (ramah pembaca layar). */
+@Composable
+private fun PlatformPickerDialog(activity: MainActivity, onClose: () -> Unit) {
+    val st = Graph.settings.current
+    var yt by remember { mutableStateOf(st.enableYouTube) }
+    var tt by remember { mutableStateOf(st.enableTikTok) }
+    val ytCh = remember { androidx.compose.runtime.mutableStateMapOf<String, Boolean>().apply { st.ytChannels.forEach { put(it.id, it.enabled) } } }
+    val extra = remember { androidx.compose.runtime.mutableStateMapOf<String, Boolean>().apply { st.extraPlatforms.forEach { put(it.id, it.enabled) } } }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("Platform tujuan live") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Centang semua platform yang ikut live, lalu tekan Simpan.", color = Neon.Muted)
+                val ytReady = Graph.secure.get(SecureStore.YOUTUBE_KEY).isNotBlank() || activity.youtubeConnected.value
+                val ytName = if (st.ytChannels.isEmpty()) "YouTube" else "YouTube 1" + (if (st.ytMainTitle.isNotBlank()) ": ${st.ytMainTitle}" else "")
+                SwitchRow(ytName, yt, if (ytReady) "" else "Belum ada stream key") { yt = it }
+                st.ytChannels.forEachIndexed { i, ch ->
+                    val ready = ch.account.isNotBlank() || Graph.secure.get("ytkey_" + ch.id).isNotBlank()
+                    SwitchRow("YouTube ${i + 2}: " + ch.title.ifBlank { ch.account.ifBlank { "tambahan" } }, ytCh[ch.id] == true, if (ready) "" else "Belum ada stream key") { ytCh[ch.id] = it }
+                }
+                val ttReady = Graph.secure.get(SecureStore.TIKTOK_KEY).isNotBlank() && st.tiktokServer.isNotBlank()
+                SwitchRow("TikTok", tt, if (ttReady) "" else "Belum ada stream key") { tt = it }
+                st.extraPlatforms.forEach { p ->
+                    val ready = Graph.secure.get("key_${p.id}").isNotBlank() && p.server.isNotBlank()
+                    SwitchRow(p.name, extra[p.id] == true, if (ready) "" else "Belum diatur") { extra[p.id] = it }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = {
+            Graph.settings.update { s -> s.copy(
+                enableYouTube = yt, enableTikTok = tt,
+                ytChannels = s.ytChannels.map { it.copy(enabled = ytCh[it.id] ?: it.enabled) },
+                extraPlatforms = s.extraPlatforms.map { it.copy(enabled = extra[it.id] ?: it.enabled) },
+            ) }
+            activity.message.value = "Platform tujuan disimpan."
+            onClose()
+        }) { Text("Simpan") } },
+        dismissButton = { TextButton(onClick = onClose) { Text("Batal") } },
+    )
 }

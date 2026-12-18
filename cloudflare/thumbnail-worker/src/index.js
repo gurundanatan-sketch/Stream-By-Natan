@@ -8,6 +8,15 @@
  *   → 401 belum login / token salah, 429 jatah harian habis, 503 jatah Cloudflare habis
  *
  * GET /v1/health → {"ok":true}
+ *
+ * GET /v1/tiktok-chat?uniqueId=<username>   (WebSocket)
+ *   Komentar TikTok lewat Euler Stream KHUSUS pengguna pembaca layar (tunanetra).
+ *   Kunci Euler milik pembuat disimpan di server ini dan TIDAK pernah dikirim ke HP pengguna:
+ *   Worker menyambung ke Euler, lalu meneruskan isinya ke aplikasi.
+ *   Header: Authorization: Bearer <token Firebase>, X-Natara-Access: screen-reader
+ *
+ * POST /v1/admin/euler-key   (khusus email pembuat yang terverifikasi)
+ *   Body JSON: { "key": "..." }  → menyimpan / mengganti kunci Euler di server.
  */
 
 const CREATORS = new Set([
@@ -63,7 +72,7 @@ async function verifyFirebaseToken(token, project) {
   if (header.alg !== "RS256" || !header.kid) return null;
   const now = Math.floor(Date.now() / 1000);
   if (payload.aud !== project) return null;
-  if (payload.iss !== `https://securetoken.google.com/${project}`) return null;
+  if (payload.iss !== "https://securetoken.google.com/" + project) return null;
   if (!payload.sub || typeof payload.sub !== "string") return null;
   if (!(payload.exp > now) || payload.iat > now + 300) return null;
   const jwk = (await googleKeys()).find((k) => k.kid === header.kid);
@@ -78,7 +87,9 @@ async function verifyFirebaseToken(token, project) {
 export class Quota {
   constructor(state) { this.state = state; }
   async fetch(request) {
-    const { op, day, limit } = await request.json();
+    const { op, day, limit, name, value } = await request.json();
+    if (op === "kv_get") return json({ value: (await this.state.storage.get("kv:" + name)) || "" });
+    if (op === "kv_put") { await this.state.storage.put("kv:" + name, String(value || "")); return json({ ok: true }); }
     const key = "c:" + day;
     let used = (await this.state.storage.get(key)) || 0;
     if (op === "take") {
@@ -95,12 +106,83 @@ export class Quota {
   }
 }
 
+// ------------------------------------------------------------------ Euler Stream (khusus pembaca layar)
+function vault(env) { return env.QUOTA.get(env.QUOTA.idFromName("vault")); }
+
+async function vaultGet(env, name) {
+  const r = await vault(env).fetch("https://q/", { method: "POST", body: JSON.stringify({ op: "kv_get", name }) });
+  return (await r.json()).value || "";
+}
+
+async function userFrom(request, env) {
+  const auth = request.headers.get("authorization") || "";
+  return verifyFirebaseToken(auth.replace(/^Bearer\s+/i, ""), env.FIREBASE_PROJECT).catch(() => null);
+}
+
+function isCreator(user) {
+  return user && user.email_verified === true && CREATORS.has(String(user.email || "").toLowerCase());
+}
+
+async function saveEulerKey(request, env) {
+  const user = await userFrom(request, env);
+  if (!user) return json({ error: "login" }, 401);
+  if (!isCreator(user)) return json({ error: "forbidden" }, 403);
+  let body;
+  try { body = await request.json(); } catch { return json({ error: "bad_request" }, 400); }
+  const key = String(body.key || "").trim();
+  if (key.length < 10 || key.length > 400) return json({ error: "bad_request" }, 400);
+  await vault(env).fetch("https://q/", { method: "POST", body: JSON.stringify({ op: "kv_put", name: "euler", value: key }) });
+  return json({ ok: true });
+}
+
+async function tiktokChat(request, env, url) {
+  if ((request.headers.get("upgrade") || "").toLowerCase() !== "websocket") return json({ error: "websocket_only" }, 426);
+  const user = await userFrom(request, env);
+  if (!user) return json({ error: "login" }, 401);
+  const creator = isCreator(user);
+  // hanya untuk aplikasi yang sedang dipakai dengan pembaca layar (diperiksa terus-menerus oleh aplikasi)
+  if (!creator && (request.headers.get("x-natara-access") || "") !== "screen-reader") return json({ error: "screen_reader_only" }, 403);
+  const uniqueId = String(url.searchParams.get("uniqueId") || "").replace(/^@/, "").trim();
+  if (!/^[A-Za-z0-9._]{2,40}$/.test(uniqueId)) return json({ error: "bad_request" }, 400);
+  // batas sambungan per hari per akun (sambung ulang otomatis ikut dihitung)
+  if (!creator) {
+    const day = new Date().toISOString().slice(0, 10);
+    const stub = env.QUOTA.get(env.QUOTA.idFromName("ws:" + user.sub));
+    const take = await (await stub.fetch("https://q/", { method: "POST", body: JSON.stringify({ op: "take", day, limit: parseInt(env.WS_DAILY_LIMIT || "80", 10) }) })).json();
+    if (!take.ok) return json({ error: "daily_limit" }, 429);
+  }
+  const key = await vaultGet(env, "euler");
+  if (!key) return json({ error: "not_configured" }, 503);
+
+  const upstreamUrl = "https://ws.eulerstream.com/?uniqueId=" + encodeURIComponent(uniqueId) +
+    "&apiKey=" + encodeURIComponent(key) + "&features.bundleEvents=true";
+  let up;
+  try { up = await fetch(upstreamUrl, { headers: { Upgrade: "websocket" } }); } catch { return json({ error: "upstream" }, 502); }
+  const upstream = up.webSocket;
+  if (!upstream) return json({ error: "upstream", status: up.status }, 502);
+  upstream.accept();
+
+  const pair = new WebSocketPair();
+  const [client, server] = Object.values(pair);
+  server.accept();
+  const safeCode = (c) => (c === 1000 || (c >= 3000 && c <= 4999)) ? c : 1011;
+  upstream.addEventListener("message", (e) => { try { server.send(e.data); } catch {} });
+  server.addEventListener("message", (e) => { try { upstream.send(e.data); } catch {} });
+  upstream.addEventListener("close", (e) => { try { server.close(safeCode(e.code), String(e.reason || "").slice(0, 120)); } catch {} });
+  server.addEventListener("close", (e) => { try { upstream.close(safeCode(e.code), "client"); } catch {} });
+  upstream.addEventListener("error", () => { try { server.close(1011, "upstream"); } catch {} });
+  server.addEventListener("error", () => { try { upstream.close(1011, "client"); } catch {} });
+  return new Response(null, { status: 101, webSocket: client });
+}
+
 const BLOCKED = /\b(nude|naked|nsfw|porn|sex|gore|telanjang|bugil|porno)\b/i;
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === "/v1/health") return json({ ok: true });
+    if (url.pathname === "/v1/tiktok-chat") return tiktokChat(request, env, url);
+    if (url.pathname === "/v1/admin/euler-key" && request.method === "POST") return saveEulerKey(request, env);
     if (url.pathname !== "/v1/background" || request.method !== "POST") return json({ error: "not_found" }, 404);
 
     const auth = request.headers.get("authorization") || "";

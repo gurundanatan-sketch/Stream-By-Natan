@@ -223,7 +223,9 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
         camera2?.let { cam -> main.postDelayed({ if (cam.getCameraFacing() == CameraHelper.Facing.BACK) runCatching { cam.switchCamera() } }, 600) }
         if (mode == LiveMode.CAMERA && canvasSource != null && (s.features.backgroundReplace || s.features.guests || frameMode)) {
             compositor.hostName = g.firebase.displayName ?: "Host"
-            bgReplacer = BackgroundReplacer(context, replace = s.features.backgroundReplace) { bmp -> onHostFrame(bmp) }.also { it.start(owner, s.background) }
+            // Live selalu mulai dengan tampilan kamera asli. Latar pengganti baru dipakai setelah dipilih (Sempurnakan → Latar).
+            g.settings.update { it.copy(background = it.background.copy(active = false)) }
+            bgReplacer = BackgroundReplacer(context, replace = false) { bmp -> onHostFrame(bmp) }.also { it.start(owner, s.background) }
         }
         LiveBus.stats { LiveStats(isLive = true, standby = standby, practice = practice, startedAt = System.currentTimeMillis(),
             youtubeState = it.youtubeState, tiktokState = it.tiktokState, extraStates = it.extraStates, screenSharing = mode == LiveMode.SCREEN,
@@ -1208,7 +1210,7 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
     fun updateBackground(): Boolean {
         val r = bgReplacer ?: return false
         val s = settings
-        r.update(s.background, s.features.backgroundReplace)
+        r.update(s.background, s.background.active)
         return true
     }
 

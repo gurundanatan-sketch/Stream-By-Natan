@@ -85,7 +85,22 @@ data class LiveStats(
 object LiveBus {
     private val _events = MutableSharedFlow<LiveEvent>(extraBufferCapacity = 512)
     val events: SharedFlow<LiveEvent> = _events
-    fun emit(e: LiveEvent) { _events.tryEmit(e) }
+    fun emit(e: LiveEvent) {
+        _events.tryEmit(e)
+        if (e.platform == Platform.TIKTOK) tiktokLine(e)?.let { line -> _tiktokChat.update { (it + line).takeLast(300) } }
+    }
+
+    /** Chat TikTok live ini (komentar, hadiah, ikuti, bagikan) untuk panel Chat TikTok di layar live. */
+    private val _tiktokChat = MutableStateFlow<List<String>>(emptyList())
+    val tiktokChat: StateFlow<List<String>> = _tiktokChat
+    fun clearTikTokChat() { _tiktokChat.value = emptyList() }
+    private fun tiktokLine(e: LiveEvent): String? = when (e) {
+        is LiveEvent.Comment -> "${e.name}: ${e.text}"
+        is LiveEvent.Gift -> "🎁 ${e.name} mengirim ${e.giftName}" + (if (e.count > 1) " x${e.count}" else "")
+        is LiveEvent.Follow -> "➕ ${e.name} mengikuti"
+        is LiveEvent.Share -> "📣 ${e.name} membagikan live"
+        else -> null
+    }
 
     private val _stats = MutableStateFlow(LiveStats())
     val stats: StateFlow<LiveStats> = _stats

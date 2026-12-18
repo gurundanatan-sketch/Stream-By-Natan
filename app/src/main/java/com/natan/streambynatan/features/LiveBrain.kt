@@ -196,6 +196,11 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
     fun start(standby: Boolean = false) {
         startedAt = System.currentTimeMillis()
         LiveBus.clearFeed()
+        // live baru: tidak ada sisa pemberitahuan / chat dari live sebelumnya
+        LiveBus.clearTikTokChat()
+        LiveBus.clearGuestMessages()
+        LiveBus.hostNote("")
+        LiveBus.directorSuggestion.value = null
         applyStageSettings()
         val f = s.features
         if (f.saweria) {
@@ -273,7 +278,17 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
         if (!engine.practice) {
             if (s.enableTikTok) {
                 // Pembuat aplikasi: Euler Stream (API key dari Firestore). Pengguna lain: halaman live TikTok.
+                // Pengguna tunanetra (pembaca layar aktif): Euler Stream lewat server Natara. Lainnya: halaman live TikTok.
                 if (g.social.useEuler) g.euler.connect(s.tiktokUsername.removePrefix("@"), g.secure.get(SecureStore.EULER_API_KEY))
+                else if (com.natan.streambynatan.core.ScreenReaderGate.active(context)) {
+                    g.euler.connectViaServer(s.tiktokUsername.removePrefix("@"),
+                        listOf("https://api.natara-studio.my.id", "https://natara-thumbnail.natara-studio.workers.dev"),
+                        allowed = { com.natan.streambynatan.core.ScreenReaderGate.active(context) },
+                        fallback = { why ->
+                            LiveBus.feed("ℹ️ Komentar TikTok pindah ke pembaca halaman live ($why).")
+                            g.tiktok.connect(s.tiktokUsername)
+                        })
+                }
                 else g.tiktok.connect(s.tiktokUsername)
             }
             if (s.enableYouTube) g.ytChat.start(s.youtubeVideoId, g.secure.get(SecureStore.YOUTUBE_API_KEY))

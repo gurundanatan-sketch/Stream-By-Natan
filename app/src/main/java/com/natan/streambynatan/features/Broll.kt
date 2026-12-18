@@ -239,7 +239,7 @@ class BrollShow(private val context: Context, private val engine: LiveEngine) {
         // Gemini (gratis, kunci milik pengguna) jadi pemilih utama. Saran lama dipakai sebagai cadangan
         // kalau pengguna belum punya kunci Gemini, atau Gemini sedang gagal / kuotanya habis.
         val ai = g.settings.current.assistant
-        if (ai.brollAi && Gemini.hasKey && now >= aiBackoffUntil) {
+        if (ai.brollAi && Gemini.hasAnyTextKey && now >= aiBackoffUntil) {
             if (aiBusy) return
             val trig = triggered(text, ai.brollTriggers)
             val words = TextTools.normalize(text).split(' ').count { it.isNotBlank() }
