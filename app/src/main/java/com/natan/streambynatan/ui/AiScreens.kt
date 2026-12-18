@@ -61,35 +61,11 @@ fun GeminiPage(activity: MainActivity, s: AppSettings, up: AiUp) {
     )
 
     GlassCard {
-        SectionTitle("Kunci Gemini")
+        SectionTitle("Kunci Gemini dan Groq")
         Text(status, color = Neon.Cyan, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-        Text("Kunci Gemini dibuat dan diatur di tab Kunci API, termasuk pembuatan kunci otomatis.", color = Neon.Muted)
+        Text(if (com.natan.streambynatan.features.Groq.hasKey) "Kunci cadangan Groq tersimpan." else "Kunci cadangan Groq belum diisi.", color = Neon.Cyan)
+        Text("Kunci Gemini dan kunci cadangan Groq dibuat dan diatur di tab Kunci API.", color = Neon.Muted)
         GhostButton("Buka tab Kunci API", icon = Icons.Filled.Key) { activity.requestTab.value = 2 }
-    }
-
-    // ---------------- kunci cadangan Groq
-    var groq by remember { mutableStateOf(Graph.secure.get(SecureStore.GROQ_API_KEY)) }
-    var groqStatus by remember { mutableStateOf(if (com.natan.streambynatan.features.Groq.hasKey) "Kunci cadangan Groq tersimpan." else "Kunci cadangan Groq belum diisi.") }
-    RegisterSave {
-        if (groq.trim() != Graph.secure.get(SecureStore.GROQ_API_KEY)) Graph.secure.put(SecureStore.GROQ_API_KEY, groq.trim())
-    }
-    GlassCard {
-        SectionTitle("Kunci cadangan Groq")
-        Text("Kalau kuota Gemini gratis habis atau Gemini sedang sibuk, semua asisten AI otomatis memakai Groq. Gratis, kunci milikmu sendiri, disimpan terenkripsi hanya di HP ini. Groq tidak bisa membuat gambar atau suara; untuk suara dipakai suara HP.", color = Neon.Muted)
-        Field("Groq API key (diawali gsk_)", groq, secret = true) { groq = it }
-        NeonButton("Simpan dan uji kunci Groq", icon = Icons.Filled.Key) {
-            Graph.secure.put(SecureStore.GROQ_API_KEY, groq.trim())
-            groqStatus = "Menguji kunci Groq…"
-            scope.launch {
-                groqStatus = runCatching { com.natan.streambynatan.features.Groq.test(); "Kunci Groq berhasil. Cadangan siap." }
-                    .getOrElse { if ((it as? Gemini.GeminiException)?.keyProblem == true) "Kunci Groq salah." else "Groq belum bisa dihubungi. Coba lagi." }
-                activity.message.value = groqStatus
-            }
-        }
-        if (groq.isNotBlank()) GhostButton("Hapus kunci Groq dari HP ini", icon = Icons.Filled.Delete) {
-            groq = ""; Graph.secure.put(SecureStore.GROQ_API_KEY, ""); groqStatus = "Kunci Groq dihapus."
-        }
-        Text(groqStatus, color = Neon.Cyan, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
     }
 
     GlassCard {
