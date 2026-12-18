@@ -218,9 +218,9 @@ fun KeyMakerScreen(activity: MainActivity) {
             Text(eulStatus, color = Neon.Cyan, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             Text("Dengan kunci ini, komentar, hadiah, ikuti, dan bagikan dari live TikTok-mu dibaca lewat Euler Stream: lebih lengkap dan lebih stabil dibanding membaca halaman live TikTok. Paket Community gratis selamanya, tanpa kartu: 1.500 permintaan per hari, 100 live berbeda per hari, dan 25 sambungan sekaligus. Itu lebih dari cukup untuk satu akun. Tanpa kunci ini, komentar TikTok tetap dibaca dari halaman live TikTok seperti biasa.", color = Neon.Muted)
             listOf(
-                "Tekan Daftar di Euler Stream. Halaman berjudul Create an account (Buat akun) terbuka di browser.",
-                "Daftar dengan Google: ketuk dua kali tombol Google (TalkBack membacanya sebagai pilihan). Tulisan tombol yang sama berubah menjadi Click to confirm atau Klik untuk konfirmasi; ketuk dua kali lagi. Lalu muncul kotak verifikasi Cloudflare (Verify you are human atau Verifikasi bahwa Anda manusia); ketuk kotaknya dan tunggu beberapa detik sampai halaman pilih akun Google terbuka sendiri. Langkah ini diwajibkan situs Euler Stream, aplikasi tidak bisa melewatinya. Jangan tekan tulisan Masuk atau Sign in di bawah, itu untuk akun yang sudah ada. Cara lain: isi kolom Email (tertulis name@example.com), tekan Daftar dengan Email, lalu buka tautan yang dikirim ke emailmu.",
-                "Kalau ternyata sudah punya akun, di bagian bawah ada tulisan Already have an account? Sign in. Tekan Sign in, lalu masuk dengan cara yang sama.",
+                "Tekan Daftar di Euler Stream. Halaman Create an account (Buat akun) terbuka di browser.",
+                "Tekan tombol Google, lalu tekan sekali lagi untuk konfirmasi. Kalau muncul kotak verifikasi Cloudflare, centang kotaknya dan tunggu sebentar.",
+                "Pilih akun Google-mu. Bisa juga daftar lewat GitHub, Microsoft, atau email.",
                 "Setelah masuk, kamu dibawa ke Dashboard (dasbor) Euler Stream. Buka bagian API Keys (kunci API), lalu buat kunci baru dengan tombol pembuat kunci di sana.",
                 "Penting: kunci hanya ditampilkan SATU KALI. Langsung tekan tombol salin (copy) di sebelah kunci. Kalau terlewat, kuncinya tidak bisa dilihat lagi dan harus dibuat ulang.",
                 "Kembali ke Natara. Natara mengenali kunci yang baru kamu salin dan bertanya apakah kunci Euler Stream mau disimpan. Jawab Ya, lalu tunggu hasil ujinya.",
