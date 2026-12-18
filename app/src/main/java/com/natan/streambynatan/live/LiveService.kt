@@ -30,6 +30,7 @@ import kotlinx.coroutines.launch
  */
 class LiveService : LifecycleService() {
     private var wake: PowerManager.WakeLock? = null
+    private var screenWake: PowerManager.WakeLock? = null
     private var floating: FloatingControls? = null
     private var prevDnd = NotificationManager.INTERRUPTION_FILTER_ALL
     /** Jenis layanan latar depan yang sedang aktif (kamera, mikrofon, rekam layar). */
@@ -82,8 +83,14 @@ class LiveService : LifecycleService() {
         }
         engine = e
         val s = Graph.settings.current
+        val pm = getSystemService(PowerManager::class.java)
+        // prosesor tetap bangun selama live
+        wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "StreamByNatan:live").apply { acquire(6 * 60 * 60 * 1000L) }
         if (s.features.keepScreenOn) {
-            wake = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "StreamByNatan:live").apply { acquire(6 * 60 * 60 * 1000L) }
+            // "Layar tetap menyala" juga berlaku saat berbagi layar / di aplikasi lain (layar redup, tidak mati).
+            // Layar yang mati di tengah live bisa membuat lapisan grafis siaran kehilangan permukaannya.
+            @Suppress("DEPRECATION")
+            screenWake = pm.newWakeLock(PowerManager.SCREEN_DIM_WAKE_LOCK, "StreamByNatan:screen").apply { acquire(6 * 60 * 60 * 1000L) }
         }
         if (s.features.doNotDisturb) prevDnd = SystemHelpers.setDnd(this, true)
         e.start()
@@ -130,6 +137,7 @@ class LiveService : LifecycleService() {
             engine = null
             SystemHelpers.setDnd(this, false, prevDnd)
             runCatching { wake?.release() }
+            runCatching { screenWake?.release() }
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
             stopSelf()
         }
@@ -137,6 +145,8 @@ class LiveService : LifecycleService() {
 
     override fun onDestroy() {
         floating?.hide()
+        runCatching { if (wake?.isHeld == true) wake?.release() }
+        runCatching { if (screenWake?.isHeld == true) screenWake?.release() }
         super.onDestroy()
     }
 

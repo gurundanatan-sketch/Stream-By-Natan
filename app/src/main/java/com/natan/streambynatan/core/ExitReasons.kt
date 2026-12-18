@@ -23,8 +23,8 @@ object ExitReasons {
     /** Dipanggil saat live mulai / selesai, supaya tahu apakah aplikasi tertutup di tengah live. */
     fun markLive(context: Context, live: Boolean) {
         val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        if (live) p.edit().putLong("live_since", System.currentTimeMillis()).apply()
-        else p.edit().remove("live_since").apply()
+        if (live) { p.edit().putLong("live_since", System.currentTimeMillis()).apply(); LiveLog.start(context) }
+        else { p.edit().remove("live_since").apply(); LiveLog.stop() }
     }
 
     private fun reasonText(r: Int): String = when (r) {
@@ -86,8 +86,12 @@ object ExitReasons {
                 }
             }
         }
-        runCatching { java.io.File(context.filesDir, "penyebab_tertutup.txt").writeText(text) }
-        saveToDownloads(context, text)
+        val withLog = if (liveSince > 0) {
+            val log = LiveLog.tail(context)
+            if (log.isNotBlank()) text + "\nLog aplikasi terakhir sebelum tertutup:\n" + log + "\n" else text
+        } else text
+        runCatching { java.io.File(context.filesDir, "penyebab_tertutup.txt").writeText(withLog) }
+        saveToDownloads(context, withLog)
         val last = bad.last()
         val during = liveSince > 0 && last.timestamp >= liveSince
         (if (during) "Live sebelumnya berhenti karena " else "Aplikasi sebelumnya tertutup karena ") +

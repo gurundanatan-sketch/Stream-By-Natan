@@ -28,7 +28,6 @@ import com.natan.streambynatan.overlay.StageHost
 import com.pedro.common.ConnectChecker
 import com.pedro.encoder.input.gl.render.filters.BaseFilterRender
 import com.pedro.encoder.input.gl.render.filters.BrightnessFilterRender
-import com.pedro.encoder.input.gl.render.filters.`object`.ViewSurfaceFilterRender
 import com.pedro.encoder.input.sources.audio.AudioSource
 import com.pedro.encoder.input.sources.audio.MicrophoneSource
 import com.pedro.encoder.input.sources.audio.MixAudioSource
@@ -60,7 +59,7 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
 
     private lateinit var stream: MultiStream
     val stageHost = StageHost(context)
-    private val stageFilter = ViewSurfaceFilterRender()
+    private val stageFilter = SafeViewSurfaceFilter()
     private var brightness: BrightnessFilterRender? = null
     private var audioSource: AudioSource? = null
     private var effect: StudioAudioEffect? = null

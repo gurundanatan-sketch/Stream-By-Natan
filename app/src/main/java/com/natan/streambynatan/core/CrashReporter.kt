@@ -41,7 +41,7 @@ object CrashReporter {
     private fun harmless(e: Throwable): Boolean {
         val trace = e.stackTrace.joinToString { it.className }
         return (e is android.view.WindowManager.InvalidDisplayException || e is android.view.WindowManager.BadTokenException) &&
-            (trace.contains("ViewSurfaceFilterRender") || trace.contains("Presentation"))
+            (trace.contains("ViewSurfaceFilter") || trace.contains("Presentation"))
     }
 
     fun install(context: Context) {
