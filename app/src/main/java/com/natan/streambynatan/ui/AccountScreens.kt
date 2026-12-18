@@ -79,7 +79,7 @@ fun AccountScreen(activity: MainActivity, page: String, go: (String) -> Unit, on
 }
 
 @Composable
-private fun BackRow(title: String, onSave: (() -> Unit)? = null, onBack: () -> Unit) {
+private fun BackRow(title: String, onBack: () -> Unit, onSave: (() -> Unit)? = null) {
     if (onSave != null) PageTopBar(onBack = onBack, onSave = onSave)
     else Row(verticalAlignment = Alignment.CenterVertically) {
         GhostButton("Kembali", icon = Icons.Filled.ArrowBack, onClick = onBack)
