@@ -87,15 +87,18 @@ jobs:
 
       - name: Periksa tanda tangan APK
         run: |
+          ls -la app/build/outputs/apk/release/
           APKSIGNER=$(ls $ANDROID_HOME/build-tools/*/apksigner | tail -1)
-          "$APKSIGNER" verify --print-certs app/build/outputs/apk/release/*.apk | head -5 || true
+          "$APKSIGNER" verify --print-certs app/build/outputs/apk/release/*universal*.apk | head -5 || true
 
       - name: Beri nama APK
         run: |
           mkdir -p out
-          cp app/build/outputs/apk/release/*.apk "out/StreamByNatan-v1.0.${GITHUB_RUN_NUMBER}.apk"
-          # nama tetap untuk tombol "Unduh aplikasi" di halaman undangan (releases/latest/download/StreamByNatan.apk)
-          cp app/build/outputs/apk/release/*.apk "out/StreamByNatan.apk"
+          # universal (64 & 32 bit) memakai nama lama supaya link & pembaruan versi lama tetap jalan
+          cp app/build/outputs/apk/release/*universal*.apk "out/StreamByNatan.apk"
+          cp app/build/outputs/apk/release/*universal*.apk "out/StreamByNatan-v1.0.${GITHUB_RUN_NUMBER}.apk"
+          # khusus HP 64-bit (lebih kecil): releases/latest/download/StreamByNatan-arm64.apk
+          cp app/build/outputs/apk/release/*arm64-v8a*.apk "out/StreamByNatan-arm64.apk"
           ls -la out
 
       - name: Simpan APK sebagai artifact

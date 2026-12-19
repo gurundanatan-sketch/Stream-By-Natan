@@ -204,7 +204,9 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
         applyStageSettings()
         val f = s.features
         if (f.saweria) {
-            host.setSaweria(g.secure.get(SecureStore.SAWERIA_OVERLAY))
+            // mode webhook: donasi datang dari server Natara (lebih ringan, tanpa halaman overlay tersembunyi)
+            if (s.saweria.webhook) { saweriaHook = SaweriaHook(g.app).also { it.start() } }
+            else host.setSaweria(g.secure.get(SecureStore.SAWERIA_OVERLAY))
             host.setMediaShare(g.secure.get(SecureStore.SAWERIA_MEDIASHARE))
         }
         if (f.music) g.sounds.startMusic(s.music.trackId, s.music.customPath, s.music.loop)
@@ -302,7 +304,10 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
         if (st.tiktokUsername.isNotBlank()) put("tiktok", "https://www.tiktok.com/@${st.tiktokUsername.removePrefix("@")}/live")
     }
 
+    private var saweriaHook: SaweriaHook? = null
+
     fun stop() {
+        runCatching { saweriaHook?.stop() }; saweriaHook = null
         if (wentLive) runCatching { extras.stop() }
         if (wentLive) { runCatching { audience.stop() }; runCatching { insight.stop() } }
         if (!engine.practice && wentLive) g.social.publishLive(false, emptyMap())

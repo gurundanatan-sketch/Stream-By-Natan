@@ -131,6 +131,8 @@ class SecureStore(context: Context) {
         const val YOUTUBE_API_KEY = "youtube_api_key"
         const val SAWERIA_OVERLAY = "saweria_overlay"
         const val SAWERIA_MEDIASHARE = "saweria_mediashare"
+        /** Kode alamat webhook Saweria milik pengguna (acak, dibuat aplikasi). */
+        const val SAWERIA_HOOK = "saweria_hook"
         /** Kunci Gemini milik pengguna sendiri: hanya di HP ini, tidak pernah ke Firestore. */
         const val GEMINI_API_KEY = "gemini_api_key"
         const val GROQ_API_KEY = "groq_api_key"

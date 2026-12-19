@@ -14,7 +14,9 @@
   <h1>Unduh aplikasi</h1>
   <p>Live ke YouTube & TikTok sekaligus, dan gabung jadi tamu live. Gratis.</p>
   <section class="card">
-    <a id="apk" class="btn primary" href="https://github.com/gurundanatan-sketch/Stream-By-Natan/releases/latest/download/StreamByNatan.apk">Unduh APK terbaru</a>
+    <a id="apk" class="btn primary" href="https://github.com/gurundanatan-sketch/Stream-By-Natan/releases/latest/download/StreamByNatan-arm64.apk" download>Unduh APK terbaru</a>
+    <p id="installHint" role="status" aria-live="assertive" hidden><b>Unduhan dimulai.</b> Setelah selesai, ketuk <b>Buka</b>, lalu ketuk <b>Instal</b>.</p>
+    <p class="small">HP lama (32-bit) atau APK tidak mau terpasang? <a id="apkU" href="https://github.com/gurundanatan-sketch/Stream-By-Natan/releases/latest/download/StreamByNatan.apk" download>Unduh versi untuk semua HP</a>.</p>
     <a id="back" class="btn" href="#" hidden>Sudah terpasang? Buka undangan lagi</a>
     <a id="browser" class="btn ghost" href="#" hidden>Masuk lewat browser saja</a>
   </section>
@@ -22,7 +24,7 @@
     <h2>Cara pasang</h2>
     <ol>
       <li>Tekan <b>Unduh APK terbaru</b>. Tunggu sampai selesai.</li>
-      <li>Buka file <b>StreamByNatan.apk</b> dari notifikasi atau folder Download.</li>
+      <li>Setelah selesai, ketuk <b>Buka</b> di pemberitahuan unduhan (atau buka file dari folder Download).</li>
       <li>Kalau diminta, izinkan <b>Pasang aplikasi tidak dikenal</b> untuk browser ini, lalu tekan <b>Pasang</b>.</li>
       <li>Kalau kamu diundang jadi tamu, kembali ke halaman ini dan tekan <b>Sudah terpasang? Buka undangan lagi</b>.</li>
     </ol>
@@ -31,6 +33,9 @@
 </main>
 <script>
 (function () {
+  var hint = function () { document.getElementById('installHint').hidden = false; };
+  document.getElementById('apk').addEventListener('click', hint);
+  document.getElementById('apkU').addEventListener('click', hint);
   var p = new URLSearchParams(location.search);
   var room = (p.get('room') || '').replace(/[^A-Za-z0-9_-]/g, '');
   if (!room) return;

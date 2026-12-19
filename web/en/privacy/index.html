@@ -30,7 +30,7 @@
     <li><b>App settings</b>, live notes, lyrics, quiz questions, rundown, themes, overlays and live profiles.</li>
     <li><b>Live recordings</b>, automatic clips and transcripts (if the transcript feature is on). They stay in app storage, not in your gallery, unless you export them to Downloads yourself.</li>
     <li><b>Loyal viewer list</b>: the display names and visit counts of commenters, used for greetings. Viewer data that came from YouTube is deleted automatically if it is not refreshed within 30 days.</li>
-    <li><b>Crash reports</b>: stored on the device and sent only if you choose to send them.</li>
+    <li><b>Crash reports</b>: stored on the device. When the app is opened again, a copy is sent automatically to the Natara server (Cloudflare) so the error can be fixed. Only the app version, device make and model, Android version and the technical stack trace are sent; no name, email, account or keys (text that looks like an email, link or key is removed before sending). At most the last 300 reports are kept.</li>
   </ul>
 
   <h2>3. Data stored on our servers (Google Firebase)</h2>
@@ -103,7 +103,8 @@
     <li><b>YouTube</b> (YouTube API Services) – <a href="https://policies.google.com/privacy">Google Privacy Policy</a>.</li>
     <li><b>TikTok</b>: the stream is sent with your own stream key. Comments are read from TikTok's public live page inside the app – <a href="https://www.tiktok.com/legal/privacy-policy">TikTok privacy</a>.</li>
     <li><b>Facebook, Instagram and other RTMP servers</b>: they only receive the stream, using your own stream key.</li>
-    <li><b>Saweria</b> (if you connect it): the overlay link is stored on your device.</li>
+    <li><b>Saweria</b> (if you connect it): the overlay link is stored on your device. If you use webhook mode, Saweria sends donation data (donor name, amount, message and the donor email recorded by Saweria) to your own webhook address on the Natara server, which forwards it to your phone. The server keeps it for at most 1 hour so it is not lost if your phone briefly disconnects.</li>
+    <li><b>Cloudflare</b> (Natara server: guest waiting room, waiting-room stream via Cloudflare Realtime, Saweria webhook relay, crash reports) – <a href=\"https://www.cloudflare.com/privacypolicy/\">Cloudflare privacy</a>.</li>
     <li><b>Google Gemini API</b> (optional, using your own API key, stored encrypted only on your device): commands and questions for the Hallo Natara assistant, the list of on-screen text when you give a screen command, the description and photos you choose for thumbnails, topics for titles and descriptions, and B-roll trigger sentences are sent directly from your device to Google for processing, subject to the <a href="https://ai.google.dev/gemini-api/terms">Gemini API Terms</a> and the <a href="https://policies.google.com/privacy">Google Privacy Policy</a>.</li>
     <li><b>Cloudflare Workers AI</b> (Natara's thumbnail background generator): only the background description text and your Natara sign-in token are sent, to generate the background image and count the daily allowance. Your photos are not sent; people in photos are cut out on the device.</li>
     <li><b>Groq API</b> (optional backup for Gemini, using your own API key stored encrypted only on your device): when Gemini is unavailable or out of quota, the same text requests are sent directly from your device to Groq – <a href="https://groq.com/privacy-policy/">Groq privacy</a>.</li>

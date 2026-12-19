@@ -44,6 +44,20 @@
     <p class="status" id="status" role="status" aria-live="polite">Menyiapkan…</p>
   </section>
 
+  <section class="card" id="liveCard" hidden aria-labelledby="liveTitle">
+    <h2 id="liveTitle" style="margin:0 0 6px;font-size:18px">Siaran langsung</h2>
+    <p class="muted" id="liveStatus" role="status" aria-live="polite">Menyambung ke ruang tunggu…</p>
+    <video id="liveVideo" autoplay playsinline controls aria-label="Video siaran langsung host" style="aspect-ratio:16/9;object-fit:contain"></video>
+    <p class="muted">Di ruang tunggu kamu bisa menonton, mendengar, dan ngobrol dengan tamu lain. Mikrofonmu belum terkirim sampai host memasukkanmu.</p>
+  </section>
+  <section class="card" id="roomCard" hidden>
+    <h2 style="margin:0 0 6px;font-size:18px" id="roomTitle">Chat ruang tunggu</h2>
+    <div class="msgs" id="roomMsgs" role="log" aria-live="polite" aria-label="Chat ruang tunggu"></div>
+    <label for="roomInput" class="muted">Tulis pesan untuk semua</label>
+    <input id="roomInput" maxlength="300" placeholder="Contoh: Halo semua!">
+    <button class="ghost" id="roomSend">Kirim ke chat ruang tunggu</button>
+  </section>
+
   <section class="card" id="mediaCard" hidden>
     <video id="preview" autoplay playsinline muted aria-label="Pratinjau kamera kamu"></video>
     <div class="row">
@@ -71,6 +85,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check-compat.js"></script>
 <script src="/appcheck.js"></script>
 <script src="config.js"></script>
+<script src="room.js"></script>
 <script src="guest.js"></script>
 </body>
 </html>

@@ -287,11 +287,11 @@ class GuestManager(private val context: Context) {
             }
         }
         // perintah moderator lewat server Cloudflare (lebih cepat dari Firestore); hanya moderator terdaftar
-        r.onCommand = { type, data, uid, _ ->
+        r.onCommand = { type, data, uid, name ->
             if (uid in moderatorUids) {
                 val map = HashMap<String, Any?>()
                 data.keys().forEach { k -> map[k] = data.opt(k) }
-                map["by"] = uid
+                map["by"] = name.ifBlank { "Moderator" }; map["uid"] = uid
                 onCommand?.invoke(type, map)
             }
         }

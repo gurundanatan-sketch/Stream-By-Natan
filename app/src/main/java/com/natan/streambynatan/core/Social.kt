@@ -341,8 +341,21 @@ class Social(private val context: Context) {
         db!!.collection("moderating").document(me).collection("hosts").get().await().documents.mapNotNull { profileOf(it.id) }
     }.getOrDefault(emptyList())
 
+    /** Sambungan cepat moderator ke ruang host lewat server Cloudflare (cadangan: Firestore). */
+    private var modRoom: Pair<String, com.natan.streambynatan.guest.LiveRoom>? = null
+
     /** Moderator mengirim perintah ke HP host (dijalankan di sana). */
     fun sendCommand(room: String, type: String, data: Map<String, Any?> = emptyMap()) {
+        val cur = modRoom
+        val lr = if (cur?.first == room) cur.second else {
+            cur?.second?.close()
+            com.natan.streambynatan.guest.LiveRoom(room, "mod", (Graph.firebase.displayName ?: "Moderator").take(40)).also { it.connect(); modRoom = room to it }
+        }
+        if (lr.connected.value) {
+            val js = org.json.JSONObject()
+            data.forEach { (k, v) -> js.put(k, v) }
+            if (lr.sendCommand(type, js)) return
+        }
         db?.collection("rooms")?.document(room)?.collection("commands")?.add(data + mapOf(
             "type" to type, "by" to (Graph.firebase.displayName ?: "Moderator"), "at" to System.currentTimeMillis(), "done" to false,
             "uid" to (uid ?: ""),

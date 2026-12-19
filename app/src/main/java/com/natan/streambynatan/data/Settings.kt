@@ -788,6 +788,8 @@ data class OfferingConfig(
 data class SaweriaConfig(
     val pageLink: String = "",
     val showQrOnCommand: Boolean = true,
+    /** Donasi diterima lewat webhook (server Natara) alih-alih membaca halaman overlay: lebih ringan & pasti. */
+    val webhook: Boolean = false,
 )
 
 @Serializable

@@ -155,7 +155,7 @@ export class Room {
     this.broadcast({ t: "count", n: this.guests() });
     return new Response(null, { status: 101, webSocket: pair[0] });
   }
-  guests() { return this.state.getWebSockets("guest").length; }
+  guests(except) { return this.state.getWebSockets("guest").filter((w) => w !== except && w.readyState === 1).length; }
   broadcast(msg, tag) {
     const s = JSON.stringify(msg);
     for (const ws of (tag ? this.state.getWebSockets(tag) : this.state.getWebSockets())) { try { ws.send(s); } catch {} }
@@ -186,8 +186,8 @@ export class Room {
       this.broadcast({ t: "cmd", type: cleanText(m.type, 40), data: m.data && typeof m.data === "object" ? m.data : {}, uid: a.uid, name: a.name, at: now }, "host");
     }
   }
-  async webSocketClose(ws) { try { ws.close(); } catch {} this.broadcast({ t: "count", n: this.guests() }); }
-  async webSocketError(ws) { this.broadcast({ t: "count", n: this.guests() }); }
+  async webSocketClose(ws) { try { ws.close(); } catch {} this.broadcast({ t: "count", n: this.guests(ws) }); }
+  async webSocketError(ws) { this.broadcast({ t: "count", n: this.guests(ws) }); }
 }
 
 /** Perkiraan pemakaian Realtime SFU per bulan (MB), supaya tetap di dalam jatah gratis. */

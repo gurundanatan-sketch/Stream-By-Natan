@@ -175,7 +175,11 @@ object Updater {
                 val tag = js.optString("tag_name")
                 val code = tag.substringAfterLast('.').toIntOrNull() ?: return@runCatching null
                 val assets = js.optJSONArray("assets") ?: return@runCatching null
-                val apk = (0 until assets.length()).map { assets.getJSONObject(it) }.firstOrNull { it.optString("name").endsWith(".apk") } ?: return@runCatching null
+                val all = (0 until assets.length()).map { assets.getJSONObject(it) }.filter { it.optString("name").endsWith(".apk") }
+                // HP 64-bit memakai APK khusus arm64 (lebih kecil); HP lama memakai APK universal
+                val arm64 = android.os.Build.SUPPORTED_ABIS.contains("arm64-v8a")
+                val apk = (if (arm64) all.firstOrNull { it.optString("name") == "StreamByNatan-arm64.apk" } else null)
+                    ?: all.firstOrNull { it.optString("name") == "StreamByNatan.apk" } ?: all.firstOrNull() ?: return@runCatching null
                 if (code > BuildConfig.VERSION_CODE) Release(code, js.optString("name", tag), apk.optString("browser_download_url")) else null
             }
         }.getOrNull()

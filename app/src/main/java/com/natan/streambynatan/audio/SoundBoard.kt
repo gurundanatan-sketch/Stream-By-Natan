@@ -61,6 +61,10 @@ class SoundBoard(private val context: Context, private val mixer: PcmMixer) {
             }
             return AudioDecoder.decode(context, AudioDecoder.Src.UriSrc(Uri.parse(c.uri)), mixer.sampleRate, mixer.channels, c.startMs, c.endMs, maxSeconds = 30)
         }
+        // bahan unduhan (efek suara tambahan dari menu Sempurnakan)
+        com.natan.streambynatan.features.Bahan.fileOf(context, id)?.let { f ->
+            return AudioDecoder.decode(context, AudioDecoder.Src.FileSrc(f), mixer.sampleRate, mixer.channels, maxSeconds = 30)
+        }
         val res = rawId(id); if (res == 0) return null
         AudioDecoder.decode(context, AudioDecoder.Src.Raw(res), mixer.sampleRate, mixer.channels, maxSeconds = 30)
     }.getOrNull()
@@ -71,6 +75,8 @@ class SoundBoard(private val context: Context, private val mixer: PcmMixer) {
         stopMusic()
         val src = when {
             customPath.isNotBlank() -> AudioDecoder.Src.UriSrc(Uri.parse(customPath))
+            trackId.isNotBlank() && com.natan.streambynatan.features.Bahan.fileOf(context, trackId) != null ->
+                AudioDecoder.Src.FileSrc(com.natan.streambynatan.features.Bahan.fileOf(context, trackId)!!)
             trackId.isNotBlank() && rawId(trackId) != 0 -> AudioDecoder.Src.Raw(rawId(trackId))
             else -> musicTracks.firstOrNull()?.let { AudioDecoder.Src.Raw(rawId(it.id)) } ?: return false
         }

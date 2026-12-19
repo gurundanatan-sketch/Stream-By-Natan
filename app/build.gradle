@@ -56,8 +56,17 @@ android {
         buildConfigField 'String', 'HOSTING_URL', "\"https://${siteHost}\""
         manifestPlaceholders = [hostingHost: siteHost, hostingHost2: "${hostingId}.web.app", hostingHost3: "${hostingId}.firebaseapp.com", hostingHost4: "natara-studio.web.app"]
         vectorDrawables { useSupportLibrary true }
-        // HP Android modern (32 & 64 bit). Membuat APK lebih kecil karena FFmpeg & WebRTC cukup besar.
-        ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }
+    }
+
+    // Dua APK: khusus HP 64-bit (arm64, lebih kecil, dipakai hampir semua HP sekarang)
+    // dan universal (64 & 32 bit, untuk HP lama). FFmpeg & WebRTC besar, jadi dipisah per jenis prosesor.
+    splits {
+        abi {
+            enable true
+            reset()
+            include 'arm64-v8a', 'armeabi-v7a'
+            universalApk true
+        }
     }
 
     signingConfigs {

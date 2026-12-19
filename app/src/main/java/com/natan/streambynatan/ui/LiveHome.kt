@@ -151,6 +151,12 @@ private fun GoLivePanel(activity: MainActivity, openAccount: (String) -> Unit) {
             ChoiceRow("Sisi gambar tegak", listOf("left" to "Kiri", "right" to "Kanan"), if (settings.layout.portraitImageSide == "right") "right" else "left") { v ->
                 Graph.settings.update { it.copy(layout = it.layout.copy(portraitImageSide = v)) }
             }
+            // Komentar TikTok tanpa kunci Euler dibaca lewat halaman TikTok tersembunyi (lebih berat & bikin HP panas)
+            if (settings.enableTikTok && Graph.secure.get(SecureStore.EULER_API_KEY).isBlank()) GlassCard {
+                Text("Biar HP lebih ringan saat live TikTok", style = MaterialTheme.typography.titleMedium, color = Neon.Amber)
+                Text("Sekarang komentar TikTok dibaca lewat halaman TikTok yang dibuka diam-diam di HP. Cara ini cukup berat: HP lebih cepat panas dan baterai lebih boros. Dengan kunci Euler Stream (gratis), komentar, hadiah, dan like datang langsung dari server, jadi jauh lebih ringan.", color = Neon.Muted)
+                GhostButton("Buat kunci Euler Stream (gratis)", icon = Icons.Filled.Key) { activity.requestTab.value = 2 }
+            }
             if (settings.enableTikTok) GlassCard {
                 Text("Tampilan di TikTok", style = MaterialTheme.typography.titleMedium)
                 ChoiceRow("", listOf("native" to "Mendatar asli (seperti TikTok Live Studio)", "frame" to "Bingkai tegak (judul + latar buram)"), settings.layout.tiktokLandscape) { v ->
@@ -935,6 +941,7 @@ private fun EnhanceSheet(activity: MainActivity) {
             }
             if (ids.isEmpty()) Text("Tidak ada efek suara yang cocok.", color = Neon.Muted)
             TileGrid(ids) { id, m -> PickTile(labels[id] ?: id, false, m, icon = Icons.Filled.Campaign) { Graph.sounds.play(id, s.giftSfx.volume, s.customSounds) } }
+            BahanSection(activity, "sfx") { id -> Graph.sounds.play(id, s.giftSfx.volume, s.customSounds) }
         }
         // ---------------- mikrofon & pengubah suara
         "mic" -> {
@@ -1000,7 +1007,49 @@ private fun EnhanceSheet(activity: MainActivity) {
                     if (Graph.sounds.musicPlaying) Graph.sounds.startMusic(t.id, "", s.music.loop)
                 }
             }
+            BahanSection(activity, "music", selected = if (s.music.customPath.isBlank()) s.music.trackId else "") { id ->
+                upd { it.copy(music = it.music.copy(trackId = id, customPath = "")) }
+                Graph.sounds.startMusic(id, "", s.music.loop)
+            }
         }
+    }
+}
+
+/**
+ * Bahan unduhan (efek suara / musik tambahan): ketuk untuk mengunduh, ketuk lagi untuk memakai.
+ * Tersimpan hanya di aplikasi (tidak masuk galeri) dan bisa dihapus semua sekaligus.
+ */
+@Composable
+private fun BahanSection(activity: MainActivity, kind: String, selected: String = "", onUse: (String) -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val items by com.natan.streambynatan.features.Bahan.items.collectAsState()
+    val have by com.natan.streambynatan.features.Bahan.downloaded.collectAsState()
+    val busy by com.natan.streambynatan.features.Bahan.busy.collectAsState()
+    val status by com.natan.streambynatan.features.Bahan.status.collectAsState()
+    LaunchedEffect(Unit) { com.natan.streambynatan.features.Bahan.load(ctx) }
+    val list = items.filter { it.kind == kind }
+    SectionTitle(if (kind == "music") "Musik tambahan (unduh)" else "Efek suara tambahan (unduh)")
+    Text("Ketuk untuk mengunduh, lalu ketuk lagi untuk memakai. Disimpan di aplikasi saja, tidak masuk galeri.", color = Neon.Muted)
+    if (status.isNotBlank()) Text(status, color = Neon.Amber)
+    if (list.isEmpty() && status.isBlank()) Text("Memuat daftar…", color = Neon.Muted)
+    TileGrid(list, columns = if (kind == "music") 2 else 3) { b, m ->
+        val got = b.id in have
+        val loading = b.id in busy
+        val label = when { loading -> "Mengunduh ${b.label}…"; got -> b.label; else -> "Unduh ${b.label} (${b.sizeText})" }
+        PickTile(label, got && b.id == selected, m, icon = if (got) (if (kind == "music") Icons.Filled.MusicNote else Icons.Filled.Campaign) else Icons.Filled.Download) {
+            if (loading) return@PickTile
+            if (got) onUse(b.id)
+            else scope.launch {
+                val ok = com.natan.streambynatan.features.Bahan.download(ctx, b)
+                activity.message.value = if (ok) "${b.label} sudah diunduh. Ketuk lagi untuk memakai." else "Gagal mengunduh ${b.label}. Periksa internet lalu coba lagi."
+            }
+        }
+    }
+    if (have.any { id -> list.any { it.id == id } }) GhostButton("Hapus bahan yang diunduh", icon = Icons.Filled.Delete) {
+        if (kind == "music" && have.contains(selected)) Graph.sounds.stopMusic()
+        val freed = com.natan.streambynatan.features.Bahan.deleteAll(ctx)
+        activity.message.value = "Bahan unduhan dihapus (${freed / 1000} KB dibebaskan)."
     }
 }
 
