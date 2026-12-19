@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.rememberScrollState
@@ -298,6 +299,18 @@ private fun LiveDashboard(activity: MainActivity, openAccount: (String) -> Unit,
                 }
             },
         )
+        // kotak tamu di layar: TalkBack membacakan nama tamu saat kotaknya disentuh
+        val guestRegions by (engine?.stageHost?.stage?.guestRegions ?: kotlinx.coroutines.flow.MutableStateFlow(emptyList<com.natan.streambynatan.overlay.StageView.GuestRegion>())).collectAsState()
+        if (guestRegions.isNotEmpty()) androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+            guestRegions.forEach { g ->
+                Box(
+                    Modifier
+                        .offset(x = maxWidth * g.l, y = maxHeight * g.t)
+                        .size(width = maxWidth * (g.r - g.l), height = maxHeight * (g.b - g.t))
+                        .semantics { contentDescription = "Tamu ${g.name}, sedang tampil di layar" },
+                )
+            }
+        }
 
         Column(Modifier.fillMaxSize().padding(12.dp)) {
             // baris status atas

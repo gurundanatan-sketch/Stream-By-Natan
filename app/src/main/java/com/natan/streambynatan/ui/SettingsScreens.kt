@@ -734,6 +734,7 @@ private fun CameraPage(activity: MainActivity, s: AppSettings, up: Up) {
         Field("Server TURN (opsional)", s.guest.turnUrl) { v -> up { it.copy(guest = it.guest.copy(turnUrl = v.trim())) } }
         Field("Nama pengguna TURN", s.guest.turnUser) { v -> up { it.copy(guest = it.guest.copy(turnUser = v)) } }
         Field("Kata sandi TURN", s.guest.turnPass, secret = true) { v -> up { it.copy(guest = it.guest.copy(turnPass = v)) } }
+        SwitchRow("Tamu di ruang tunggu bisa menonton siaran (480p)", s.guest.waitingRoomBroadcast) { v -> up { it.copy(guest = it.guest.copy(waitingRoomBroadcast = v)) } }
         var link by remember { mutableStateOf("") }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             GhostButton("Link tamu (tetap)", Modifier.weight(1f)) { link = Graph.guests.link(s.guest, "guest") }

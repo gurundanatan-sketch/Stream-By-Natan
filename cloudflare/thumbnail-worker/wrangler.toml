@@ -14,10 +14,34 @@ binding = "AI"
 name = "QUOTA"
 class_name = "Quota"
 
+[[durable_objects.bindings]]
+name = "ROOM"
+class_name = "Room"
+
+[[durable_objects.bindings]]
+name = "METER"
+class_name = "Meter"
+
+[[durable_objects.bindings]]
+name = "HOOK"
+class_name = "Hook"
+
+[[durable_objects.bindings]]
+name = "CRASH"
+class_name = "Crash"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Quota"]
 
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["Room", "Meter", "Hook", "Crash"]
+
+# Rahasia (diisi lewat dasbor/API, tidak ditulis di sini): SFU_SECRET, CRASH_READ_KEY
+
 [vars]
 FIREBASE_PROJECT = "stream-by-natan-29448"
 DAILY_LIMIT = "5"
+SFU_APP = "2f8da5a765f3ef93ff769c8643d8899f"
+SFU_FREE_GB = "1000"

@@ -50,6 +50,12 @@ class StageView(context: Context) : View(context) {
     @Volatile var subtitleScale: Float = 1f
     /** Bitmap tamu (WebRTC) yang ditampilkan sebagai kotak kecil. */
     val guestTiles = ConcurrentHashMap<String, Pair<String, Bitmap>>()
+
+    /** Posisi kotak tamu di layar (pecahan 0..1), untuk dibacakan TalkBack saat disentuh. */
+    data class GuestRegion(val name: String, val l: Float, val t: Float, val r: Float, val b: Float)
+    private val _guestRegions = kotlinx.coroutines.flow.MutableStateFlow<List<GuestRegion>>(emptyList())
+    val guestRegions: kotlinx.coroutines.flow.StateFlow<List<GuestRegion>> = _guestRegions
+    private fun r2(v: Float) = Math.round(v * 50f) / 50f
     /** Teks layar bebas dari host (Sempurnakan > Teks layar). */
     @Volatile var screenText: com.natan.streambynatan.data.ScreenTextConfig? = null
     /** Papan nama: (nama, keterangan), posisi bottom_left | top_left | top_right. */
@@ -456,7 +462,8 @@ class StageView(context: Context) : View(context) {
     }
 
     private fun drawGuests(c: Canvas, w: Int, h: Int) {
-        if (guestTiles.isEmpty()) return
+        if (guestTiles.isEmpty()) { if (_guestRegions.value.isNotEmpty()) _guestRegions.value = emptyList(); return }
+        val regions = ArrayList<GuestRegion>()
         val tileW = w * 0.32f
         var y = h * 0.14f
         for ((_, pair) in guestTiles) {
@@ -471,8 +478,10 @@ class StageView(context: Context) : View(context) {
             boxPaint.color = 0xAA000000.toInt()
             c.drawRect(r.left, r.bottom - tickerPaint.textSize * 1.5f, r.right, r.bottom, boxPaint)
             c.drawText(name, r.left + 10, r.bottom - tickerPaint.textSize * 0.4f, tickerPaint)
+            regions += GuestRegion(name, r2(r.left / w), r2(r.top / h), r2(r.right / w), r2(r.bottom / h))
             y += tileH + 24
         }
+        if (regions != _guestRegions.value) _guestRegions.value = regions
     }
 
     companion object {

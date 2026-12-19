@@ -13,6 +13,7 @@ import com.google.firebase.firestore.ListenerRegistration
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import org.webrtc.AudioTrack
 import org.webrtc.Camera2Enumerator
 import org.webrtc.CameraVideoCapturer
@@ -62,6 +63,11 @@ class GuestClient(private val context: Context) {
         val costreamStatus: String = "",
         /** Tidak memakai headset: peringatan untuk HP kamera tambahan (suara pembaca layar bisa tertangkap mikrofon host). */
         val noHeadset: Boolean = false,
+        /** Chat bersama ruang tunggu (semua tamu yang menunggu + host + moderator): (nama, isi). */
+        val roomChat: List<Pair<String, String>> = emptyList(),
+        val roomCount: Int = 0,
+        /** Status menonton siaran dari ruang tunggu. */
+        val watchStatus: String = "",
     )
     enum class Phase { IDLE, WAITING, CONNECTING, ONSTAGE, KICKED, LEFT, ERROR }
 
@@ -92,6 +98,14 @@ class GuestClient(private val context: Context) {
     private var mode = "guest"
     private var preview: VideoSink? = null
     private val addedHostCandidates = HashSet<String>()
+
+    // ruang tunggu Cloudflare: menonton 480p + chat bersama, tanpa mikrofon
+    private var room: LiveRoom? = null
+    private var viewer: SfuLink.Viewer? = null
+    private var roomScope: kotlinx.coroutines.CoroutineScope? = null
+    private val _waitVideo = MutableStateFlow<VideoTrack?>(null)
+    /** Video siaran host untuk ditonton selama menunggu (null = belum ada / suara saja). */
+    val waitVideo: StateFlow<VideoTrack?> = _waitVideo
 
     /** Siaran tamu ke channel-nya sendiri. */
     val costream = GuestCostream(context)
@@ -231,6 +245,7 @@ class GuestClient(private val context: Context) {
                 if (pos >= 0) set { it.copy(queuePos = pos + 1, queueSize = list.size, status = "Kamu di ruang tunggu, antrean ke-${pos + 1} dari ${list.size}. Tunggu host memasukkanmu.") }
             }
         }
+        if (mode == "guest") openWaitingRoom(room, shown)
         regs += ref.addSnapshotListener { doc, _ -> doc?.let { onMyDoc(it) } }
         // balasan host / moderator
         regs += ref.collection("messages").addSnapshotListener { snap, _ ->
@@ -243,10 +258,57 @@ class GuestClient(private val context: Context) {
         }
     }
 
+    private fun openWaitingRoom(roomId: String, shown: String) {
+        closeWaitingRoom()
+        val f = factory ?: return
+        val r = LiveRoom(roomId, "guest", shown)
+        val v = SfuLink.Viewer(f, roomId)
+        v.onVideo = { t -> _waitVideo.value = t }
+        v.onStatus = { msg -> set { it.copy(watchStatus = msg) } }
+        room = r; viewer = v
+        val sc = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main)
+        roomScope = sc
+        sc.launch { r.chat.collect { list -> set { it.copy(roomChat = list.map { c -> (if (c.role == "host") "Host ${c.name}" else if (c.role == "mod") "Moderator ${c.name}" else c.name) to c.text }) } } }
+        sc.launch { r.count.collect { n -> set { it.copy(roomCount = n) } } }
+        var watching: String? = null
+        sc.launch {
+            r.sfu.collect { sfu ->
+                if (_ui.value.phase != Phase.WAITING) return@collect
+                if (sfu == null) {
+                    if (watching != null) { v.stop(); watching = null }
+                    set { it.copy(watchStatus = "Host belum menyalakan siaran ruang tunggu.") }
+                } else if (watching != sfu.sessionId) {
+                    v.stop(); watching = sfu.sessionId
+                    set { it.copy(watchStatus = "Membuka siaran…") }
+                    v.start()
+                }
+            }
+        }
+        r.connect()
+    }
+
+    /** Berhenti menonton (misalnya setelah dimasukkan host: sekarang tersambung langsung). */
+    private fun stopWatching() {
+        viewer?.stop()
+        _waitVideo.value = null
+        set { it.copy(watchStatus = "") }
+    }
+
+    private fun closeWaitingRoom() {
+        stopWatching()
+        roomScope?.let { runCatching { it.coroutineContext[kotlinx.coroutines.Job]?.cancel() } }
+        roomScope = null
+        room?.close(); room = null; viewer = null
+    }
+
+    /** Kirim pesan ke chat ruang tunggu (dibaca semua tamu yang menunggu, host, dan moderator). */
+    fun sendRoomChat(text: String): Boolean = room?.sendChat(text) == true
+
     private fun onMyDoc(d: DocumentSnapshot) {
         val status = d.getString("status") ?: return
         if (status == "admitted" && pc == null) {
             set { it.copy(phase = Phase.CONNECTING, status = "Host memasukkanmu. Menyambung…") }
+            stopWatching()
             connect()
         }
         if (status == "kicked") {
@@ -522,6 +584,7 @@ class GuestClient(private val context: Context) {
 
     private fun cleanup() {
         main.removeCallbacks(levelTick)
+        closeWaitingRoom()
         stopCostream()
         screenTap?.stop(); screenTap = null
         runCatching { levelChannel?.close() }; levelChannel = null

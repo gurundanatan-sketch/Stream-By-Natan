@@ -212,6 +212,10 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
             if (ok) {
                 g.guests.onRemotesChanged = { refreshGuestTiles() }
                 g.guests.onFrame = { refreshGuestTiles() }
+                g.guests.onGuestConnected = { name ->
+                    g.tts.whisper("$name sudah terhubung dan tampil di layar.")
+                    LiveBus.feed("✅ $name sudah terhubung.")
+                }
             }
         }
         // komentar & kejadian

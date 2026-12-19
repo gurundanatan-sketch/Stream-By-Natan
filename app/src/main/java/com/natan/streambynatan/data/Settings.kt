@@ -932,4 +932,6 @@ data class GuestConfig(
     val turnUrl: String = "",
     val turnUser: String = "",
     val turnPass: String = "",
+    /** Tamu di ruang tunggu bisa menonton & mendengar siaran (480p lewat Cloudflare, tanpa membebani HP host). */
+    val waitingRoomBroadcast: Boolean = true,
 )

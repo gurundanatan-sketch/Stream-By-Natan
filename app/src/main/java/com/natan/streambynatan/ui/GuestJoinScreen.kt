@@ -216,8 +216,40 @@ fun GuestJoinScreen(activity: MainActivity, invite: GuestInvite, onClose: () -> 
                 GhostButton("Batal") { close() }
             }
             GuestClient.Phase.WAITING, GuestClient.Phase.CONNECTING, GuestClient.Phase.ONSTAGE -> {
+            // ruang tunggu: menonton & mendengar siaran (480p) + chat bersama, tanpa mikrofon
+            if (!isCamera && ui.phase == GuestClient.Phase.WAITING) {
+                val wv by gc.waitVideo.collectAsState()
+                GlassCard(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+                    SectionTitle("Siaran langsung")
+                    Text(ui.watchStatus.ifBlank { "Menyambung ke ruang tunggu…" }, color = Neon.Muted)
+                    Text("Di ruang tunggu kamu bisa menonton, mendengar, dan ngobrol dengan tamu lain. Mikrofonmu belum terkirim sampai host memasukkanmu.", color = Neon.Muted)
+                    val track = wv
+                    if (track != null && gc.egl != null) {
+                        AndroidView(
+                            modifier = Modifier.fillMaxWidth().height(240.dp).clip(RoundedCornerShape(16.dp))
+                                .semantics { contentDescription = "Video siaran langsung host" },
+                            factory = { ctx ->
+                                SurfaceViewRenderer(ctx).apply {
+                                    init(gc.egl!!.eglBaseContext, null)
+                                    setScalingType(RendererCommon.ScalingType.SCALE_ASPECT_FIT)
+                                    track.addSink(this)
+                                }
+                            },
+                            onRelease = { v -> runCatching { track.removeSink(v) }; v.release() },
+                        )
+                    }
+                }
+                GlassCard {
+                    SectionTitle(if (ui.roomCount > 0) "Chat ruang tunggu (${ui.roomCount} menunggu)" else "Chat ruang tunggu")
+                    if (ui.roomChat.isEmpty()) Text("Belum ada pesan. Sapa tamu lain!", color = Neon.Muted)
+                    ui.roomChat.takeLast(15).forEach { (from, text) -> Text("$from: $text", style = MaterialTheme.typography.bodyMedium) }
+                    var rmsg by remember { mutableStateOf("") }
+                    Field("Ketik pesan untuk semua", rmsg) { rmsg = it.take(300) }
+                    GhostButton("Kirim ke chat ruang tunggu") { if (gc.sendRoomChat(rmsg)) rmsg = "" }
+                }
+            }
             GlassCard {
-                if (!isCamera) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (!isCamera && ui.phase != GuestClient.Phase.WAITING) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     GhostButton(if (ui.micOn) "Matikan mikrofon" else "Nyalakan mikrofon", Modifier.weight(1f), if (ui.micOn) Icons.Filled.Mic else Icons.Filled.MicOff) {
                         gc.setMic(!ui.micOn)
                     }
