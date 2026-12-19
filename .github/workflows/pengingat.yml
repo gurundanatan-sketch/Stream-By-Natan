@@ -1,0 +1,44 @@
+name: Pengingat jadwal live
+
+# Setiap ±10 menit memeriksa jadwal live kreator dan mengirim notifikasi ke pengikutnya.
+# Masuk ke Google tanpa kunci (Workload Identity Federation), sama seperti penerbitan situs.
+on:
+  schedule:
+    - cron: "3,13,23,33,43,53 * * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Coba saja (tidak mengirim)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: pengingat
+  cancel-in-progress: false
+
+jobs:
+  kirim:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Masuk ke Google (tanpa kunci)
+        id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          token_format: access_token
+          workload_identity_provider: projects/946197790151/locations/global/workloadIdentityPools/github/providers/github
+          service_account: natara-hosting-deploy@stream-by-natan-29448.iam.gserviceaccount.com
+          access_token_scopes: https://www.googleapis.com/auth/cloud-platform,https://www.googleapis.com/auth/firebase.messaging
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Kirim pengingat
+        env:
+          ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+          DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
+        run: node scripts/reminders.mjs

@@ -136,6 +136,13 @@ class PushService : FirebaseMessagingService() {
     override fun onNewToken(token: String) { Graph.firebase.saveToken(token) }
 
     override fun onMessageReceived(message: RemoteMessage) {
+        // Pengingat jadwal dari server: jangan tampil dua kali kalau pemeriksa di HP sudah mengingatkan
+        val key = message.data["key"].orEmpty()
+        if (key.isNotBlank()) {
+            val prefs = getSharedPreferences("follow_notify", MODE_PRIVATE)
+            if (prefs.getBoolean(key, false)) return
+            prefs.edit().putBoolean(key, true).apply()
+        }
         val title = message.notification?.title ?: message.data["title"] ?: "Natara Studio Live"
         val body = message.notification?.body ?: message.data["body"] ?: ""
         val pi = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
