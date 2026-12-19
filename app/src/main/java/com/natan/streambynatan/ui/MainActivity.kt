@@ -156,6 +156,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.natan.streambynatan.features.SpeechHub.restoreAfterCrash(this)
         YouTubeAuth.mainAccount = Graph.settings.current.ytMainAccount
         cloudAccount.value = Graph.secure.get("cloud_account")
         lifecycleScope.launch { Graph.settings.state.collect { YouTubeAuth.mainAccount = it.ytMainAccount } }
