@@ -86,7 +86,8 @@ if (process.env.SELF_TEST === "1") {
   console.log(`uji: ${f.size} kreator punya pengikut`);
   let tok = "";
   for (const set of f.values()) { for (const u of set) { tok = await tokenOf(u); if (tok) break; } if (tok) break; }
-  if (!tok) { console.log("uji: belum ada token HP pengikut"); process.exit(0); }
+  if (!tok) for (const d of await listAll("users")) { tok = fields(d).fcmToken || ""; if (tok) break; }
+  if (!tok) { console.log("uji: belum ada token HP"); process.exit(0); }
   const r = await fetch(`https://fcm.googleapis.com/v1/projects/${PROJECT}/messages:send`, { method: "POST", headers: H,
     body: JSON.stringify({ validate_only: true, message: { token: tok, data: { kind: "test" } } }) });
   console.log(`uji FCM: ${r.status} ${(await r.text()).slice(0, 200)}`);
