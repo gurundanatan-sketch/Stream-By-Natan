@@ -11,6 +11,10 @@ on:
         description: "Coba saja (tidak mengirim)"
         type: boolean
         default: false
+      self_test:
+        description: "Uji izin saja"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -41,4 +45,5 @@ jobs:
         env:
           ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
           DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
+          SELF_TEST: ${{ inputs.self_test && '1' || '0' }}
         run: node scripts/reminders.mjs
