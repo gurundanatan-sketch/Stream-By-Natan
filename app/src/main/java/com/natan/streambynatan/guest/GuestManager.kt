@@ -85,6 +85,8 @@ class GuestManager(private val context: Context) {
 
     /** Perintah dari moderator (bisukan penonton, atur antrean pertanyaan, dll). Dijalankan oleh LiveBrain. */
     var onCommand: ((type: String, data: Map<String, Any?>) -> Unit)? = null
+    /** Tamu selesai tersambung dan tampil di layar (diumumkan TTS aplikasi). */
+    var onGuestConnected: ((name: String) -> Unit)? = null
 
     val remotes = ConcurrentHashMap<String, Remote>()
     /** uid moderator milik host (dimuat saat ruang tamu dibuka). */
@@ -104,6 +106,14 @@ class GuestManager(private val context: Context) {
     private var egl: EglBase? = null
     private var localAudio: AudioTrack? = null
     private var cfg = GuestConfig()
+    /** Ruang tunggu di server Cloudflare: chat bersama, jumlah penunggu, perintah moderator. */
+    private var liveRoom: LiveRoom? = null
+    /** Siaran 480p + suara host ke ruang tunggu lewat Cloudflare Realtime (hanya saat ada yang menunggu). */
+    private var sfuPub: SfuLink.Publisher? = null
+    @Volatile private var sfuStarting = false
+    private var sfuEmptySince = 0L
+    val waitingRoomCount: Int get() = liveRoom?.count?.value ?: 0
+    val waitingRoomChat get() = liveRoom?.chat
     private val main = Handler(Looper.getMainLooper())
     /** Kode ruang tamu TETAP milik host ini (disimpan per akun), jadi link tamunya tidak berubah-ubah. */
     var roomId: String = ""
@@ -189,6 +199,7 @@ class GuestManager(private val context: Context) {
         ))
         com.natan.streambynatan.core.Graph.social.publishRoom(roomId)
         cleanupOldGuests(store)
+        openLiveRoom(me.displayName ?: "Host")
         // perintah moderator
         registrations += store.collection("rooms").document(roomId).collection("commands")
             .addSnapshotListener { snap, _ ->
@@ -257,7 +268,74 @@ class GuestManager(private val context: Context) {
         started = true
         main.post(statsTick)
         main.postDelayed(programTick, 1000)
+        main.postDelayed(sfuTick, 4000)
         return true
+    }
+
+    // ------------------------------------------------------------ ruang tunggu Cloudflare
+    private fun openLiveRoom(hostName: String) {
+        liveRoom?.close()
+        val r = LiveRoom(roomId, "host", hostName.take(40))
+        r.onChat = { c ->
+            if (c.role == "guest") {
+                val s = com.natan.streambynatan.core.Graph.settings.current
+                val text = com.natan.streambynatan.features.TextTools.censor(c.text, s.profanity).first
+                val remote = remotes.values.firstOrNull { it.name.equals(c.name, ignoreCase = true) && it.status == "waiting" }
+                LiveBus.guestMessage(remote?.id ?: "ruang", c.name.ifBlank { "Tamu" } + " (ruang tunggu)", text)
+                LiveBus.feed("💬 Ruang tunggu, ${c.name}: $text")
+                onGuestMessage?.invoke(remote, text)
+            }
+        }
+        // perintah moderator lewat server Cloudflare (lebih cepat dari Firestore); hanya moderator terdaftar
+        r.onCommand = { type, data, uid, name ->
+            if (uid in moderatorUids) {
+                val map = HashMap<String, Any?>()
+                data.keys().forEach { k -> map[k] = data.opt(k) }
+                map["by"] = name.ifBlank { "Moderator" }; map["uid"] = uid
+                onCommand?.invoke(type, map)
+            }
+        }
+        r.connect()
+        liveRoom = r
+    }
+
+    /** Host membalas di chat ruang tunggu (terbaca semua tamu yang menunggu). */
+    fun replyWaitingRoom(text: String): Boolean {
+        val ok = liveRoom?.sendChat(text) == true
+        if (ok) LiveBus.guestMessage("ruang", "Kamu → ruang tunggu", text.take(300))
+        return ok
+    }
+
+    /** Siaran ruang tunggu menyala hanya saat ada tamu yang menunggu (hemat baterai & jatah). */
+    private val sfuTick = object : Runnable {
+        override fun run() {
+            if (!started) return
+            val room = liveRoom
+            val waitingNow = (room?.count?.value ?: 0) > 0
+            val pub = sfuPub
+            if (waitingNow && room?.connected?.value == true && pub?.session == null && !sfuStarting && cfg.waitingRoomBroadcast) {
+                sfuStarting = true
+                val f = factory
+                kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
+                    val p = sfuPub ?: f?.let { SfuLink.Publisher(it, roomId) }.also { sfuPub = it }
+                    val s = runCatching { p?.start(localAudio, programTrack()) }.getOrNull()
+                    if (s != null) { room.publishState(s); LiveBus.feed("📡 Siaran ruang tunggu menyala (480p).") }
+                    sfuStarting = false
+                }
+            }
+            if (waitingNow) sfuEmptySince = 0L
+            else if (pub?.session != null) {
+                if (sfuEmptySince == 0L) sfuEmptySince = System.currentTimeMillis()
+                else if (System.currentTimeMillis() - sfuEmptySince > 60_000) { stopSfu(); LiveBus.feed("📡 Ruang tunggu kosong, siaran ruang tunggu dimatikan.") }
+            }
+            main.postDelayed(this, 5000)
+        }
+    }
+
+    private fun stopSfu() {
+        sfuPub?.stop()
+        liveRoom?.publishState(null)
+        sfuEmptySince = 0L
     }
 
     /** Kalau dua tamu memakai nama sama, yang berikutnya diberi nomor (Budi, Budi 2) supaya host bisa membedakan. */
@@ -297,7 +375,7 @@ class GuestManager(private val context: Context) {
     private val programTick = object : Runnable {
         override fun run() {
             if (!started) return
-            val need = remotes.values.any { it.costream == "approved" && it.status == "onstage" }
+            val need = remotes.values.any { it.costream == "approved" && it.status == "onstage" } || sfuPub?.session != null
             if (need) com.natan.streambynatan.live.LiveService.engine?.grabProgram { bmp -> runCatching { pushProgram(bmp) } }
             main.postDelayed(this, 90)
         }
@@ -306,8 +384,11 @@ class GuestManager(private val context: Context) {
     /** Bitmap acara (dari siaran host) → bingkai video WebRTC kecil (360 lebar) untuk tamu. */
     private fun pushProgram(bmp: Bitmap) {
         val src = programSource ?: return
-        var w = 360; var h = (bmp.height * 360f / bmp.width).toInt()
-        if (h > 640) { h = 640; w = (bmp.width * 640f / bmp.height).toInt() }
+        // 480p untuk ruang tunggu (Cloudflare), 360 kalau hanya untuk tamu yang ikut menyiarkan
+        val side = if (sfuPub?.session != null) 480 else 360
+        var w: Int; var h: Int
+        if (bmp.width <= bmp.height) { w = side; h = (bmp.height * side.toFloat() / bmp.width).toInt() }
+        else { h = side; w = (bmp.width * side.toFloat() / bmp.height).toInt() }
         w = w and 1.inv(); h = h and 1.inv()
         if (w < 16 || h < 16) return
         val small = Bitmap.createScaledBitmap(bmp, w, h, true)
@@ -459,6 +540,8 @@ class GuestManager(private val context: Context) {
                 when (newState) {
                     PeerConnection.PeerConnectionState.CONNECTED -> {
                         remote.status = "onstage"
+                        // diumumkan TTS aplikasi & pembaca layar
+                        if (remote.mode == "guest") main.post { onGuestConnected?.invoke(remote.name) }
                         // moderator tidak dihitung tamu, jadi tidak dibuatkan potongan rekaman
                         if (remote.mode == "guest" && !remote.isModerator && com.natan.streambynatan.core.Graph.settings.current.features.guestClips)
                             com.natan.streambynatan.core.Graph.recordings.beginGuest(remote.id, remote.name)
@@ -562,6 +645,12 @@ class GuestManager(private val context: Context) {
     fun stop() {
         started = false
         main.removeCallbacks(programTick)
+        main.removeCallbacks(sfuTick)
+        runCatching { stopSfu() }
+        sfuPub = null
+        liveRoom?.clear()
+        liveRoom?.close()
+        liveRoom = null
         registrations.forEach { it.remove() }
         registrations.clear()
         peers.keys.toList().forEach { drop(it) }

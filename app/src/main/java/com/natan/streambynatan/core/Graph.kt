@@ -65,6 +65,8 @@ class App : Application() {
         if (proc.endsWith(":crash")) return
         installAppCheck()
         Graph.init(this)
+        // laporan error sebelumnya dikirim otomatis (tanpa data pribadi)
+        CrashReporter.uploadPending(this)
         Graph.firebase.init()
         if (Graph.firebase.uid != null) Graph.social.onSignedIn()
     }

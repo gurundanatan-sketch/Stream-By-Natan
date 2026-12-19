@@ -13,7 +13,7 @@
 <main class="doc">
   <a class="brand" href="/"><img src="/img/logo-192.png" alt=""><span>Natara Studio Live</span></a>
   <h1>Kebijakan Privasi</h1>
-  <p class="lang">Berlaku sejak 30 November 2026 · Terakhir diperbarui 15 Desember 2026 · <a href="/en/privacy/">English version</a></p>
+  <p class="lang">Berlaku sejak 30 November 2026 · Terakhir diperbarui 19 Desember 2026 · <a href="/en/privacy/">English version</a></p>
   <p>Kebijakan ini menjelaskan data apa yang dikumpulkan, dipakai, disimpan, dan dibagikan oleh aplikasi Android <b>Natara Studio Live</b> (sebelumnya bernama Stream By Natan) dan situs <b>natara-studio.my.id</b> (sebelumnya natara-studio.web.app dan stream-by-natan-29448.web.app). Aplikasi ini dikembangkan oleh <b>Natanel Liaha</b>, Manado, Indonesia (selanjutnya "kami"). Dengan memakai aplikasi, kamu menyetujui kebijakan ini.</p>
 
   <h2>1. Ringkasan</h2>
@@ -30,7 +30,7 @@
     <li><b>Pengaturan aplikasi</b>, Catatan live, lirik, daftar soal kuis, rundown, tema, overlay, dan profil live.</li>
     <li><b>Rekaman live</b> dan potongan videonya, serta transkrip (kalau fitur transkrip dinyalakan). Disimpan di memori aplikasi dan tidak masuk galeri, kecuali kamu menyimpannya sendiri ke folder Download.</li>
     <li><b>Daftar penonton setia</b>: nama tampilan dan jumlah kunjungan penonton yang berkomentar, untuk fitur sapaan. Data penonton dari YouTube dihapus otomatis kalau tidak diperbarui selama 30 hari.</li>
-    <li><b>Laporan error</b> (kalau aplikasi berhenti mendadak): disimpan di HP dan hanya terkirim kalau kamu sendiri mengirimkannya.</li>
+    <li><b>Laporan error</b> (kalau aplikasi berhenti mendadak): disimpan di HP. Saat aplikasi dibuka lagi, salinannya dikirim otomatis ke server Natara (Cloudflare) supaya error bisa diperbaiki. Yang dikirim hanya versi aplikasi, merek dan model HP, versi Android, dan jejak error teknis; tanpa nama, email, akun, atau kunci apa pun (teks yang mirip email, link, atau kunci dihapus sebelum dikirim). Laporan disimpan paling banyak 300 laporan terakhir.</li>
   </ul>
 
   <h2>3. Data yang disimpan di server (Firebase dari Google)</h2>
@@ -42,6 +42,7 @@
     <tr><td>Cadangan pengaturan, ringkasan hasil live (jumlah penonton, like, komentar, hadiah), daftar penonton setia</td><td>Memulihkan pengaturan di HP lain dan menampilkan perkembangan antar-live. Kamu bisa mematikan cadangan.</td></tr>
     <tr><td>Token notifikasi</td><td>Mengirim notifikasi ke HP-mu</td></tr>
     <tr><td>Ruang tamu live: nama tamu, status antre, data sambungan video (WebRTC), pilihan filter, dan pesan ruang tunggu</td><td>Menghubungkan tamu ke siaran. Video dan suara tamu dikirim langsung antar-perangkat, tidak disimpan di server.</td></tr>
+    <tr><td>Ruang tunggu tamu di server Natara (Cloudflare): nama tamu, 40 pesan chat ruang tunggu terakhir, dan jumlah tamu yang menunggu</td><td>Chat bersama di ruang tunggu dan siaran ruang tunggu. Chat dihapus saat live selesai. Siaran ruang tunggu (480p) diteruskan oleh Cloudflare Realtime dan tidak direkam.</td></tr>
     <tr><td>Kritik dan saran beserta versi aplikasi dan model HP</td><td>Hanya dibaca oleh pembuat aplikasi untuk memperbaiki aplikasi</td></tr>
   </table>
 
@@ -103,7 +104,8 @@
     <li><b>YouTube</b> (Layanan API YouTube) – <a href="https://policies.google.com/privacy">Kebijakan Privasi Google</a>.</li>
     <li><b>TikTok</b>: siaran dikirim dengan stream key milikmu. Komentar dibaca dari halaman live TikTok publik di dalam aplikasi – <a href="https://www.tiktok.com/legal/privacy-policy">privasi TikTok</a>.</li>
     <li><b>Facebook, Instagram, dan server RTMP lain</b>: hanya menerima siaran memakai stream key milikmu.</li>
-    <li><b>Saweria</b> (kalau kamu menghubungkannya): link overlay disimpan di HP-mu.</li>
+    <li><b>Saweria</b> (kalau kamu menghubungkannya): link overlay disimpan di HP-mu. Kalau kamu memakai mode webhook, Saweria mengirim data donasi (nama penyawer, jumlah, pesan, dan email penyawer yang dicatat Saweria) ke alamat webhook milikmu di server Natara, lalu diteruskan ke HP-mu. Server menyimpan kiriman paling lama 1 jam, hanya supaya tidak hilang saat HP sempat terputus.</li>
+    <li><b>Cloudflare</b> (server Natara: ruang tunggu tamu, siaran ruang tunggu lewat Cloudflare Realtime, penerus webhook Saweria, laporan error) – <a href="https://www.cloudflare.com/privacypolicy/">privasi Cloudflare</a>.</li>
     <li><b>Google Gemini API</b> (opsional, memakai kunci API milikmu sendiri yang disimpan terenkripsi hanya di HP-mu): perintah dan pertanyaan untuk asisten Hallo Natara, daftar tulisan di layar saat kamu memberi perintah layar, gambaran dan foto yang kamu pilih untuk thumbnail, topik untuk judul dan deskripsi, serta kalimat pemicu saran B-roll dikirim langsung dari HP-mu ke Google untuk diproses. Pemakaiannya tunduk pada <a href="https://ai.google.dev/gemini-api/terms">Ketentuan Gemini API</a> dan <a href="https://policies.google.com/privacy">Kebijakan Privasi Google</a>.</li>
     <li><b>Cloudflare Workers AI</b> (pembuat latar thumbnail milik Natara): hanya teks gambaran latar dan tanda login Natara-mu yang dikirim, untuk membuat gambar latar dan menghitung jatah harian. Foto dirimu tidak dikirim; orang di foto dipotong di HP.</li>
     <li><b>Groq API</b> (opsional, cadangan Gemini, memakai kunci API milikmu sendiri yang disimpan terenkripsi hanya di HP-mu): saat Gemini tidak tersedia atau kuotanya habis, permintaan teks yang sama dikirim langsung dari HP-mu ke Groq – <a href="https://groq.com/privacy-policy/">privasi Groq</a>.</li>

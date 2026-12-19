@@ -18,6 +18,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.asImageBitmap
 import com.natan.streambynatan.BuildConfig
@@ -604,6 +606,29 @@ private fun VisualPage(activity: MainActivity, s: AppSettings, up: Up) {
         Field("Link overlay Alert Saweria (rahasia)", overlay, secret = true) { overlay = it; Graph.secure.put(SecureStore.SAWERIA_OVERLAY, it.trim()) }
         if (overlay.contains("mediashare", ignoreCase = true)) Text("Ini link Mediashare, bukan Alert. Di Saweria, salin link dari bagian ALERT (berisi kata alert), lalu tempel di sini. Link Mediashare ditempel di kolom di bawah.", color = Neon.Red)
         Text("Untuk notifikasi donasi: dibacakan, diberi ucapan terima kasih, dan tampil di layar.", color = Neon.Muted)
+        SwitchRow("Terima donasi lewat webhook (disarankan, lebih ringan)", s.saweria.webhook) { v -> up { it.copy(saweria = it.saweria.copy(webhook = v)) } }
+        if (s.saweria.webhook) {
+            var hookUrl by remember { mutableStateOf(com.natan.streambynatan.features.SaweriaHook.webhookUrl(activity)) }
+            Text("Dengan webhook, Saweria langsung mengirim data donasi ke aplikasi lewat server Natara. HP tidak perlu membuka halaman overlay tersembunyi, jadi lebih ringan dan tidak ada donasi yang terlewat.", color = Neon.Muted)
+            Text("Cara memasang:", style = MaterialTheme.typography.titleSmall)
+            Text("1. Tekan Salin alamat webhook di bawah.\n2. Buka halaman Integrasi di Saweria (tombol di bawah), cari bagian Webhook.\n3. Tempel alamatnya, nyalakan, lalu simpan.\n4. Pastikan link overlay Alert di atas sudah diisi: aplikasi memakainya untuk memastikan donasi benar-benar dari Saweria.", color = Neon.Muted)
+            Text(hookUrl, color = Neon.Cyan, modifier = Modifier.semantics { contentDescription = "Alamat webhook Saweria milikmu" })
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GhostButton("Salin alamat webhook", Modifier.weight(1f), Icons.Filled.ContentCopy) {
+                    activity.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(android.content.ClipData.newPlainText("Webhook Saweria", hookUrl))
+                    activity.message.value = "Alamat webhook disalin. Tempel di Saweria, bagian Integrasi, Webhook."
+                }
+                GhostButton("Buka Integrasi Saweria", Modifier.weight(1f), Icons.Filled.OpenInNew) {
+                    runCatching { activity.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://saweria.co/admin/integrations"))) }
+                }
+            }
+            if (com.natan.streambynatan.features.SaweriaHook.streamKeyFrom(overlay).isBlank())
+                Text("Link overlay Alert belum diisi. Tanpa itu, donasi tetap masuk tapi tidak bisa dipastikan keasliannya.", color = Neon.Amber)
+            GhostButton("Buat alamat webhook baru (kalau alamat lama tersebar)") {
+                hookUrl = "${com.natan.streambynatan.core.NataraApi.BASES[0]}/v1/saweria/${com.natan.streambynatan.features.SaweriaHook.resetHook(activity)}"
+                activity.message.value = "Alamat webhook baru dibuat. Ganti juga alamatnya di Saweria."
+            }
+        }
         var mediaShare by remember { mutableStateOf(Graph.secure.get(SecureStore.SAWERIA_MEDIASHARE)) }
         Field("Link Mediashare Saweria (rahasia)", mediaShare, secret = true) { mediaShare = it; Graph.secure.put(SecureStore.SAWERIA_MEDIASHARE, it.trim()) }
         if (mediaShare.contains("/alert", ignoreCase = true)) Text("Ini link Alert, bukan Mediashare. Di Saweria, salin link dari bagian MEDIASHARE.", color = Neon.Red)
@@ -734,6 +759,7 @@ private fun CameraPage(activity: MainActivity, s: AppSettings, up: Up) {
         Field("Server TURN (opsional)", s.guest.turnUrl) { v -> up { it.copy(guest = it.guest.copy(turnUrl = v.trim())) } }
         Field("Nama pengguna TURN", s.guest.turnUser) { v -> up { it.copy(guest = it.guest.copy(turnUser = v)) } }
         Field("Kata sandi TURN", s.guest.turnPass, secret = true) { v -> up { it.copy(guest = it.guest.copy(turnPass = v)) } }
+        SwitchRow("Tamu di ruang tunggu bisa menonton siaran (480p)", s.guest.waitingRoomBroadcast) { v -> up { it.copy(guest = it.guest.copy(waitingRoomBroadcast = v)) } }
         var link by remember { mutableStateOf("") }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             GhostButton("Link tamu (tetap)", Modifier.weight(1f)) { link = Graph.guests.link(s.guest, "guest") }

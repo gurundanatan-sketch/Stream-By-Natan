@@ -788,6 +788,8 @@ data class OfferingConfig(
 data class SaweriaConfig(
     val pageLink: String = "",
     val showQrOnCommand: Boolean = true,
+    /** Donasi diterima lewat webhook (server Natara) alih-alih membaca halaman overlay: lebih ringan & pasti. */
+    val webhook: Boolean = false,
 )
 
 @Serializable
@@ -932,4 +934,6 @@ data class GuestConfig(
     val turnUrl: String = "",
     val turnUser: String = "",
     val turnPass: String = "",
+    /** Tamu di ruang tunggu bisa menonton & mendengar siaran (480p lewat Cloudflare, tanpa membebani HP host). */
+    val waitingRoomBroadcast: Boolean = true,
 )

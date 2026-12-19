@@ -82,11 +82,62 @@
     if (mode === 'camera') { $('micBtn').hidden = true; $('screenBtn').hidden = true; }
     peerRef = peersCol.doc();
     await peerRef.set({ name, mode, status: 'waiting', joinedAt: Date.now(), micOn: mode === 'guest', screen: false, app: 'web', filter });
-    if (mode === 'guest') { $('chatCard').hidden = false; listenMessages(); }
+    if (mode === 'guest') { $('chatCard').hidden = false; listenMessages(); openWaitingRoom(name); setMicButtonForWaiting(true); }
     say(mode === 'camera' ? 'Menyambung ke host…' : 'Kamu di ruang tunggu. Tunggu host memasukkanmu.');
     watchQueue();
     unsub.push(peerRef.onSnapshot(onMyDoc));
   };
+
+  // Ruang tunggu Cloudflare: menonton siaran host (480p) + chat bersama dengan tamu lain
+  let roomWs = null, viewer = null, watchingSession = '';
+  function setMicButtonForWaiting(w) { $('micBtn').hidden = w || mode === 'camera'; }
+  function addRoomMsg(name, text) {
+    const div = document.createElement('div'); div.className = 'msg';
+    const b = document.createElement('b'); b.textContent = name; div.appendChild(b);
+    div.appendChild(document.createTextNode(text));
+    $('roomMsgs').appendChild(div); $('roomMsgs').scrollTop = $('roomMsgs').scrollHeight;
+    while ($('roomMsgs').children.length > 60) $('roomMsgs').firstChild.remove();
+  }
+  function label(m) { return m.role === 'host' ? 'Host ' + m.name : m.role === 'mod' ? 'Moderator ' + m.name : m.name; }
+  function onRoomState(st) {
+    if (!$('liveCard') || pc) return;
+    const sid = st && st.sessionId;
+    if (!sid) { if (viewer) { viewer.stop(); viewer = null; } watchingSession = ''; $('liveStatus').textContent = 'Host belum menyalakan siaran ruang tunggu.'; return; }
+    if (sid === watchingSession) return;
+    if (viewer) viewer.stop();
+    watchingSession = sid;
+    $('liveStatus').textContent = 'Membuka siaran…';
+    viewer = NataraRoom.watch(room, $('liveVideo'), (t) => { $('liveStatus').textContent = t; });
+  }
+  function openWaitingRoom(name) {
+    if (!window.NataraRoom) return;
+    $('liveCard').hidden = false; $('roomCard').hidden = false;
+    roomWs = NataraRoom.open(room, 'guest', name, {
+      onMessage(m) {
+        if (m.t === 'hello') {
+          $('roomMsgs').textContent = '';
+          (m.chat || []).forEach((c) => addRoomMsg(label(c), c.text));
+          $('roomTitle').textContent = 'Chat ruang tunggu (' + (m.count || 0) + ' menunggu)';
+          onRoomState(m.state);
+        } else if (m.t === 'chat') addRoomMsg(label(m), m.text);
+        else if (m.t === 'count') $('roomTitle').textContent = 'Chat ruang tunggu (' + m.n + ' menunggu)';
+        else if (m.t === 'state') onRoomState(m.state);
+        else if (m.t === 'clear') { $('roomMsgs').textContent = ''; onRoomState(null); }
+      },
+    });
+  }
+  function stopWatching() {
+    if (viewer) { viewer.stop(); viewer = null; }
+    $('liveCard').hidden = true;
+  }
+  function closeWaitingRoom() { stopWatching(); if (roomWs) { roomWs.close(); roomWs = null; } $('roomCard').hidden = true; }
+  function sendRoom() {
+    const t = $('roomInput').value.replace(/[<>\u0000-\u001f]/g, '').trim().slice(0, 300);
+    if (!t) return;
+    if (roomWs && roomWs.chat(t)) $('roomInput').value = ''; else say('Chat ruang tunggu belum tersambung. Coba lagi sebentar.');
+  }
+  $('roomSend').onclick = sendRoom;
+  $('roomInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') sendRoom(); });
 
   // Chat ruang tunggu dengan host
   function addMsg(name, text, me) {
@@ -133,7 +184,7 @@
 
   async function onMyDoc(doc) {
     const d = doc.data(); if (!d) return;
-    if (d.status === 'admitted' && !pc) { say('Host memasukkanmu. Menyambung…'); await connect(); }
+    if (d.status === 'admitted' && !pc) { say('Host memasukkanmu. Menyambung…'); stopWatching(); setMicButtonForWaiting(false); await connect(); }
     if (d.status === 'kicked') { say('Kamu dikeluarkan dari siaran oleh host.'); cleanup(); }
     if (d.status === 'ended') { say('Live sudah selesai. Terima kasih sudah ikut! Link yang sama bisa dipakai lagi di live berikutnya.'); cleanup(); }
     if (d.hostMuteAt && d.hostMuteAt !== lastHostMute) {
@@ -224,6 +275,7 @@
   };
 
   function cleanup() {
+    closeWaitingRoom();
     unsub.forEach((u) => u()); unsub = [];
     if (pc) { pc.close(); pc = null; }
     [camStream, screenStream].forEach((s) => s && s.getTracks().forEach((t) => t.stop()));

@@ -1,0 +1,37 @@
+name: Bahan unduhan (efek suara & musik)
+
+# Membuat efek suara & musik latar tambahan (CC0, disintesis sendiri) lalu menerbitkannya
+# ke rilis bertag "bahan". Aplikasi mengunduhnya per item dari menu Sempurnakan saat live.
+on:
+  push:
+    branches: [ "main" ]
+    paths: [ "scripts/make_bahan.py", ".github/workflows/bahan.yml" ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  bahan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Pasang alat
+        run: |
+          sudo apt-get update -y && sudo apt-get install -y ffmpeg
+          pip install numpy scipy
+      - name: Buat bahan
+        run: python scripts/make_bahan.py bahan_out
+      - name: Terbitkan ke rilis "bahan"
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: bahan
+          name: Bahan unduhan (efek suara & musik)
+          body: Efek suara dan musik latar tambahan untuk diunduh dari dalam aplikasi saat live. Dibuat sendiri oleh Natara Studio, CC0 (domain publik).
+          make_latest: false
+          files: |
+            bahan_out/*.m4a
+            bahan_out/bahan.json

@@ -25,6 +25,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.system.exitProcess
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
 
 /**
  * Penangkap error. Kalau aplikasi berhenti mendadak:
@@ -99,6 +101,40 @@ object CrashReporter {
     }
 
     fun lastReport(context: Context): String = runCatching { File(context.filesDir, FILE).readText() }.getOrDefault("")
+
+    /**
+     * Mengirim laporan error terakhir ke server Natara (sekali saja), supaya bisa diperbaiki tanpa pengguna
+     * harus mengirim file. Isinya hanya versi aplikasi, jenis HP, dan jejak error; tanpa nama, email,
+     * akun, atau kunci apa pun (teks yang mirip kunci/email dihapus dulu).
+     */
+    fun uploadPending(context: Context) {
+        val app = context.applicationContext
+        val text = lastReport(app)
+        if (text.isBlank()) return
+        val prefs = app.getSharedPreferences("crash_upload", Context.MODE_PRIVATE)
+        val id = text.hashCode().toString()
+        if (prefs.getString("sent", "") == id) return
+        Thread {
+            runCatching {
+                val clean = text
+                    .replace(Regex("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}"), "[email]")
+                    .replace(Regex("https?://\\S+"), "[link]")
+                    .replace(Regex("[A-Za-z0-9_\\-]{28,}"), "[kunci]")
+                    .take(60_000)
+                val body = org.json.JSONObject()
+                    .put("app", "natara-android").put("version", "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+                    .put("device", "${Build.MANUFACTURER} ${Build.MODEL}").put("android", Build.VERSION.RELEASE).put("report", clean)
+                for (base in NataraApi.BASES) {
+                    val ok = runCatching {
+                        val req = okhttp3.Request.Builder().url("$base/v1/crash")
+                            .post(body.toString().toRequestBody("application/json".toMediaType())).build()
+                        NataraApi.client.newCall(req).execute().use { it.isSuccessful }
+                    }.getOrDefault(false)
+                    if (ok) { prefs.edit().putString("sent", id).apply(); break }
+                }
+            }
+        }.start()
+    }
 }
 
 /** Layar sederhana (tanpa Compose, supaya tetap bisa tampil walau bagian lain rusak). */

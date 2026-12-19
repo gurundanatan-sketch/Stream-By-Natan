@@ -55,6 +55,9 @@
         android:usesCleartextTraffic="false"
         tools:targetApi="35">
 
+        <!-- Situs resmi boleh tahu aplikasi ini terpasang (halaman undangan menampilkan pilihan yang sesuai) -->
+        <meta-data android:name="asset_statements" android:resource="@string/asset_statements" />
+
         <activity
             android:name=".ui.MainActivity"
             android:exported="true"
