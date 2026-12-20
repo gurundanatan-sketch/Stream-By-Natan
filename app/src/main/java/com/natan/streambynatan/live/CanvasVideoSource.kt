@@ -42,7 +42,9 @@ class CanvasVideoSource(private val placeholder: Bitmap? = null) : VideoSource()
             val delay = 1000L / max(1, fps)
             // Digambar dengan GPU (hardware canvas): jauh lebih ringan daripada menggambar di CPU.
             // Kalau HP tidak mendukung, otomatis kembali ke cara lama.
-            var hardware = true
+            // Canvas GPU (lockHardwareCanvas) bisa menutup aplikasi lewat crash native "drawRenderNode called on a context with no surface"
+            // kalau permukaan dilepas pustaka siaran tepat saat menggambar. Canvas biasa hanya melempar error biasa yang bisa ditangkap.
+            var hardware = false
             var lastDrawn: Bitmap? = null
             var lastDrawAt = 0L
             while (running) {
