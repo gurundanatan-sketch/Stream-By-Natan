@@ -267,6 +267,7 @@ class ReviewCardItem(
     /** Lebar maksimal (persen lebar layar), jarak dari bawah (persen tinggi layar), atau selebar layar. */
     private val sizePct: Int = 84, private val bottomPct: Int = 7, private val fillBottom: Boolean = false,
 ) : StageView.Item() {
+    private companion object { /** Naik sedikit supaya gambar tidak tertutup subtitle di bawah layar. */ const val LIFT_PCT = 5 }
     private val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val label = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; typeface = Typeface.DEFAULT_BOLD; letterSpacing = 0.08f }
     private val small = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFF3C4.toInt(); letterSpacing = 0.18f }
@@ -286,7 +287,7 @@ class ReviewCardItem(
         val maxH = if (fillBottom) h * 0.5f else (h * (if (w > h) 0.36f else 0.3f) * pct / 0.84f).coerceAtMost(h * 0.6f)
         val s = min(maxW / image.width, maxH / image.height) * scale
         val iw = image.width * s; val ih = image.height * s
-        val bottom = h * (1f - bottomPct.coerceIn(0, 40) / 100f) + (1f - ease) * unit * 0.25f
+        val bottom = h * (1f - (bottomPct.coerceIn(0, 40) + LIFT_PCT) / 100f) + (1f - ease) * unit * 0.25f
         val r = RectF(w / 2f - iw / 2, bottom - ih, w / 2f + iw / 2, bottom)
         val corner = unit * 0.025f
         val a = (255 * ease).toInt()

@@ -666,6 +666,9 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
         }
         if (f.smoothSkin) (com.natan.streambynatan.features.Filters.gpu("BeautyFilterRender") as? BaseFilterRender)?.let { list += it }
         brightness?.let { list += it }
+        // Berbagi layar: warna layar apa adanya (kecerahan normal), tanpa filter kamera atau penerang otomatis,
+        // supaya tulisan dan data jelas dan nyaman di mata.
+        if (mode == LiveMode.SCREEN) list.clear()
         list.forEachIndexed { i, flt -> runCatching { gl.addFilter(i, flt) }.onSuccess { colorFilters += flt } }
     }
     private val colorFilters = ArrayList<BaseFilterRender>()
@@ -777,6 +780,7 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
                 if (proj !== projection) shareProjection = proj
                 camera2 = null
                 mode = LiveMode.SCREEN
+                runCatching { applyFilters() }
                 // kamera + pemisah latar (AI) tidak terlihat saat berbagi layar: dihentikan supaya HP tidak panas dan memori lega
                 bgReplacer?.let { r -> runCatching { r.stop() }; bgPausedForShare = true }
                 attachShareAudio(proj)
@@ -831,6 +835,7 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
         val prevMode = if (prev != null) modeBeforeShare else LiveMode.CAMERA
         sourceBeforeShare = null
         mode = prevMode
+        runCatching { applyFilters() }
         if (bgPausedForShare) { bgPausedForShare = false; bgReplacer?.let { r -> runCatching { r.start(owner, settings.background) } } }
         when {
             prev is CanvasVideoSource -> change(prev)

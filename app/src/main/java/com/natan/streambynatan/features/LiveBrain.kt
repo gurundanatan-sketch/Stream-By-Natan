@@ -499,6 +499,7 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
     }
 
     /** Sapaan penonton baru & penonton setia. */
+    // Kalau komentar itu sendiri dibacakan (nama + isi), sapaan tidak diucapkan lagi supaya nama tidak disebut dua kali.
     private fun greet(platform: Platform, userId: String, name: String, fromComment: Boolean) {
         if (name.isBlank()) return
         val key = platform.name + ":" + userId.ifBlank { name }
@@ -509,11 +510,11 @@ class LiveBrain(private val context: Context, private val engine: LiveEngine, pr
         loyal[key] = LoyalViewer(key, name, visits, System.currentTimeMillis())
         val f = s.features
         if (prev != null && visits >= 2) {
-            if (f.loyalGreeting) thank(TextTools.fill(s.templates.loyal, "nama" to name, "jumlah" to visits))
+            if (f.loyalGreeting && !(fromComment && f.readComments)) thank(TextTools.fill(s.templates.loyal, "nama" to name, "jumlah" to visits))
         } else if (fromComment) {
             LiveBus.stats { it.copy(newViewers = it.newViewers + 1) }
             if (wentLive) runCatching { insight.onNewViewer() }
-            if (f.newViewerGreeting) thank(TextTools.fill(s.templates.newViewer, "nama" to name))
+            if (f.newViewerGreeting && !(fromComment && f.readComments)) thank(TextTools.fill(s.templates.newViewer, "nama" to name))
         }
     }
 
