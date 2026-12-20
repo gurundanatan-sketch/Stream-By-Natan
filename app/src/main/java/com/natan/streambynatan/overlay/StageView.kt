@@ -96,6 +96,8 @@ class StageView(context: Context) : View(context) {
     @Volatile var sponsorEveryMs: Long = 20_000
     /** Jumlah penonton di layar (-1 = sembunyi). */
     @Volatile var viewerCount: Int = -1
+    /** Teks jumlah penonton per platform, misalnya "TikTok 12 · YouTube 3". Kosong = pakai angka gabungan. */
+    @Volatile var viewerText: String = ""
     /** Hitung mundur acara besar: judul & waktu target (0 = mati). */
     @Volatile var eventTitle: String = ""
     @Volatile var eventTarget: Long = 0L
@@ -160,7 +162,7 @@ class StageView(context: Context) : View(context) {
         if (n < 0) return
         val unit = minOf(w, h)
         extraPaint.textSize = unit * 0.03f
-        val text = "\u25CF $n menonton"
+        val text = if (viewerText.isNotBlank()) "\u25CF $viewerText" else "\u25CF $n menonton"
         val tw = extraPaint.measureText(text)
         val right = w * 0.965f
         val top = (if (brandLow) h * 0.115f else h * 0.025f) + (if (clockOn) unit * 0.12f else 0f)

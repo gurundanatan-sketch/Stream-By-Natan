@@ -177,7 +177,7 @@
   }
 
   function readCounters() {
-    var vEl = document.querySelector('[data-e2e="live-people-count"]') || document.querySelector('[data-e2e*="people-count"]') || document.querySelector('[data-e2e*="viewer"]');
+    var vEl = document.querySelector('[data-e2e="live-people-count"]') || document.querySelector('[data-e2e*="people-count"]') || document.querySelector('[data-e2e*="viewer"]') || document.querySelector('[data-e2e*="audience"]') || document.querySelector('[data-e2e*="user-count"]') || document.querySelector('[data-e2e*="live-people"]') || document.querySelector('[data-e2e*="room-user"]');
     var v = num(txt(vEl));
     if (v >= 0 && v !== lastViewers) { lastViewers = v; post({ t: 'viewers', v: v }); }
     var lEl = document.querySelector('[data-e2e*="like-count"]') || document.querySelector('[data-e2e*="likes"]');

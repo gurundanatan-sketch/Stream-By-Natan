@@ -151,7 +151,7 @@ fun YouTubeBroadcastDialog(activity: MainActivity, onClose: () -> Unit) {
                     SectionTitle("Monetisasi")
                     Text("Hanya berlaku kalau kanal sudah masuk Program Partner YouTube. Iklan mengikuti setelan monetisasi bawaan kanal di YouTube Studio.", color = Neon.Muted)
                     SwitchRow("Jeda iklan otomatis selama live", p.autoAds, "YouTube menyisipkan iklan secara berkala") { v -> set { it.copy(autoAds = v) } }
-                    if (p.autoAds) NumberField("Setiap (menit, minimal 5)", p.adIntervalMinutes) { v -> set { it.copy(adIntervalMinutes = v.coerceAtLeast(5)) } }
+                    if (p.autoAds) DurationField("Iklan setiap", p.adIntervalMinutes, DurUnit.MIN, min = 5) { v -> set { it.copy(adIntervalMinutes = v.coerceAtLeast(5)) } }
                     Text("Saat live, jeda iklan manual ada di menu Lainnya.", color = Neon.Muted)
                     GhostButton("Cek monetisasi di YouTube Studio", icon = Icons.Filled.MonetizationOn) { openMonetizationCheck(activity) }
                 }
@@ -173,7 +173,7 @@ fun YouTubeBroadcastDialog(activity: MainActivity, onClose: () -> Unit) {
                     SectionTitle("Siaran")
                     ChoiceRow("Latensi", listOf("normal" to "Normal (kualitas terbaik)", "low" to "Rendah", "ultraLow" to "Sangat rendah (paling cepat balas komentar)"), p.latency) { v -> set { it.copy(latency = v) } }
                     SwitchRow("Penonton bisa memutar mundur (DVR)", p.enableDvr) { v -> set { it.copy(enableDvr = v) } }
-                    NumberField("Jadwalkan (menit dari sekarang, 0 = langsung)", scheduleMinutes) { scheduleMinutes = it }
+                    DurationField("Jadwalkan mulai", scheduleMinutes, DurUnit.MIN, extras = listOf(0 to "Langsung"))  { scheduleMinutes = it }
                     SwitchRow("Buat siaran baru otomatis setiap Mulai live", p.autoCreate, "Memakai pengaturan di halaman ini, tanpa membuka halaman ini lagi") { v -> set { it.copy(autoCreate = v) } }
                 }
                 error?.let { Text(it, color = Neon.Red) }

@@ -110,6 +110,10 @@ class Showcase(private val context: Context, private val engine: LiveEngine, pri
             val st = LiveBus.stats.value
             // jumlah penonton (hanya kalau sudah melewati batas)
             stage.viewerCount = if (s.features.viewerCount && st.viewers >= s.viewerCountMin) st.viewers else -1
+            stage.viewerText = buildList {
+                if (s.enableTikTok) add("TikTok ${st.viewersTikTok}")
+                if (s.enableYouTube) add("YouTube ${st.viewersYouTube}")
+            }.let { if (it.size > 1 || (it.size == 1 && s.enableTikTok)) it.joinToString(" · ") else "" }
             // suara hitung mundur acara besar di 10 detik terakhir
             val ev = s.eventCountdown
             if (ev.enabled && ev.targetMillis > 0 && countdownSpokenFor != ev.targetMillis) {

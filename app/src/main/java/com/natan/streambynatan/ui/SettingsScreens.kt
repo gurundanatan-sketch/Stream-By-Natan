@@ -430,7 +430,7 @@ private fun CommentsPage(s: AppSettings, up: Up) {
     GlassCard {
         Text("Layar Segera Dimulai", style = MaterialTheme.typography.titleMedium)
         Text("Muncul saat siaran mulai, dengan hitung mundur. Setelah habis otomatis pindah ke kamera. Nyalakan di Fitur: Layar Segera Dimulai.", color = Neon.Muted)
-        NumberField("Lama hitung mundur (menit)", s.startingSoon.minutes) { v -> up { it.copy(startingSoon = it.startingSoon.copy(minutes = v.coerceIn(1, 30))) } }
+        DurationField("Lama hitung mundur", s.startingSoon.minutes, DurUnit.MIN, min = 1, max = 30) { v -> up { it.copy(startingSoon = it.startingSoon.copy(minutes = v.coerceIn(1, 30))) } }
         Field("Judul", s.startingSoon.title) { v -> up { it.copy(startingSoon = it.startingSoon.copy(title = v)) } }
         Field("Keterangan", s.startingSoon.subtitle, singleLine = false) { v -> up { it.copy(startingSoon = it.startingSoon.copy(subtitle = v)) } }
     }
@@ -439,7 +439,7 @@ private fun CommentsPage(s: AppSettings, up: Up) {
     GlassCard {
         ChoiceRow("Terjemahkan ke", listOf("id" to "Indonesia", "en" to "Inggris"), s.translate.targetLanguage) { v -> up { it.copy(translate = it.translate.copy(targetLanguage = v)) } }
         SwitchRow("Bacakan hasil terjemahan", s.translate.readTranslated) { v -> up { it.copy(translate = it.translate.copy(readTranslated = v)) } }
-        NumberField("Lama polling (detik)", s.pollDurationSec) { v -> up { it.copy(pollDurationSec = v) } }
+        DurationField("Lama polling", s.pollDurationSec, DurUnit.SEC, min = 5, max = 3600) { v -> up { it.copy(pollDurationSec = v) } }
     }
 }
 
@@ -452,9 +452,9 @@ private fun TargetsPage(s: AppSettings, up: Up) {
         SwitchRow("Hitung juga total gabungan", s.targets.combined) { v -> up { it.copy(targets = it.targets.copy(combined = v)) } }
     }
     GlassCard {
-        NumberField("Pengingat setiap (menit)", s.timer.reminderMinutes) { v -> up { it.copy(timer = it.timer.copy(reminderMinutes = v)) } }
-        NumberField("Batas waktu live (menit, 0 = tanpa batas)", s.timer.limitMinutes) { v -> up { it.copy(timer = it.timer.copy(limitMinutes = v)) } }
-        NumberField("Peringatan sebelum habis (menit)", s.timer.warnBeforeMinutes) { v -> up { it.copy(timer = it.timer.copy(warnBeforeMinutes = v)) } }
+        DurationField("Pengingat setiap", s.timer.reminderMinutes, DurUnit.MIN) { v -> up { it.copy(timer = it.timer.copy(reminderMinutes = v)) } }
+        DurationField("Batas waktu live", s.timer.limitMinutes, DurUnit.MIN, extras = listOf(0 to "Tanpa batas")) { v -> up { it.copy(timer = it.timer.copy(limitMinutes = v)) } }
+        DurationField("Peringatan sebelum habis", s.timer.warnBeforeMinutes, DurUnit.MIN) { v -> up { it.copy(timer = it.timer.copy(warnBeforeMinutes = v)) } }
     }
 }
 
@@ -470,7 +470,7 @@ private fun ScreenTextPage(s: AppSettings, up: Up) {
     s.announcements.forEachIndexed { i, a ->
         GlassCard {
             Field("Kalimat", a.text, singleLine = false) { v -> up { st -> st.copy(announcements = st.announcements.mapIndexed { j, x -> if (j == i) x.copy(text = v) else x }) } }
-            NumberField("Setiap (menit)", a.everyMinutes) { v -> up { st -> st.copy(announcements = st.announcements.mapIndexed { j, x -> if (j == i) x.copy(everyMinutes = v) else x }) } }
+            DurationField("Diulang setiap", a.everyMinutes, DurUnit.MIN) { v -> up { st -> st.copy(announcements = st.announcements.mapIndexed { j, x -> if (j == i) x.copy(everyMinutes = v) else x }) } }
             ChoiceRow("Cara", listOf("tts" to "Dibacakan", "screen" to "Di layar", "both" to "Keduanya"), a.mode) { v -> up { st -> st.copy(announcements = st.announcements.mapIndexed { j, x -> if (j == i) x.copy(mode = v) else x }) } }
             GhostButton("Hapus") { up { st -> st.copy(announcements = st.announcements.filterIndexed { j, _ -> j != i }) } }
         }
@@ -597,7 +597,7 @@ private fun VisualPage(activity: MainActivity, s: AppSettings, up: Up) {
             activity.pick(arrayOf("image/*")) { u -> up { it.copy(verseCard = it.verseCard.copy(bgImage = u.toString())) } }
         }
         if (s.verseCard.bgImage.isNotBlank()) GhostButton("Hapus foto latar") { up { it.copy(verseCard = it.verseCard.copy(bgImage = "")) } }
-        NumberField("Sembunyikan ayat dari suara setelah diam (milidetik)", s.silenceToHideVerseMs) { v -> up { it.copy(silenceToHideVerseMs = v) } }
+        DurationField("Sembunyikan ayat dari suara setelah diam", s.silenceToHideVerseMs, DurUnit.MS) { v -> up { it.copy(silenceToHideVerseMs = v) } }
     }
     GlassCard {
         SectionTitle("Saweria")
@@ -639,7 +639,7 @@ private fun VisualPage(activity: MainActivity, s: AppSettings, up: Up) {
         ColorRow("Warna tulisan QR", s.qrStyle.textColor) { v -> up { it.copy(qrStyle = it.qrStyle.copy(textColor = v)) } }
         ChoiceRow("Ukuran QR", sizes, s.qrStyle.size) { v -> up { it.copy(qrStyle = it.qrStyle.copy(size = v)) } }
         ChoiceRow("Posisi QR", positions, s.qrStyle.position) { v -> up { it.copy(qrStyle = it.qrStyle.copy(position = v)) } }
-        NumberField("Lama tampil QR (detik)", s.qrStyle.durationSec) { v -> up { it.copy(qrStyle = it.qrStyle.copy(durationSec = v)) } }
+        DurationField("Lama tampil QR", s.qrStyle.durationSec, DurUnit.SEC, wholeLive = true) { v -> up { it.copy(qrStyle = it.qrStyle.copy(durationSec = v)) } }
     }
     GlassCard {
         SectionTitle("Info persembahan / donasi")
@@ -649,7 +649,7 @@ private fun VisualPage(activity: MainActivity, s: AppSettings, up: Up) {
         Field("Keterangan", s.offering.text, singleLine = false) { v -> up { it.copy(offering = it.offering.copy(text = v)) } }
         ChoiceRow("Ukuran", sizes, s.offering.size) { v -> up { it.copy(offering = it.offering.copy(size = v)) } }
         ChoiceRow("Posisi", positions, s.offering.position) { v -> up { it.copy(offering = it.offering.copy(position = v)) } }
-        NumberField("Lama tampil (detik)", s.offering.durationSec) { v -> up { it.copy(offering = it.offering.copy(durationSec = v)) } }
+        DurationField("Lama tampil", s.offering.durationSec, DurUnit.SEC, wholeLive = true) { v -> up { it.copy(offering = it.offering.copy(durationSec = v)) } }
     }
     GlassCard {
         SectionTitle("Layar pembuka & penutup sinematik")
@@ -706,8 +706,8 @@ private fun SoundPage(activity: MainActivity, s: AppSettings, up: Up) {
         SectionTitle("Efek suara sendiri (dari file audio atau video)")
         s.customSounds.forEach { c ->
             Text(c.name, style = MaterialTheme.typography.titleMedium)
-            NumberField("Mulai (milidetik)", c.startMs.toInt()) { v -> up { st -> st.copy(customSounds = st.customSounds.map { if (it.id == c.id) it.copy(startMs = v.toLong()) else it }) }; Graph.sounds.invalidate(c.id) }
-            NumberField("Selesai (milidetik, 0 = sampai habis)", c.endMs.toInt()) { v -> up { st -> st.copy(customSounds = st.customSounds.map { if (it.id == c.id) it.copy(endMs = v.toLong()) else it }) }; Graph.sounds.invalidate(c.id) }
+            DurationField("Mulai dari detik ke", c.startMs.toInt(), DurUnit.MS) { v -> up { st -> st.copy(customSounds = st.customSounds.map { if (it.id == c.id) it.copy(startMs = v.toLong()) else it }) }; Graph.sounds.invalidate(c.id) }
+            DurationField("Selesai di detik ke", c.endMs.toInt(), DurUnit.MS, extras = listOf(0 to "Sampai habis")) { v -> up { st -> st.copy(customSounds = st.customSounds.map { if (it.id == c.id) it.copy(endMs = v.toLong()) else it }) }; Graph.sounds.invalidate(c.id) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 GhostButton("Coba", Modifier.weight(1f)) { Graph.mixer.active = true; Graph.sounds.play(c.id, 1f, s.customSounds) }
                 GhostButton("Hapus", Modifier.weight(1f)) { up { st -> st.copy(customSounds = st.customSounds.filterNot { it.id == c.id }, floatingSfx = st.floatingSfx - c.id) } }
@@ -796,10 +796,10 @@ private fun SchedulePage(activity: MainActivity, s: AppSettings, up: Up) {
     }
     GlassCard {
         Field("Judul live", title) { title = it }
-        NumberField("Berapa hari lagi (0 = hari ini)", days) { days = it }
-        NumberField("Jam (0-23)", hour) { hour = it.coerceIn(0, 23) }
-        NumberField("Menit (0-59)", minute) { minute = it.coerceIn(0, 59) }
-        NumberField("Ingatkan berapa menit sebelumnya", before) { before = it }
+        ChoiceRow("Hari", (0..30).map { it.toString() to (if (it == 0) "Hari ini" else if (it == 1) "Besok" else "$it hari lagi") }, days.toString()) { days = it.toInt() }
+        ChoiceRow("Jam", (0..23).map { it.toString() to "%02d".format(it) }, hour.toString()) { hour = it.toInt() }
+        ChoiceRow("Menit", (0..59).map { it.toString() to "%02d".format(it) }, minute.toString()) { minute = it.toInt() }
+        DurationField("Ingatkan sebelumnya", before, DurUnit.MIN) { before = it }
         SwitchRow("Ulangi setiap minggu", weekly) { weekly = it }
         NeonButton("Tambah jadwal", icon = Icons.Filled.AlarmAdd) {
             val cal = java.util.Calendar.getInstance().apply {
@@ -871,7 +871,7 @@ private fun LiveToolsPage(activity: MainActivity, s: AppSettings, up: Up) {
         SectionTitle("Giveaway")
         SwitchRow("Aktifkan giveaway", s.features.giveaway) { v -> up { it.copy(features = it.features.copy(giveaway = v)) } }
         Field("Kata ikut (penonton menulis ini di komentar)", s.giveaway.keyword) { v -> up { it.copy(giveaway = it.giveaway.copy(keyword = v.trim())) } }
-        NumberField("Lama pendaftaran (detik)", s.giveaway.durationSec) { v -> up { it.copy(giveaway = it.giveaway.copy(durationSec = v)) } }
+        DurationField("Lama pendaftaran", s.giveaway.durationSec, DurUnit.SEC, wholeLive = true) { v -> up { it.copy(giveaway = it.giveaway.copy(durationSec = v)) } }
         Field("Hadiah", s.giveaway.prize) { v -> up { it.copy(giveaway = it.giveaway.copy(prize = v)) } }
     }
     GlassCard {
@@ -898,9 +898,9 @@ private fun LiveToolsPage(activity: MainActivity, s: AppSettings, up: Up) {
     GlassCard {
         SectionTitle("Pengingat & peringatan")
         SwitchRow("Pengingat minum", s.features.drinkReminder) { v -> up { it.copy(features = it.features.copy(drinkReminder = v)) } }
-        NumberField("Ingatkan minum setiap (menit)", s.drinkReminderMinutes) { v -> up { it.copy(drinkReminderMinutes = v) } }
+        DurationField("Ingatkan minum setiap", s.drinkReminderMinutes, DurUnit.MIN) { v -> up { it.copy(drinkReminderMinutes = v) } }
         SwitchRow("Peringatan live sepi", s.features.quietWarning) { v -> up { it.copy(features = it.features.copy(quietWarning = v)) } }
-        NumberField("Dianggap sepi setelah (menit tanpa komentar)", s.quietWarnMinutes) { v -> up { it.copy(quietWarnMinutes = v) } }
+        DurationField("Dianggap sepi setelah tanpa komentar", s.quietWarnMinutes, DurUnit.MIN) { v -> up { it.copy(quietWarnMinutes = v) } }
         SwitchRow("Peringatan baterai & suhu", s.features.batteryWarning) { v -> up { it.copy(features = it.features.copy(batteryWarning = v)) } }
         NumberField("Peringatan baterai di bawah (%)", s.batteryWarnPercent) { v -> up { it.copy(batteryWarnPercent = v) } }
         NumberField("Peringatan suhu di atas (°C)", s.temperatureWarnC) { v -> up { it.copy(temperatureWarnC = v) } }
@@ -913,7 +913,7 @@ private fun LiveToolsPage(activity: MainActivity, s: AppSettings, up: Up) {
         Field("Nama", n.name) { v -> setN { it.copy(name = v) } }
         Field("Peran / keterangan", n.role) { v -> setN { it.copy(role = v) } }
         ChoiceRow("Letak", listOf("bottom_left" to "Kiri bawah", "top_left" to "Kiri atas", "top_right" to "Kanan atas"), n.position) { v -> setN { it.copy(position = v) } }
-        NumberField("Tampil berapa detik di awal (0 = terus)", n.showSeconds) { v -> setN { it.copy(showSeconds = v) } }
+        DurationField("Tampil di awal selama", n.showSeconds, DurUnit.SEC, extras = listOf(0 to "Selama live")) { v -> setN { it.copy(showSeconds = v) } }
         SwitchRow("Papan nama untuk tamu juga", n.guestPlates) { v -> setN { it.copy(guestPlates = v) } }
     }
     GlassCard {
@@ -930,7 +930,7 @@ private fun LiveToolsPage(activity: MainActivity, s: AppSettings, up: Up) {
         SectionTitle("TEMA")
         SwitchRow("Aktifkan TEMA", s.features.themes, "Saat kamu mengucapkan kata pemicu diikuti judul tema, gambarnya tampil layar penuh") { v -> up { it.copy(features = it.features.copy(themes = v)) } }
         Field("Kata pemicu", s.themeTrigger) { v -> up { it.copy(themeTrigger = v.trim()) } }
-        NumberField("Lama tampil (detik)", s.themeDurationSec) { v -> up { it.copy(themeDurationSec = v) } }
+        DurationField("Lama tampil", s.themeDurationSec, DurUnit.SEC, wholeLive = true) { v -> up { it.copy(themeDurationSec = v) } }
         Text("Daftar tema diatur di Sempurnakan, bagian TEMA, saat live.", color = Neon.Muted)
     }
     GlassCard {

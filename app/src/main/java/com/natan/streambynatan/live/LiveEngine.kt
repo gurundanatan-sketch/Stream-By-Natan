@@ -208,6 +208,14 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
         }
         // Live selalu mulai dengan warna kamera asli: filter warna yang tertinggal dari live sebelumnya bikin gambar warna-warni.
         if (settings.filter != FilterConfig()) g.settings.update { it.copy(filter = FilterConfig(smoothSkin = it.filter.smoothSkin)) }
+        // Sekali saja: nyalakan jumlah penonton (TikTok) di layar live, tanpa batas minimal.
+        runCatching {
+            val sp = context.getSharedPreferences("natara_migrasi", android.content.Context.MODE_PRIVATE)
+            if (!sp.getBoolean("viewer_count_v1", false)) {
+                g.settings.update { it.copy(viewerCountMin = 0, features = it.features.copy(viewerCount = true)) }
+                sp.edit().putBoolean("viewer_count_v1", true).apply()
+            }
+        }
         applyFilters()
         brain = LiveBrain(context, this, stageHost)
     }

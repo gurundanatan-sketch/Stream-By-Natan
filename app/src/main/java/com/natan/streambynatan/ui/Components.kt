@@ -375,3 +375,45 @@ fun TopIconButton(icon: ImageVector, description: String, badge: Int = 0, onClic
         ) { Text(if (badge > 9) "9+" else "$badge", style = MaterialTheme.typography.labelMedium, color = Color.White) }
     }
 }
+
+/** Satuan waktu untuk [DurationField]: detik, menit, atau milidetik. */
+enum class DurUnit { SEC, MIN, MS }
+
+/** Teks waktu yang enak dibaca, misalnya "90 detik" jadi "1 menit 30 detik". */
+fun durationLabel(v: Int, unit: DurUnit): String {
+    if (v == 0) return when (unit) { DurUnit.SEC -> "0 detik"; DurUnit.MIN -> "0 menit"; DurUnit.MS -> "0 detik" }
+    val sec = when (unit) { DurUnit.SEC -> v; DurUnit.MIN -> v * 60; DurUnit.MS -> return if (v < 1000) "$v milidetik" else if (v % 1000 == 0) "${v / 1000} detik" else "${v / 1000.0} detik" }
+    val h = sec / 3600; val m = (sec % 3600) / 60; val s = sec % 60
+    return buildList {
+        if (h > 0) add("$h jam")
+        if (m > 0) add("$m menit")
+        if (s > 0 || isEmpty()) add("$s detik")
+    }.joinToString(" ")
+}
+
+/** Sentinel "selama live" untuk lama tampil dalam detik (24 jam, melewati lamanya live mana pun). */
+const val WHOLE_LIVE_SEC = 86400
+
+/**
+ * Pengaturan waktu: tekan dulu barisnya, lalu pilih waktunya dari daftar.
+ * [extras] = pilihan khusus (nilai ke teks), misalnya 0 → "Tanpa batas" atau [WHOLE_LIVE_SEC] → "Selama live".
+ */
+@Composable
+fun DurationField(
+    label: String, value: Int, unit: DurUnit,
+    min: Int = 0, max: Int = Int.MAX_VALUE,
+    extras: List<Pair<Int, String>> = emptyList(),
+    wholeLive: Boolean = false,
+    onChange: (Int) -> Unit,
+) {
+    val base: List<Int> = when (unit) {
+        DurUnit.SEC -> listOf(1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 300, 600, 900, 1200, 1800, 2700, 3600, 5400, 7200, 10800)
+        DurUnit.MIN -> listOf(1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240, 360, 480, 600, 720)
+        DurUnit.MS -> listOf(0, 250, 500, 750, 1000, 1500, 2000, 3000, 4000, 5000, 7500, 10000, 15000, 20000, 30000, 60000)
+    }
+    val ex = extras + if (wholeLive && unit == DurUnit.SEC) listOf(WHOLE_LIVE_SEC to "Selama live") else emptyList()
+    val nums = (base.filter { it in min..max } + value).distinct().filter { n -> ex.none { it.first == n } }.sorted()
+    val options = (ex.map { it.first } + nums).distinct().sortedWith(compareBy({ n -> if (ex.any { it.first == n && n == WHOLE_LIVE_SEC }) 1 else 0 }, { it }))
+        .map { n -> n.toString() to (ex.firstOrNull { it.first == n }?.second ?: durationLabel(n, unit)) }
+    ChoiceRow(label, options, value.toString()) { v -> v.toIntOrNull()?.let(onChange) }
+}
