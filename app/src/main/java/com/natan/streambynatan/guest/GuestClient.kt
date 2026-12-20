@@ -212,6 +212,7 @@ class GuestClient(private val context: Context) {
     /** Masuk ruang tunggu. */
     fun join(room: String, name: String, joinMode: String) {
         val store = db ?: run { set { it.copy(phase = Phase.ERROR, status = "Firebase belum diatur di versi aplikasi ini.") }; return }
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch { runCatching { com.natan.streambynatan.core.NataraApi.refreshTurn() } }
         mode = if (joinMode == "camera") "camera" else "guest"
         startCamera(front = mode != "camera")
         val f = factory ?: return
@@ -365,7 +366,7 @@ class GuestClient(private val context: Context) {
         val ice = listOf(
             PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer(),
             PeerConnection.IceServer.builder("stun:stun1.l.google.com:19302").createIceServer(),
-        )
+        ) + com.natan.streambynatan.core.NataraApi.turnServers
         val rtc = PeerConnection.RTCConfiguration(ice).apply { sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN }
         val p = f.createPeerConnection(rtc, object : PeerConnection.Observer {
             override fun onIceCandidate(c: IceCandidate) {

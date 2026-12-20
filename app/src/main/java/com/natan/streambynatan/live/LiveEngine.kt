@@ -183,6 +183,7 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
         val fx = StudioAudioEffect(g.mixer, 44100, 2).also {
             it.fx = s.micFx
             it.speechTap = { pcm -> g.speech.feed(pcm) }
+            it.broadcastTap = { pcm, n -> g.guests.feedHostMix(pcm, n) }
             it.levelListener = { lvl -> compositor.hostLevel = lvl; stageHost.stage.audioLevel = lvl; if (lvl > 0.08f && compositor.hostMicOn) hostLoudAt = System.currentTimeMillis(); levelForUi?.invoke(lvl) }
             it.ducking = s.features.musicDucking
             it.duckLevel = s.music.duckLevel
@@ -201,8 +202,8 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
         stageHost.layoutParams = if (encoderPortrait) ViewGroup.LayoutParams(short, long) else ViewGroup.LayoutParams(long, short)
         stageFilter.setView(stageHost)
         if (s.features.autoLight) {
-            brightness = BrightnessFilterRender()
-            assistant.onBrightness = { lum -> brightness?.setBrightness((1f + (0.45f - lum) * 1.2f).coerceIn(0.7f, 1.6f)) }
+            brightness = BrightnessFilterRender().also { it.setBrightness(0f) }
+            assistant.onBrightness = { lum -> brightness?.setBrightness(((0.45f - lum) * 0.5f).coerceIn(-0.12f, 0.2f)) }
         }
         applyFilters()
         brain = LiveBrain(context, this, stageHost)
@@ -649,7 +650,7 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
         com.natan.streambynatan.features.Filters.byId(f.preset).gpu.forEach { name ->
             (com.natan.streambynatan.features.Filters.gpu(name) as? BaseFilterRender)?.let { flt ->
                 when (name) {
-                    "BrightnessFilterRender" -> com.natan.streambynatan.features.Filters.setFloat(flt, "setBrightness", 1.15f)
+                    "BrightnessFilterRender" -> com.natan.streambynatan.features.Filters.setFloat(flt, "setBrightness", 0.06f)
                     "TemperatureFilterRender" -> com.natan.streambynatan.features.Filters.setFloat(flt, "setTemperature", if (f.preset == "sejuk") 0.35f else 0.75f)
                     "ContrastFilterRender" -> com.natan.streambynatan.features.Filters.setFloat(flt, "setContrast", if (f.preset == "dramatis") 1.4f else 1.2f)
                     "SaturationFilterRender" -> com.natan.streambynatan.features.Filters.setFloat(flt, "setSaturation", if (f.preset == "sinematik") 0.8f else 1.5f)
@@ -657,7 +658,7 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
                 list += flt
             }
         }
-        if (f.brightness != 1f) BrightnessFilterRender().also { it.setBrightness(f.brightness); list += it }
+        if (f.brightness != 1f) BrightnessFilterRender().also { it.setBrightness(((f.brightness - 1f) * 0.4f).coerceIn(-0.3f, 0.3f)); list += it }
         if (f.contrast != 1f) (com.natan.streambynatan.features.Filters.gpu("ContrastFilterRender") as? BaseFilterRender)?.let {
             com.natan.streambynatan.features.Filters.setFloat(it, "setContrast", f.contrast); list += it
         }

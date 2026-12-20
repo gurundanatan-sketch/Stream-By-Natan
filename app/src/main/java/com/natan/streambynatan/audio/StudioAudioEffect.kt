@@ -21,6 +21,8 @@ class StudioAudioEffect(
 
     @Volatile var fx: MicFx = MicFx()
     @Volatile var speechTap: ((ShortArray) -> Unit)? = null
+    /** Suara siaran lengkap (mikrofon + musik + TTS), dipakai untuk ruang tunggu. */
+    @Volatile var broadcastTap: ((ShortArray, Int) -> Unit)? = null
     /** Mikrofon dimatikan: suaramu tidak tersiar, tapi tetap didengar pengenal suara (perintah suara tetap jalan). */
     @Volatile var micMuted = false
     @Volatile var levelListener: ((Float) -> Unit)? = null
@@ -130,6 +132,7 @@ class StudioAudioEffect(
         // 5) campur suara aplikasi untuk penonton
         mixer.monitorFromEffect = f.monitorSelf
         mixer.mixInto(s, count)
+        broadcastTap?.invoke(s, count)
         // 6) dengar suara siaran lengkap (termasuk suaramu sendiri) di headset
         if (f.monitorSelf) mixer.monitor?.let { m ->
             val lvl = f.monitorSelfLevel.coerceIn(0f, 1f)

@@ -102,7 +102,7 @@ class BackgroundReplacer(private val context: Context, @Volatile var replace: Bo
         turnMatrix.reset()
         turnMatrix.postTranslate(-w / 2f, -h / 2f)
         turnMatrix.postRotate(deg.toFloat())
-        if (front) turnMatrix.postScale(-1f, 1f)
+        // Kamera depan TIDAK dicerminkan: penonton (TikTok, YouTube, ruang tunggu) melihat gambar yang benar, tulisan tidak terbalik.
         turnMatrix.postTranslate(ow / 2f, oh / 2f)
         Canvas(out).drawBitmap(raw, turnMatrix, turnPaint)
         return out

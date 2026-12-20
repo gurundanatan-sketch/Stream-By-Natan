@@ -185,6 +185,7 @@ class GuestManager(private val context: Context) {
         cfg = config
         if (started) return true
         if (factory == null) init()
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch { runCatching { com.natan.streambynatan.core.NataraApi.refreshTurn() } }
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
             val mods = com.natan.streambynatan.core.Graph.social.myModerators()
             moderatorUids = mods.map { it.uid }.toSet()
@@ -496,12 +497,60 @@ class GuestManager(private val context: Context) {
         LiveBus.announce("$name dikeluarkan")
     }
 
+    // ------------------------------------------------------------ suara siaran → ruang tunggu
+    private val hostMix = PcmQueue(96000)
+    @Volatile private var hostMixAt = 0L
+    private var mixPos = 0.0
+
+    /** Dipanggil dari utas audio siaran (44,1 kHz stereo). Disimpan sebagai mono 48 kHz. */
+    fun feedHostMix(s: ShortArray, n: Int) {
+        if (sfuPub?.session == null) return
+        val frames = n / 2
+        val out = ShortArray((frames * 48000L / 44100L).toInt() + 2)
+        var o = 0
+        var pos = mixPos
+        while (true) {
+            val i = pos.toInt()
+            if (i + 1 >= frames) break
+            val frac = (pos - i).toFloat()
+            val a = (s[i * 2] + s[i * 2 + 1]) / 2f
+            val b = (s[(i + 1) * 2] + s[(i + 1) * 2 + 1]) / 2f
+            if (o < out.size) out[o++] = (a + (b - a) * frac).toInt().coerceIn(-32768, 32767).toShort()
+            pos += 44100.0 / 48000.0
+        }
+        mixPos = pos - frames
+        hostMix.push(out, o)
+        hostMixAt = System.currentTimeMillis()
+    }
+
+    private fun replaceWithHostMix(channels: Int, rate: Int, buf: java.nio.ByteBuffer) {
+        // hanya saat siaran ruang tunggu menyala dan belum ada tamu yang tampil (supaya suara tamu tidak balik ke tamu)
+        if (sfuPub?.session == null) return
+        if (remotes.values.any { it.status == "onstage" || it.status == "admitted" }) return
+        if (System.currentTimeMillis() - hostMixAt > 1500) return
+        val ch = channels.coerceAtLeast(1)
+        val frames = buf.remaining() / 2 / ch
+        if (frames <= 0) return
+        val need = (frames.toLong() * 48000L / rate.coerceAtLeast(8000)).toInt().coerceAtLeast(1)
+        val src = ShortArray(need)
+        hostMix.read(src, need)
+        val bb = buf.duplicate().order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        val start = buf.position()
+        for (i in 0 until frames) {
+            val v = src[(i.toLong() * need / frames).toInt().coerceIn(0, need - 1)]
+            for (c in 0 until ch) bb.putShort(start + (i * ch + c) * 2, v)
+        }
+    }
+
     private fun init() {
         PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(context).createInitializationOptions())
         val e = EglBase.create(); egl = e
         // Suara tamu diputar sebagai "media" supaya ikut tertangkap audio internal dan tersiar.
         val adm = JavaAudioDeviceModule.builder(context)
             .setAudioSource(MediaRecorder.AudioSource.MIC)
+            // Mikrofon sudah dipakai mesin siaran, jadi mikrofon WebRTC bisa sunyi. Untuk ruang tunggu,
+            // isinya diganti dengan suara siaran yang sama persis dengan yang didengar penonton TikTok/YouTube.
+            .setAudioRecordDataCallback { _, channels, rate, buf -> replaceWithHostMix(channels, rate, buf) }
             .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
             .createAudioDeviceModule()
         factory = PeerConnectionFactory.builder()
@@ -518,6 +567,7 @@ class GuestManager(private val context: Context) {
             PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer(),
             PeerConnection.IceServer.builder("stun:stun1.l.google.com:19302").createIceServer(),
         )
+        list += com.natan.streambynatan.core.NataraApi.turnServers
         if (cfg.turnUrl.isNotBlank()) list += PeerConnection.IceServer.builder(cfg.turnUrl).setUsername(cfg.turnUser).setPassword(cfg.turnPass).createIceServer()
         return list
     }

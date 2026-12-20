@@ -118,9 +118,26 @@
         if (u.name && comment.indexOf(u.name) === 0) comment = comment.substring(u.name.length);
         comment = comment.replace(/^[\s:：·-]+/, '').trim();
       }
-      if (!comment || !u.name) return;
+      // Buang teks lencana di depan ("WS: 18 WS No. 1"), nama akun, dan "@" sehingga tinggal nama + isi komentar.
+      var badge = /^(?:[A-Za-z]{1,4}\s*[:：]?\s*)?\d{1,3}\s+[A-Za-z]{1,6}\s+No\.?\s*\d+\s*/;
+      var nm = u.name;
+      var fromFull = full;
+      if (badge.test(fromFull)) {
+        fromFull = fromFull.replace(badge, '').trim();
+        if (!cEl) {
+          var hm = fromFull.match(/^@(\S+)\s+([\s\S]*)$/);
+          if (hm) { nm = hm[1]; comment = hm[2].trim(); }
+          else { comment = fromFull; nm = (u.id && u.id !== u.name) ? u.id : ''; }
+        } else if (/^[A-Za-z]{1,4}$/.test(nm) || badge.test(nm + ' ')) {
+          nm = (u.id && u.id !== u.name) ? u.id : nm;
+        }
+      }
+      comment = comment.replace(badge, '').trim();
+      nm = nm.replace(/^@+/, '').trim();
+      if (!comment || !nm) return;
+      u.name = nm;
       if (dedupe('c|' + u.name + '|' + comment)) return;
-      post({ t: 'comment', id: u.id, name: u.name, text: comment });
+      post({ t: 'comment', id: u.id === nm || !u.id ? nm : u.id, name: u.name, text: comment });
       return;
     }
 

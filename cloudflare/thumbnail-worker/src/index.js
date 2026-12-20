@@ -278,6 +278,18 @@ async function handleLive(request, env, url) {
     const stub = env.ROOM.get(env.ROOM.idFromName(m[1]));
     return stub.fetch(new Request(request.url, { headers, method: "GET" }));
   }
+  if (p === "/v1/turn" && request.method === "GET") {
+    // Server relay (TURN) Cloudflare untuk sambungan tamu ke host: tanpa ini sambungan lewat jaringan seluler sering gagal.
+    if (!env.TURN_KEY_ID || !env.TURN_KEY_TOKEN) return cjson({ iceServers: [] });
+    try {
+      const r = await fetch("https://rtc.live.cloudflare.com/v1/turn/keys/" + env.TURN_KEY_ID + "/credentials/generate-ice-servers", {
+        method: "POST", headers: { authorization: "Bearer " + env.TURN_KEY_TOKEN, "content-type": "application/json" }, body: JSON.stringify({ ttl: 14400 }),
+      });
+      if (!r.ok) return cjson({ iceServers: [], error: "turn_" + r.status });
+      const j = await r.json();
+      return cjson({ iceServers: Array.isArray(j.iceServers) ? j.iceServers : [] });
+    } catch { return cjson({ iceServers: [] }); }
+  }
   if (p === "/v1/sfu/publish" && request.method === "POST") {
     const u = await userOf(request, env, url);
     if (!u) return cjson({ error: "login" }, 401);

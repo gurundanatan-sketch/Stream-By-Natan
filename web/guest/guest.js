@@ -198,7 +198,16 @@
   }
 
   async function connect() {
-    pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }] });
+    let ice = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }];
+    // server relay (TURN) dari server Natara supaya sambungan lewat jaringan seluler tidak gagal
+    for (const b of ['https://api.natara-studio.my.id', 'https://natara-thumbnail.natara-studio.workers.dev']) {
+      try {
+        const r = await fetch(b + '/v1/turn');
+        const j = await r.json();
+        if (j && Array.isArray(j.iceServers) && j.iceServers.length) { ice = ice.concat(j.iceServers); break; }
+      } catch (e) {}
+    }
+    pc = new RTCPeerConnection({ iceServers: ice });
     camStream.getTracks().forEach((t) => { const s = pc.addTrack(t, camStream); if (t.kind === 'video') videoSender = s; });
     pc.ontrack = (e) => { if (e.track.kind === 'audio') $('hostAudio').srcObject = e.streams[0] || new MediaStream([e.track]); };
     pc.onicecandidate = (e) => { if (e.candidate) peerRef.collection('guestCandidates').add(e.candidate.toJSON()); };
