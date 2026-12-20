@@ -48,6 +48,7 @@ class StageCompositor(private val width: Int = 720, private val height: Int = 12
         val speaking = people.filter { it.speaking && !(noZoomMods && it.moderator) }
         val wanted: String? = when {
             people.size == 1 -> "host"
+            people.size == 2 -> null // satu tamu: host di kiri, tamu di kanan, selalu sama besar
             speaking.size == 1 -> speaking.first().id
             else -> null // semua sama besar
         }
@@ -62,7 +63,7 @@ class StageCompositor(private val width: Int = 720, private val height: Int = 12
         } else {
             val n = people.size
             // tegak: bertumpuk ke bawah; mendatar: berdampingan
-            val cols = if (width > height) (if (n <= 1) 1 else if (n <= 4) 2 else 3) else (if (n <= 2) 1 else 2)
+            val cols = if (width > height) (if (n <= 1) 1 else if (n <= 4) 2 else 3) else (if (n <= 1) 1 else 2)
             val rows = ceil(n / cols.toFloat()).toInt()
             val tw = width / cols.toFloat(); val th = height / rows.toFloat()
             people.forEachIndexed { i, p ->

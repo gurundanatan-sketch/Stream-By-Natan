@@ -19,6 +19,7 @@ import com.natan.streambynatan.core.Graph
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.cancelChildren
 import com.natan.streambynatan.data.AppSettings
+import com.natan.streambynatan.data.FilterConfig
 import com.natan.streambynatan.data.SecureStore
 import com.natan.streambynatan.features.BackgroundReplacer
 import com.natan.streambynatan.features.CameraAssistant
@@ -205,6 +206,8 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
             brightness = BrightnessFilterRender().also { it.setBrightness(0f) }
             assistant.onBrightness = { lum -> brightness?.setBrightness(((0.45f - lum) * 0.5f).coerceIn(-0.12f, 0.2f)) }
         }
+        // Live selalu mulai dengan warna kamera asli: filter warna yang tertinggal dari live sebelumnya bikin gambar warna-warni.
+        if (settings.filter != FilterConfig()) g.settings.update { it.copy(filter = FilterConfig(smoothSkin = it.filter.smoothSkin)) }
         applyFilters()
         brain = LiveBrain(context, this, stageHost)
     }
