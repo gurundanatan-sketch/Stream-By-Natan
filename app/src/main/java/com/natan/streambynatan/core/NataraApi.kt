@@ -39,7 +39,7 @@ object NataraApi {
         if (turnServers.isNotEmpty() && System.currentTimeMillis() - turnAt < 3 * 3600_000L) return@withContext
         repeat(BASES.size) {
             try {
-                client.newCall(Request.Builder().url(base + "/v1/turn").get().build()).execute().use { r ->
+                client.newCall(Request.Builder().url(base + "/v1/sfu/turn").get().build()).execute().use { r ->
                     val arr = JSONObject(r.body?.string().orEmpty()).optJSONArray("iceServers")
                     val out = ArrayList<org.webrtc.PeerConnection.IceServer>()
                     if (arr != null) for (i in 0 until arr.length()) {

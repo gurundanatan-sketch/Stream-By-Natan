@@ -202,7 +202,7 @@
     // server relay (TURN) dari server Natara supaya sambungan lewat jaringan seluler tidak gagal
     for (const b of ['https://api.natara-studio.my.id', 'https://natara-thumbnail.natara-studio.workers.dev']) {
       try {
-        const r = await fetch(b + '/v1/turn');
+        const r = await fetch(b + '/v1/sfu/turn');
         const j = await r.json();
         if (j && Array.isArray(j.iceServers) && j.iceServers.length) { ice = ice.concat(j.iceServers); break; }
       } catch (e) {}

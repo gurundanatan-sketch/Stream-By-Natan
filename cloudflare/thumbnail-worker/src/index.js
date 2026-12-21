@@ -278,7 +278,7 @@ async function handleLive(request, env, url) {
     const stub = env.ROOM.get(env.ROOM.idFromName(m[1]));
     return stub.fetch(new Request(request.url, { headers, method: "GET" }));
   }
-  if (p === "/v1/turn" && request.method === "GET") {
+  if (p === "/v1/sfu/turn" && request.method === "GET") {
     // Server relay (TURN) Cloudflare untuk sambungan tamu ke host: tanpa ini sambungan lewat jaringan seluler sering gagal.
     if (!env.TURN_KEY_ID || !env.TURN_KEY_TOKEN) return cjson({ iceServers: [] });
     try {
