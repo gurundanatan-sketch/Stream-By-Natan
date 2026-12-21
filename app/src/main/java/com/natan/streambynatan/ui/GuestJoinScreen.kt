@@ -6,6 +6,14 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -122,7 +130,9 @@ fun GuestJoinScreen(activity: MainActivity, invite: GuestInvite, onClose: () -> 
     LaunchedEffect(invite.room) {
         if (!isCamera && Graph.firebase.uid != null) modHost = runCatching { Graph.social.hostsIModerate().firstOrNull { it.room == invite.room }?.uid }.getOrNull()
     }
-    if (showMod && modHost != null) {
+    // moderator dikenali dari penanda yang dikirim host ke dokumen tamu (andal), cadangan: daftar host yang kupercaya
+    val effHost: String? = ui.hostUid.takeIf { ui.isMod && it.isNotBlank() } ?: modHost
+    if (showMod && effHost != null) {
         BackHandler { showMod = false }
         Column(Modifier.fillMaxSize()) {
             GlassCard(Modifier.padding(horizontal = 16.dp)) {
@@ -132,12 +142,17 @@ fun GuestJoinScreen(activity: MainActivity, invite: GuestInvite, onClose: () -> 
                     GhostButton(if (ui.micOn) "Matikan mikrofonku" else "Nyalakan mikrofonku", Modifier.weight(1f), if (ui.micOn) Icons.Filled.MicOff else Icons.Filled.Mic) { gc.setMic(!ui.micOn) }
                 }
             }
-            Box(Modifier.weight(1f)) { ModeratorPanel(activity, modHost!!) { showMod = false } }
+            Box(Modifier.weight(1f)) { ModeratorPanel(activity, effHost) { showMod = false } }
         }
         return
     }
 
     BackHandler { if (active) gc.leave() else close() }
+
+    if (!isCamera && (ui.phase == GuestClient.Phase.ONSTAGE || ui.phase == GuestClient.Phase.CONNECTING) && cameraReady && gc.egl != null) {
+        StageGuestScreen(activity, gc, ui, effHost != null, { showMod = true }, { showYt = true })
+        return
+    }
 
     ScreenColumn {
         Spacer(Modifier.height(16.dp))
@@ -184,7 +199,7 @@ fun GuestJoinScreen(activity: MainActivity, invite: GuestInvite, onClose: () -> 
                 }
             }
         }
-        if (modHost != null && active) {
+        if (effHost != null && active) {
             GlassCard {
                 Text("Kamu moderator di siaran ini.", style = MaterialTheme.typography.titleMedium)
                 Text("Buka panel moderator untuk mengatur tamu, pertanyaan, bisikan, dan overlay gambar host. Kamu tetap tampil dan tetap bisa ngobrol.", color = Neon.Muted)
@@ -307,5 +322,156 @@ fun GuestJoinScreen(activity: MainActivity, invite: GuestInvite, onClose: () -> 
                 NeonButton("Tutup") { close() }
             }
         }
+    }
+}
+
+
+@Composable
+private fun GuestBarButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, modifier: Modifier = Modifier, active: Boolean = false, onClick: () -> Unit) {
+    Column(
+        modifier.clip(RoundedCornerShape(16.dp))
+            .background(if (active) Neon.Cyan.copy(alpha = 0.25f) else androidx.compose.ui.graphics.Color(0x33FFFFFF))
+            .clickable(onClickLabel = label, onClick = onClick)
+            .heightIn(min = 56.dp).padding(vertical = 6.dp, horizontal = 4.dp)
+            .semantics { contentDescription = label },
+        horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        androidx.compose.material3.Icon(icon, null, tint = androidx.compose.ui.graphics.Color.White)
+        Text(label, color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+    }
+}
+
+/**
+ * Layar tamu yang sedang tampil, seperti di TikTok: gambar siaran (host dan tamu berdampingan) di atas,
+ * deretan tombol di bawah: Ketik komentar, Kamera, Mikrofon, Kelola live, dan (khusus moderator) Alat moderator.
+ */
+@Composable
+private fun StageGuestScreen(
+    activity: MainActivity, gc: GuestClient, ui: GuestClient.Ui, isMod: Boolean,
+    openMod: () -> Unit, openYt: () -> Unit,
+) {
+    var menu by remember { mutableStateOf<String?>(null) }
+    val sfuVideo by gc.waitVideo.collectAsState()
+    val p2pVideo by gc.hostVideo.collectAsState()
+    val wv = p2pVideo ?: sfuVideo
+    val white = androidx.compose.ui.graphics.Color.White
+    Column(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black).statusBarsPadding().navigationBarsPadding()) {
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            val track = wv
+            if (track != null) {
+                androidx.compose.runtime.key(track) { AndroidView(
+                    modifier = Modifier.fillMaxSize().semantics { contentDescription = "Siaran langsung: kamu dan host tampil berdampingan" },
+                    factory = { ctx ->
+                        SurfaceViewRenderer(ctx).apply {
+                            init(gc.egl!!.eglBaseContext, null)
+                            setScalingType(RendererCommon.ScalingType.SCALE_ASPECT_FIT)
+                            track.addSink(this)
+                        }
+                    },
+                    onRelease = { v -> runCatching { track.removeSink(v) }; v.release() },
+                ) }
+            } else {
+                Text(ui.watchStatus.ifBlank { "Menyambung ke siaran…" }, color = Neon.Muted, modifier = Modifier.align(androidx.compose.ui.Alignment.Center).padding(24.dp))
+            }
+            // pratinjau kamera sendiri (tanpa tunda), kecil di pojok
+            Box(
+                Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(8.dp).size(width = 96.dp, height = 136.dp)
+                    .clip(RoundedCornerShape(14.dp)).background(Neon.Deep)
+                    .semantics { contentDescription = if (ui.sharing) "Pratinjau layar yang kamu bagikan" else "Pratinjau kameramu" },
+            ) {
+                AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { ctx ->
+                        SurfaceViewRenderer(ctx).apply {
+                            init(gc.egl!!.eglBaseContext, null)
+                            setScalingType(RendererCommon.ScalingType.SCALE_ASPECT_FILL)
+                            setMirror(true)
+                            gc.setPreview(this)
+                        }
+                    },
+                    update = { it.setMirror(ui.frontCamera && !ui.sharing) },
+                    onRelease = { gc.setPreview(null); it.release() },
+                )
+            }
+            Column(Modifier.align(androidx.compose.ui.Alignment.BottomStart).padding(8.dp).fillMaxWidth(0.62f)) {
+                ui.messages.takeLast(3).forEach { (from, text) ->
+                    Text("$from: $text", color = white, style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(top = 2.dp).clip(RoundedCornerShape(10.dp)).background(androidx.compose.ui.graphics.Color(0x88000000)).padding(horizontal = 8.dp, vertical = 3.dp))
+                }
+            }
+            Text(
+                "${if (ui.micOn) "Mikrofon menyala" else "Mikrofon mati"}${if (ui.myName.isNotBlank()) " · ${ui.myName}" else ""}",
+                color = white, style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.align(androidx.compose.ui.Alignment.TopStart).padding(8.dp).clip(RoundedCornerShape(10.dp))
+                    .background(androidx.compose.ui.graphics.Color(0x88000000)).padding(horizontal = 8.dp, vertical = 4.dp),
+            )
+            GuestBarButton(Icons.Filled.CallEnd, "Keluar dari live", Modifier.align(androidx.compose.ui.Alignment.TopEnd).padding(8.dp).width(84.dp)) { menu = "keluar" }
+        }
+        if (ui.status.isNotBlank()) Text(ui.status, color = Neon.Cyan, style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp).semantics { liveRegion = LiveRegionMode.Polite })
+        Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            GuestBarButton(Icons.Filled.Chat, "Ketik komentar", Modifier.weight(1f)) { menu = "komentar" }
+            GuestBarButton(if (ui.camOn) Icons.Filled.Videocam else Icons.Filled.VideocamOff, "Kamera", Modifier.weight(1f), active = !ui.camOn) { menu = "kamera" }
+            GuestBarButton(if (ui.micOn) Icons.Filled.Mic else Icons.Filled.MicOff, if (ui.micOn) "Mikrofon menyala" else "Mikrofon mati", Modifier.weight(1f), active = !ui.micOn) { gc.setMic(!ui.micOn) }
+            GuestBarButton(Icons.Filled.LiveTv, "Kelola live", Modifier.weight(1f), active = ui.costream == "live") { menu = "live" }
+            if (isMod) GuestBarButton(Icons.Filled.SupervisorAccount, "Alat moderator", Modifier.weight(1f)) { openMod() }
+        }
+    }
+    when (menu) {
+        "komentar" -> {
+            var msg by remember { mutableStateOf("") }
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { menu = null },
+                title = { Text("Ketik komentar") },
+                text = { Field("Komentarmu untuk host", msg) { msg = it.take(300) } },
+                confirmButton = { androidx.compose.material3.TextButton(onClick = { if (msg.isNotBlank()) gc.sendMessage(msg); menu = null }) { Text("Kirim") } },
+                dismissButton = { androidx.compose.material3.TextButton(onClick = { menu = null }) { Text("Batal") } },
+            )
+        }
+        "kamera" -> androidx.compose.material3.AlertDialog(
+            onDismissRequest = { menu = null },
+            title = { Text("Kamera") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GhostButton(if (ui.camOn) "Matikan kamera" else "Nyalakan kamera", icon = if (ui.camOn) Icons.Filled.VideocamOff else Icons.Filled.Videocam) { gc.setCam(!ui.camOn); menu = null }
+                    GhostButton("Ganti kamera depan atau belakang", icon = Icons.Filled.Cameraswitch) { gc.flipCamera(); menu = null }
+                    ChoiceRow("Filter", com.natan.streambynatan.features.Filters.presets.map { it.id to it.label }, ui.filter) { id -> gc.setFilter(id) }
+                    GhostButton(if (ui.sharing) "Hentikan berbagi layar" else "Bagikan layar", icon = if (ui.sharing) Icons.Filled.StopScreenShare else Icons.Filled.ScreenShare) {
+                        if (ui.sharing) gc.stopScreen() else activity.requestGuestScreenShare()
+                        menu = null
+                    }
+                }
+            },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { menu = null }) { Text("Tutup") } },
+        )
+        "live" -> androidx.compose.material3.AlertDialog(
+            onDismissRequest = { menu = null },
+            title = { Text("Kelola live") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Siarkan acara ini juga ke channelmu sendiri (YouTube, TikTok, atau platform lain yang sudah kamu isi di Pengaturan, Stream key & server), memakai internetmu sendiri. Pakai headset supaya suara host tidak dobel.")
+                    when (ui.costream) {
+                        "", "off", "denied" -> NeonButton("Minta izin host", icon = Icons.Filled.LiveTv) { gc.requestCostream() }
+                        "request" -> Text("Menunggu izin host…", color = Neon.Amber)
+                        "approved" -> NeonButton("Mulai siarkan ke channelku", icon = Icons.Filled.LiveTv) { menu = null; activity.requestGuestCostream() }
+                        "live" -> {
+                            val cs by gc.costream.state.collectAsState()
+                            Text(cs, color = Neon.Lime)
+                            GhostButton("Hentikan siaran ke channelku", icon = Icons.Filled.Stop) { gc.stopCostream() }
+                        }
+                    }
+                    GhostButton("Atur siaran YouTube-ku (judul, thumbnail, dll.)", icon = Icons.Filled.SmartDisplay) { menu = null; openYt() }
+                }
+            },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { menu = null }) { Text("Tutup") } },
+        )
+        "keluar" -> androidx.compose.material3.AlertDialog(
+            onDismissRequest = { menu = null },
+            title = { Text("Keluar dari live?") },
+            text = { Text("Kamu tidak lagi tampil di siaran.") },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { menu = null; gc.leave() }) { Text("Keluar") } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { menu = null }) { Text("Batal") } },
+        )
     }
 }

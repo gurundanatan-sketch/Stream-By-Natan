@@ -68,6 +68,9 @@ class GuestClient(private val context: Context) {
         val roomCount: Int = 0,
         /** Status menonton siaran dari ruang tunggu. */
         val watchStatus: String = "",
+        /** Host menandai tamu ini moderator, dan uid host untuk panel moderator. */
+        val isMod: Boolean = false,
+        val hostUid: String = "",
     )
     enum class Phase { IDLE, WAITING, CONNECTING, ONSTAGE, KICKED, LEFT, ERROR }
 
@@ -94,6 +97,7 @@ class GuestClient(private val context: Context) {
     private var peerRef: DocumentReference? = null
     private val regs = ArrayList<ListenerRegistration>()
     private var lastHostMute = 0L
+    private var lastHostCmd = 0L
     private var lastStage = ""
     private var mode = "guest"
     private var preview: VideoSink? = null
@@ -106,6 +110,9 @@ class GuestClient(private val context: Context) {
     private val _waitVideo = MutableStateFlow<VideoTrack?>(null)
     /** Video siaran host untuk ditonton selama menunggu (null = belum ada / suara saja). */
     val waitVideo: StateFlow<VideoTrack?> = _waitVideo
+    private val _hostVideo = MutableStateFlow<VideoTrack?>(null)
+    /** Gambar siaran host yang datang langsung (tanpa server), dipakai layar tamu saat tampil. */
+    val hostVideo: StateFlow<VideoTrack?> = _hostVideo
 
     /** Siaran tamu ke channel-nya sendiri. */
     val costream = GuestCostream(context)
@@ -274,7 +281,8 @@ class GuestClient(private val context: Context) {
         var watching: String? = null
         sc.launch {
             r.sfu.collect { sfu ->
-                if (_ui.value.phase != Phase.WAITING) return@collect
+                val ph = _ui.value.phase
+                if (ph != Phase.WAITING && ph != Phase.CONNECTING && ph != Phase.ONSTAGE) return@collect
                 if (sfu == null) {
                     if (watching != null) { v.stop(); watching = null }
                     set { it.copy(watchStatus = "Host belum menyalakan siaran ruang tunggu.") }
@@ -307,9 +315,9 @@ class GuestClient(private val context: Context) {
 
     private fun onMyDoc(d: DocumentSnapshot) {
         val status = d.getString("status") ?: return
-        if (status == "admitted" && pc == null) {
+        if (status == "admitted" && pc == null && !reconnecting) {
             set { it.copy(phase = Phase.CONNECTING, status = "Host memasukkanmu. Menyambung…") }
-            stopWatching()
+            viewer?.setAudio(false) // video siaran tetap tampil; suara host lewat sambungan langsung
             connect()
         }
         if (status == "kicked") {
@@ -321,6 +329,22 @@ class GuestClient(private val context: Context) {
             set { it.copy(phase = Phase.LEFT, status = "Live sudah selesai. Terima kasih sudah ikut! Link yang sama bisa dipakai lagi di live berikutnya.") }
             cleanup()
             return
+        }
+        val mod = d.getBoolean("mod") == true
+        val hu = d.getString("hostUid").orEmpty()
+        if (mod != _ui.value.isMod || hu != _ui.value.hostUid) {
+            set { it.copy(isMod = mod, hostUid = hu, status = if (mod && !it.isMod) "Host menjadikanmu moderator. Menu Alat moderator sekarang ada di layarmu." else it.status) }
+        }
+        @Suppress("UNCHECKED_CAST")
+        val hc = d.get("hostCmd") as? Map<String, Any?>
+        val hcAt = (hc?.get("at") as? Number)?.toLong() ?: 0L
+        if (hc != null && hcAt != 0L && hcAt != lastHostCmd) {
+            val stale = lastHostCmd == 0L && System.currentTimeMillis() - hcAt > 10_000
+            lastHostCmd = hcAt
+            if (!stale) {
+                (hc["mic"] as? Boolean)?.let { setMic(it, report = false); set { u -> u.copy(status = if (it) "Host menyalakan mikrofonmu." else "Host mematikan mikrofonmu.") } }
+                (hc["cam"] as? Boolean)?.let { setCam(it); set { u -> u.copy(status = if (it) "Host menyalakan kameramu." else "Host mematikan kameramu.") } }
+            }
         }
         val hm = d.getLong("hostMuteAt") ?: 0L
         if (hm != 0L && hm != lastHostMute) {
@@ -360,6 +384,25 @@ class GuestClient(private val context: Context) {
         }
     }
 
+    private var reconnects = 0
+    private var reconnectSince = 0L
+    @Volatile private var reconnecting = false
+
+    /** Sambungan ke host putus: menyambung ulang otomatis (maksimal 4 kali dalam 2 menit) tanpa keluar dari live. */
+    private fun reconnect(): Boolean {
+        val ref = peerRef ?: return false
+        val now = System.currentTimeMillis()
+        if (now - reconnectSince > 120_000) { reconnects = 0; reconnectSince = now }
+        if (++reconnects > 4) return false
+        reconnecting = true
+        set { it.copy(status = "Sambungan terputus. Menyambung ulang…") }
+        runCatching { pc?.close() }; pc = null; videoSender = null; _hostVideo.value = null
+        addedHostCandidates.clear()
+        ref.update(mapOf("answer" to com.google.firebase.firestore.FieldValue.delete(), "offer" to com.google.firebase.firestore.FieldValue.delete()))
+            .addOnCompleteListener { main.post { reconnecting = false; if (pc == null && _ui.value.phase != Phase.LEFT && _ui.value.phase != Phase.KICKED) connect() } }
+        return true
+    }
+
     private fun connect() {
         val f = factory ?: return
         val ref = peerRef ?: return
@@ -368,6 +411,7 @@ class GuestClient(private val context: Context) {
             PeerConnection.IceServer.builder("stun:stun1.l.google.com:19302").createIceServer(),
         ) + com.natan.streambynatan.core.NataraApi.turnServers
         val rtc = PeerConnection.RTCConfiguration(ice).apply { sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN }
+        val p0 = java.util.concurrent.atomic.AtomicReference<PeerConnection?>(null)
         val p = f.createPeerConnection(rtc, object : PeerConnection.Observer {
             override fun onIceCandidate(c: IceCandidate) {
                 ref.collection("guestCandidates").add(mapOf("candidate" to c.sdp, "sdpMid" to c.sdpMid, "sdpMLineIndex" to c.sdpMLineIndex))
@@ -377,13 +421,18 @@ class GuestClient(private val context: Context) {
                     PeerConnection.PeerConnectionState.CONNECTED -> set {
                         it.copy(phase = Phase.ONSTAGE, status = if (mode == "camera") "Tersambung sebagai kamera tambahan." else if (lastStage == "back") "Kamu di belakang panggung. Penonton belum melihat dan mendengarmu." else "Kamu sudah tampil di siaran!")
                     }
-                    PeerConnection.PeerConnectionState.FAILED -> set { it.copy(phase = Phase.ERROR, status = "Sambungan gagal. Keluar lalu gabung lagi.") }
+                    PeerConnection.PeerConnectionState.FAILED -> if (pc === p0.get()) { if (!reconnect()) set { it.copy(phase = Phase.ERROR, status = "Sambungan gagal. Keluar lalu gabung lagi.") } }
+                    PeerConnection.PeerConnectionState.DISCONNECTED -> main.postDelayed({
+                        val cur = pc
+                        if (cur != null && cur === p0.get() && cur.connectionState() == PeerConnection.PeerConnectionState.DISCONNECTED) reconnect()
+                    }, 12_000)
                     else -> Unit
                 }
             }
             override fun onAddTrack(receiver: RtpReceiver, streams: Array<out MediaStream>) {
                 // suara host diputar otomatis; gambar acara dari host dipakai untuk siaran ke channel tamu sendiri
                 (receiver.track() as? VideoTrack)?.let { vt ->
+                    _hostVideo.value = vt
                     val sink = object : VideoSink {
                         private var last = 0L
                         override fun onFrame(frame: org.webrtc.VideoFrame) {
@@ -408,7 +457,7 @@ class GuestClient(private val context: Context) {
             override fun onDataChannel(p0: DataChannel?) {}
             override fun onRenegotiationNeeded() {}
         }) ?: return
-        pc = p
+        pc = p; p0.set(p)
         // saluran data kecil untuk tingkat suara (sutradara AI di HP host)
         levelChannel = runCatching { p.createDataChannel("lvl", DataChannel.Init().apply { ordered = false; maxRetransmits = 0 }) }.getOrNull()
         main.postDelayed(levelTick, 500)
@@ -452,6 +501,7 @@ class GuestClient(private val context: Context) {
 
     fun setCam(on: Boolean) {
         camTrack?.setEnabled(on)
+        peerRef?.update("camOn", on)
         set { it.copy(camOn = on, status = if (on) "Kamera menyala." else "Kamera mati.") }
     }
 
@@ -601,8 +651,9 @@ class GuestClient(private val context: Context) {
         runCatching { camSource?.dispose() }
         runCatching { camHelper?.dispose() }
         runCatching { audioTrack?.dispose() }
+        _hostVideo.value = null
         camCapturer = null; camTrack = null; camSource = null; camHelper = null; audioTrack = null
-        peerRef = null; lastHostMute = 0L; lastStage = ""
+        peerRef = null; lastHostMute = 0L; lastHostCmd = 0L; lastStage = ""
         GuestService.stop(context)
     }
 

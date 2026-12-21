@@ -306,6 +306,8 @@ private fun LiveDashboard(activity: MainActivity, openAccount: (String) -> Unit,
             },
         )
         // kotak tamu di layar: TalkBack membacakan nama tamu saat kotaknya disentuh
+        var manageGuest by remember { mutableStateOf<String?>(null) }
+        manageGuest?.let { GuestManageDialog(it) { manageGuest = null } }
         val guestRegions by (engine?.stageHost?.stage?.guestRegions ?: kotlinx.coroutines.flow.MutableStateFlow(emptyList<com.natan.streambynatan.overlay.StageView.GuestRegion>())).collectAsState()
         if (guestRegions.isNotEmpty()) androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
             guestRegions.forEach { g ->
@@ -313,7 +315,8 @@ private fun LiveDashboard(activity: MainActivity, openAccount: (String) -> Unit,
                     Modifier
                         .offset(x = maxWidth * g.l, y = maxHeight * g.t)
                         .size(width = maxWidth * (g.r - g.l), height = maxHeight * (g.b - g.t))
-                        .semantics { contentDescription = "Tamu ${g.name}, sedang tampil di layar" },
+                        .semantics { contentDescription = "Tamu ${g.name}, sedang tampil di layar. Ketuk dua kali untuk mengelola." }
+                        .clickable(onClickLabel = "Kelola tamu ${g.name}") { manageGuest = g.name },
                 )
             }
         }

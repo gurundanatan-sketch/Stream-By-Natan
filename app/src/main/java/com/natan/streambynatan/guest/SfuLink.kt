@@ -126,6 +126,11 @@ object SfuLink {
         var onStatus: ((String) -> Unit)? = null
         @Volatile private var running = false
         private var audioOnly = false
+        private var audioTrack: AudioTrack? = null
+        @Volatile private var audioOn = true
+
+        /** Setelah tamu tampil di siaran, suara host sudah datang lewat sambungan langsung; matikan suara ini agar tidak dobel. */
+        fun setAudio(on: Boolean) { audioOn = on; main.post { runCatching { audioTrack?.setEnabled(on) } } }
 
         private val beat = object : Runnable {
             override fun run() {
@@ -159,7 +164,7 @@ object SfuLink {
                 override fun onAddTrack(receiver: RtpReceiver?, streams: Array<out MediaStream>?) {
                     val t = receiver?.track()
                     if (t is VideoTrack) main.post { onVideo?.invoke(t) }
-                    if (t?.kind() == MediaStreamTrack.AUDIO_TRACK_KIND) t.setEnabled(true)
+                    if (t is AudioTrack) { audioTrack = t; t.setEnabled(audioOn) }
                 }
                 override fun onConnectionChange(newState: PeerConnection.PeerConnectionState?) {
                     if (newState == PeerConnection.PeerConnectionState.FAILED && running) main.postDelayed({ if (running) restart() }, 3000)

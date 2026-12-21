@@ -295,6 +295,18 @@ class Social(private val context: Context) {
         null
     }.getOrElse { it.message }
 
+    /** Host menjadikan tamu yang sedang tampil sebagai moderator (dikenali dari uid akunnya). */
+    suspend fun addModeratorByUid(modUid: String, name: String): Boolean = runCatching {
+        val d = db ?: return false
+        val me = uid ?: return false
+        if (modUid == me) return false
+        d.collection("profiles").document(me).collection("moderators").document(modUid)
+            .set(mapOf("name" to name, "username" to "", "at" to System.currentTimeMillis())).await()
+        d.collection("moderating").document(modUid).collection("hosts").document(me)
+            .set(mapOf("name" to (_profile.value.name.ifBlank { Graph.firebase.displayName ?: "Host" }), "at" to System.currentTimeMillis())).await()
+        true
+    }.getOrDefault(false)
+
     /** Orang yang diundang menerima undangan moderator dari link. */
     suspend fun acceptModeratorInvite(hostUid: String, code: String): String? = runCatching {
         val d = db ?: return "Firebase belum aktif."

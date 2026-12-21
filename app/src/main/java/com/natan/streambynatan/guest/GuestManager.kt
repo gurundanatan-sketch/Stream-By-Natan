@@ -79,6 +79,9 @@ class GuestManager(private val context: Context) {
         @Volatile var csChannel: String = "",
         /** Di belakang panggung: sudah tersambung & siap, tapi belum terlihat/terdengar penonton. */
         @Volatile var backstage: Boolean = false,
+        /** uid akun aplikasi tamu (kosong kalau masuk lewat browser tanpa akun). */
+        @Volatile var uid: String = "",
+        @Volatile var camOn: Boolean = true,
     ) {
         val viaLabel: String get() = if (via == "app") "lewat aplikasi" else "lewat browser"
     }
@@ -242,6 +245,16 @@ class GuestManager(private val context: Context) {
                             }
                     }
                     r.filter = d.getString("filter") ?: "normal"
+                    r.camOn = d.getBoolean("camOn") ?: true
+                    r.uid = d.getString("uid").orEmpty()
+                    // beri tahu tamu kalau dia moderator host ini, supaya menu "Alat moderator" muncul di layarnya
+                    if (r.mode == "guest") {
+                        val shouldMod = r.uid.isNotBlank() && r.uid in moderatorUids
+                        r.isModerator = shouldMod
+                        if (shouldMod != (d.getBoolean("mod") == true)) {
+                            d.reference.update(mapOf("mod" to shouldMod, "hostUid" to (com.natan.streambynatan.core.Graph.firebase.uid ?: "")))
+                        }
+                    }
                     r.csYt = d.getString("csYt").orEmpty().take(20)
                     r.csChannel = GuestClient.cleanName(d.getString("csChannel").orEmpty())
                     val cs = d.getString("costream").orEmpty()
@@ -376,7 +389,7 @@ class GuestManager(private val context: Context) {
     private val programTick = object : Runnable {
         override fun run() {
             if (!started) return
-            val need = remotes.values.any { it.costream == "approved" && it.status == "onstage" } || sfuPub?.session != null
+            val need = remotes.values.any { (it.costream == "approved" || (it.via == "app" && it.mode == "guest")) && it.status == "onstage" } || sfuPub?.session != null
             if (need) com.natan.streambynatan.live.LiveService.engine?.grabProgram { bmp -> runCatching { pushProgram(bmp) } }
             main.postDelayed(this, 90)
         }
@@ -489,6 +502,38 @@ class GuestManager(private val context: Context) {
         publish()
     }
 
+    /** Host menyalakan lagi mikrofon tamu (mematikan: lihat muteGuest). */
+    fun unmuteGuest(id: String) {
+        peersCol()?.document(id)?.update("hostCmd", mapOf("mic" to true, "at" to System.currentTimeMillis()))
+        remotes[id]?.micOn = true
+        LiveBus.announce("Mikrofon ${remotes[id]?.name ?: "tamu"} dinyalakan")
+        publish()
+    }
+
+    /** Host menyalakan / mematikan kamera tamu. */
+    fun setGuestCam(id: String, on: Boolean) {
+        peersCol()?.document(id)?.update("hostCmd", mapOf("cam" to on, "at" to System.currentTimeMillis()))
+        remotes[id]?.camOn = on
+        LiveBus.announce("Kamera ${remotes[id]?.name ?: "tamu"} ${if (on) "dinyalakan" else "dimatikan"}")
+        publish()
+    }
+
+    /** Menjadikan tamu moderator, atau mencabutnya. Hanya bisa untuk tamu yang masuk dengan akun aplikasi. */
+    fun setModerator(id: String, on: Boolean) {
+        val r = remotes[id] ?: return
+        if (r.uid.isBlank()) { LiveBus.announce("${r.name} masuk tanpa akun aplikasi, jadi belum bisa dijadikan moderator"); return }
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            val social = com.natan.streambynatan.core.Graph.social
+            if (on) { if (!social.addModeratorByUid(r.uid, r.name)) { LiveBus.announce("Gagal menjadikan ${r.name} moderator"); return@launch } }
+            else social.removeModerator(r.uid)
+            moderatorUids = if (on) moderatorUids + r.uid else moderatorUids - r.uid
+            r.isModerator = on
+            peersCol()?.document(id)?.update(mapOf("mod" to on, "hostUid" to (com.natan.streambynatan.core.Graph.firebase.uid ?: "")))
+            LiveBus.announce(if (on) "${r.name} sekarang moderator" else "${r.name} bukan moderator lagi")
+            publish()
+        }
+    }
+
     /** Mengeluarkan tamu dari siaran (atau dari ruang tunggu). */
     fun kick(id: String) {
         val name = remotes[id]?.name ?: "Tamu"
@@ -597,7 +642,21 @@ class GuestManager(private val context: Context) {
                             com.natan.streambynatan.core.Graph.recordings.beginGuest(remote.id, remote.name)
                         main.post { publish() }
                     }
-                    PeerConnection.PeerConnectionState.FAILED, PeerConnection.PeerConnectionState.CLOSED -> main.post { drop(peerId) }
+                    // Sambungan putus (misalnya jaringan berpindah atau HP sibuk saat berbagi layar): jangan langsung
+                    // mengeluarkan tamu. Tunggu tamu menyambung ulang sendiri (tawaran baru), baru menyerah.
+                    PeerConnection.PeerConnectionState.FAILED -> main.post {
+                        if (remotes[peerId] == null) return@post
+                        com.natan.streambynatan.core.Graph.recordings.endGuest(peerId)
+                        peers.remove(peerId)?.let { runCatching { it.close() } }
+                        remote.status = "admitted"
+                        publish()
+                        LiveBus.announce("Sambungan ${remote.name} terputus, menunggu menyambung ulang")
+                        peerDoc.get().addOnSuccessListener { d ->
+                            val offer = d.get("offer") as? Map<*, *>
+                            if (offer != null && d.get("answer") == null && !peers.containsKey(peerId)) accept(peerId, offer["sdp"] as? String ?: return@addOnSuccessListener)
+                        }
+                        main.postDelayed({ if (remotes[peerId] != null && !peers.containsKey(peerId)) drop(peerId) }, 30_000)
+                    }
                     else -> Unit
                 }
             }

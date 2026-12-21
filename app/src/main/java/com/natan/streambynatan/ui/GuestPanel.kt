@@ -5,6 +5,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.MaterialTheme
@@ -204,4 +205,38 @@ private fun CameraDirectorCard() {
         SwitchRow("Samakan keras suara tamu", s.features.guestLeveling, "Tamu yang suaranya pelan dikeraskan, yang keras dipelankan") { v -> feat { it.copy(guestLeveling = v) } }
         Text("HP kamera tambahan tidak pernah mengirim suara mikrofonnya. Yang terkirim hanya suara video dari layar yang dibagikan. Suara pembaca layar tidak pernah ikut.", color = Neon.Muted)
     }
+}
+
+
+/** Host mengetuk layar tamu di siaran: kelola mic, kamera, keluarkan, dan moderator. */
+@Composable
+fun GuestManageDialog(guestName: String, onDismiss: () -> Unit) {
+    val gm = Graph.guests
+    val stage by gm.stage.collectAsState()
+    val r = stage.firstOrNull { it.name == guestName }
+    var tick by remember { mutableStateOf(0) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(800); tick++ } }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Kelola tamu: $guestName") },
+        text = {
+            if (r == null) { Text("Tamu ini sudah tidak ada di siaran."); return@AlertDialog }
+            androidx.compose.foundation.layout.Column(
+                Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                val t = tick
+                Text(if (r.status == "onstage") "Tersambung. ${r.viaLabel}. Mikrofon ${if (r.micOn) "menyala" else "mati"}, kamera ${if (r.camOn) "menyala" else "mati"}${if (r.isModerator) ". Moderator." else "."}"
+                else "Sedang menyambung…", modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                GhostButton(if (r.micOn) "Matikan mikrofonnya" else "Nyalakan mikrofonnya", icon = if (r.micOn) Icons.Filled.MicOff else Icons.Filled.Mic) {
+                    if (r.micOn) gm.muteGuest(r.id) else gm.unmuteGuest(r.id)
+                }
+                GhostButton(if (r.camOn) "Matikan kameranya" else "Nyalakan kameranya", icon = if (r.camOn) Icons.Filled.VideocamOff else Icons.Filled.Videocam) { gm.setGuestCam(r.id, !r.camOn) }
+                if (r.isModerator) GhostButton("Hapus moderator", icon = Icons.Filled.RemoveModerator) { gm.setModerator(r.id, false) }
+                else GhostButton("Tambah moderator", icon = Icons.Filled.AddModerator) { gm.setModerator(r.id, true) }
+                GhostButton("Keluarkan ${r.name}", icon = Icons.Filled.PersonRemove) { gm.kick(r.id); onDismiss() }
+            }
+        },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Tutup") } },
+    )
 }
