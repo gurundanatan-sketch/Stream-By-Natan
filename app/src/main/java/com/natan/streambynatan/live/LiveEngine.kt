@@ -781,6 +781,16 @@ class LiveEngine(private val context: Context, private val owner: LifecycleOwner
     /** Kamera latar dihentikan sementara selama berbagi layar. */
     private var bgPausedForShare = false
 
+    val isScreenSharing: Boolean get() = mode == LiveMode.SCREEN
+
+    /** Izin rekam layar berakhir sendiri (bukan lewat tombol hentikan): kembali ke kamera supaya live tidak macet. */
+    fun onShareEnded() {
+        if (mode == LiveMode.SCREEN && shareProjection != null) {
+            LiveBus.feed("Berbagi layar berhenti sendiri, kembali ke kamera.")
+            stopScreenShare()
+        }
+    }
+
     /** Mulai berbagi layar di tengah live. Live tetap jalan, hanya gambarnya yang pindah ke layar HP. */
     fun startScreenShare(proj: MediaProjection): Boolean {
         if (mode == LiveMode.SCREEN) return true

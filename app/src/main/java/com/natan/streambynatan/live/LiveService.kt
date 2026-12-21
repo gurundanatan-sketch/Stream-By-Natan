@@ -120,7 +120,10 @@ class LiveService : LifecycleService() {
             val p = runCatching { getSystemService(MediaProjectionManager::class.java).getMediaProjection(resultCode, data) }.getOrNull()
                 ?: run { LiveBus.feed("Izin rekam layar tidak bisa dipakai."); return }
             p.registerCallback(object : MediaProjection.Callback() {
-                override fun onStop() { LiveBus.feed("Berbagi layar berakhir.") }
+                override fun onStop() {
+                    LiveBus.feed("Berbagi layar berakhir.")
+                    android.os.Handler(android.os.Looper.getMainLooper()).post { engine?.onShareEnded() }
+                }
             }, null)
             p
         } else e.takeUnusedProjection() ?: run { LiveBus.feed("Izin rekam layar dibutuhkan."); return }

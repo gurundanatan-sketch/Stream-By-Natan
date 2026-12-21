@@ -30,6 +30,66 @@ class PcmMixer(val sampleRate: Int = 44100, val channels: Int = 2) {
     /** true = pemantau diisi suara siaran lengkap dari StudioAudioEffect (bukan hanya TTS/efek/musik). */
     @Volatile var monitorFromEffect: Boolean = false
 
+    // ---- suara tamu (dari sambungan WebRTC) agar ikut terdengar penonton TikTok / YouTube
+    private class GuestFeed {
+        val buf = ShortArray(88200) // 1 detik stereo 44,1 kHz
+        var r = 0; var w = 0; var n = 0
+        var phase = 0.0
+        @Synchronized fun write(src: ShortArray, len: Int) {
+            for (i in 0 until len) {
+                if (n == buf.size) { r = (r + 1) % buf.size; n-- }
+                buf[w] = src[i]; w = (w + 1) % buf.size; n++
+            }
+        }
+        @Synchronized fun read(out: ShortArray, count: Int): Int {
+            // jaga tunda tetap kecil: kalau menumpuk lebih dari 0,4 detik, loncat ke yang terbaru
+            val keep = 35280
+            if (n > keep) { val drop = n - keep; r = (r + drop) % buf.size; n -= drop }
+            val m = minOf(count, n)
+            for (i in 0 until m) { out[i] = buf[r]; r = (r + 1) % buf.size }
+            n -= m
+            return m
+        }
+    }
+    private val guestFeeds = java.util.concurrent.ConcurrentHashMap<String, GuestFeed>()
+    @Volatile var guestGain: Float = 1f
+
+    /** Suara satu tamu (PCM 16 bit dari WebRTC) diubah ke stereo 44,1 kHz lalu disimpan untuk dicampur ke siaran. */
+    fun feedGuest(id: String, data: java.nio.ByteBuffer, rate: Int, ch: Int, frames: Int, gain: Float) {
+        if (frames <= 0 || rate <= 0 || ch <= 0) return
+        val f = guestFeeds.getOrPut(id) { GuestFeed() }
+        val sb = data.duplicate().order(java.nio.ByteOrder.nativeOrder()).asShortBuffer()
+        if (sb.remaining() < frames * ch) return
+        val step = rate / sampleRate.toDouble()
+        val out = ShortArray(((frames / step).toInt() + 2) * 2)
+        var o = 0
+        var pos = f.phase
+        while (pos < frames && o + 1 < out.size) {
+            val i = pos.toInt().coerceAtMost(frames - 1)
+            val j = (i + 1).coerceAtMost(frames - 1)
+            val fr = (pos - i).toFloat()
+            val l0 = sb.get(i * ch).toInt(); val l1 = sb.get(j * ch).toInt()
+            val r0 = if (ch > 1) sb.get(i * ch + 1).toInt() else l0
+            val r1 = if (ch > 1) sb.get(j * ch + 1).toInt() else l1
+            out[o++] = ((l0 + (l1 - l0) * fr) * gain).toInt().coerceIn(-32768, 32767).toShort()
+            out[o++] = ((r0 + (r1 - r0) * fr) * gain).toInt().coerceIn(-32768, 32767).toShort()
+            pos += step
+        }
+        f.phase = pos - frames
+        f.write(out, o)
+    }
+
+    fun removeGuest(id: String) { guestFeeds.remove(id) }
+
+    private fun mixGuests(buf: ShortArray, count: Int) {
+        if (guestFeeds.isEmpty()) return
+        val tmp = ShortArray(count)
+        for (f in guestFeeds.values) {
+            val got = f.read(tmp, count)
+            for (i in 0 until got) buf[i] = (buf[i] + tmp[i] * guestGain).toInt().coerceIn(-32768, 32767).toShort()
+        }
+    }
+
     /** Efek suara: boleh tumpang tindih. */
     fun playEffect(pcm: ShortArray, gain: Float = 1f) {
         if (effects.size > 12) effects.removeAt(0)
@@ -51,6 +111,7 @@ class PcmMixer(val sampleRate: Int = 44100, val channels: Int = 2) {
     /** Dipanggil dari utas audio siaran. [buf] berisi suara mikrofon (stereo interleaved). */
     fun mixInto(buf: ShortArray, count: Int) {
         if (!active) return
+        mixGuests(buf, count)
         val fx = FloatArray(count)
         var any = false
         // ucapan

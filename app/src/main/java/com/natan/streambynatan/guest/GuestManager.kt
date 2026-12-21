@@ -391,7 +391,8 @@ class GuestManager(private val context: Context) {
             if (!started) return
             val need = remotes.values.any { (it.costream == "approved" || (it.via == "app" && it.mode == "guest")) && it.status == "onstage" } || sfuPub?.session != null
             if (need) com.natan.streambynatan.live.LiveService.engine?.grabProgram { bmp -> runCatching { pushProgram(bmp) } }
-            main.postDelayed(this, 90)
+            // saat berbagi layar, mengambil gambar sebesar layar itu berat: jarangkan supaya berbagi layar dan sambungan tamu tidak tersendat
+            main.postDelayed(this, if (com.natan.streambynatan.live.LiveService.engine?.isScreenSharing == true) 500L else 120L)
         }
     }
 
@@ -628,7 +629,18 @@ class GuestManager(private val context: Context) {
             }
             override fun onAddTrack(receiver: RtpReceiver, streams: Array<out MediaStream>) {
                 (receiver.track() as? VideoTrack)?.addSink(FrameGrabber(remote))
-                (receiver.track() as? AudioTrack)?.let { remote.audio = it; if (remote.backstage) runCatching { it.setVolume(0.0) } }
+                (receiver.track() as? AudioTrack)?.let { at ->
+                    remote.audio = at; if (remote.backstage) runCatching { at.setVolume(0.0) }
+                    // suara tamu juga masuk ke siaran (TikTok / YouTube), kecuali di belakang panggung atau mikrofon mati
+                    runCatching {
+                        at.addSink(object : org.webrtc.AudioTrackSink {
+                            override fun onData(audioData: java.nio.ByteBuffer, bitsPerSample: Int, sampleRate: Int, numberOfChannels: Int, numberOfFrames: Int, absoluteCaptureTimestampMs: Long) {
+                                if (bitsPerSample != 16 || remote.mode != "guest" || remote.backstage || !remote.micOn || remote.status != "onstage") return
+                                com.natan.streambynatan.core.Graph.mixer.feedGuest(peerId, audioData, sampleRate, numberOfChannels, numberOfFrames, remote.volume.toFloat().coerceIn(0.6f, 2.8f))
+                            }
+                        })
+                    }
+                }
             }
             override fun onConnectionChange(newState: PeerConnection.PeerConnectionState) {
                 LiveBus.feed("${remote.name}: ${newState.name.lowercase()}")
@@ -745,6 +757,7 @@ class GuestManager(private val context: Context) {
 
     fun drop(peerId: String, notify: Boolean = true) {
         com.natan.streambynatan.core.Graph.recordings.endGuest(peerId)
+        com.natan.streambynatan.core.Graph.mixer.removeGuest(peerId)
         messageListeners.remove(peerId)?.remove()
         peers.remove(peerId)?.let { runCatching { it.close() } }
         remotes.remove(peerId)

@@ -945,6 +945,24 @@ private fun EnhanceSheet(activity: MainActivity) {
             if (ids.isEmpty()) Text("Tidak ada efek suara yang cocok.", color = Neon.Muted)
             TileGrid(ids) { id, m -> PickTile(labels[id] ?: id, false, m, icon = Icons.Filled.Campaign) { Graph.sounds.play(id, s.giftSfx.volume, s.customSounds) } }
             BahanSection(activity, "sfx") { id -> Graph.sounds.play(id, s.giftSfx.volume, s.customSounds) }
+            // ---- myinstants: tinggal pilih kategori lalu ketuk suaranya, langsung bunyi ke siaran
+            val miCats by com.natan.streambynatan.features.Myinstants.categories.collectAsState()
+            val miSounds by com.natan.streambynatan.features.Myinstants.sounds.collectAsState()
+            val miStatus by com.natan.streambynatan.features.Myinstants.status.collectAsState()
+            val miBusy by com.natan.streambynatan.features.Myinstants.busy.collectAsState()
+            var miOpen by remember { mutableStateOf(false) }
+            var miCat by remember { mutableStateOf(com.natan.streambynatan.features.Myinstants.sources[0].first) }
+            val miScope = rememberCoroutineScope()
+            SectionTitle("Efek suara myinstants")
+            if (!miOpen) {
+                Text("Ribuan suara meme dan reaksi dari myinstants. Dimuat lewat internet saat dibuka.", color = Neon.Muted)
+                GhostButton("Buka efek suara myinstants", icon = Icons.Filled.Campaign) { miOpen = true; miScope.launch { com.natan.streambynatan.features.Myinstants.open() } }
+            } else {
+                if (miStatus.isNotBlank()) Text(miStatus, color = Neon.Muted, modifier = Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite })
+                if (miCats.isNotEmpty()) ChoiceRow("Kategori myinstants", miCats, miCat) { c -> miCat = c; miScope.launch { com.natan.streambynatan.features.Myinstants.choose(c) } }
+                TileGrid(miSounds) { snd, m -> PickTile(snd.title, false, m, icon = Icons.Filled.Campaign) { com.natan.streambynatan.features.Myinstants.play(activity, snd, s.giftSfx.volume) } }
+                if (miSounds.isNotEmpty()) GhostButton(if (miBusy) "Memuat…" else "Muat suara lainnya", icon = Icons.Filled.ExpandMore) { if (!miBusy) miScope.launch { com.natan.streambynatan.features.Myinstants.more() } }
+            }
         }
         // ---------------- mikrofon & pengubah suara
         "mic" -> {
