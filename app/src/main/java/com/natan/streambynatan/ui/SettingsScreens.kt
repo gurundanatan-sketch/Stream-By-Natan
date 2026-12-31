@@ -164,6 +164,22 @@ private fun KeysPage(activity: MainActivity, s: AppSettings, up: Up) {
         Field("Server TikTok", ttServer) { ttServer = it }
         Field("Stream key TikTok (berganti setiap live)", ttKey, secret = true) { ttKey = it }
         GhostButton("Tempel key TikTok", icon = Icons.Filled.ContentPaste) { activity.clipboardText()?.let { ttKey = it } }
+        GhostButton("Ambil stream key TikTok (login di aplikasi)", icon = Icons.Filled.Key) {
+            activity.startActivity(android.content.Intent(activity, com.natan.streambynatan.chat.TikTokKeyActivity::class.java))
+        }
+        Text("Login ke TikTok sendiri di halaman yang terbuka, lalu ketuk Ambil server dan key. Isinya masuk otomatis ke kolom di atas.", color = Neon.Muted)
+        // setelah kembali dari halaman pengambilan key, muat ulang isi kolom
+        val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+        androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+            val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+                if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                    ttKey = Graph.secure.get(SecureStore.TIKTOK_KEY)
+                    ttServer = Graph.settings.current.tiktokServer
+                }
+            }
+            lifecycleOwner.lifecycle.addObserver(obs)
+            onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
+        }
     }
     // kanal YouTube tambahan: lewat login akun Google lain, atau manual dengan stream key
     SectionTitle("Kanal YouTube tambahan")
