@@ -60,7 +60,7 @@ class TikTokKeyActivity : Activity() {
             }
         }
         status = TextView(this).apply {
-            text = "Login ke TikTok di halaman di bawah. Setelah halaman LIVE menampilkan Server dan Stream key, ketuk Ambil server dan key."
+            text = "Login ke TikTok. Di halaman ini isi judul dan topik LIVE, ketuk Save and Go LIVE (belum tayang). Setelah Server URL dan Stream key muncul di bagian bawah, ketuk Ambil server dan key."
             setPadding(24, 16, 24, 16)
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
@@ -84,7 +84,7 @@ class TikTokKeyActivity : Activity() {
             addView(web, LinearLayout.LayoutParams(match, 0, 1f))
         }
         setContentView(root)
-        web.loadUrl("https://livecenter.tiktok.com/")
+        web.loadUrl("https://livecenter.tiktok.com/producer")
     }
 
     private fun grab() {
@@ -97,7 +97,7 @@ class TikTokKeyActivity : Activity() {
             val server = json?.optString("server").orEmpty()
             val key = json?.optString("key").orEmpty()
             when {
-                server.isBlank() && key.isBlank() -> status.text = "Belum ketemu. Buka halaman yang menampilkan Server dan Stream key (menu Go LIVE), tunggu muncul, lalu ketuk lagi. Kalau akunmu belum memenuhi syarat dari TikTok, halaman itu memang tidak menampilkan key."
+                server.isBlank() && key.isBlank() -> status.text = "Belum ketemu. Di halaman producer, isi judul dan topik, ketuk Save and Go LIVE, tunggu Server URL dan Stream key muncul di bawah, lalu ketuk lagi. Kalau akunmu belum memenuhi syarat dari TikTok, halaman itu memang tidak menampilkan key."
                 else -> {
                     if (server.isNotBlank()) Graph.settings.update { it.copy(tiktokServer = server) }
                     if (key.isNotBlank()) Graph.secure.put(SecureStore.TIKTOK_KEY, key)
